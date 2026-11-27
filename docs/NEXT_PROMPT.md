@@ -9,7 +9,8 @@ Continúa con OpenPedal (app en Rust + Slint para configurar pedales de simracin
 Estado actual: v0.1.0 + cambios sin publicar, con 337 tests en verde, clippy limpio y traducciones al 116/116. Incluye bandeja con perfiles y pausa, identidad por unidad (R42), MSI por usuario con WiX 5 (ADR-0012) y estudio de firma. **M0 está hecho**: el T3PM real (`044F:B678` "T-Pedals", acelerador = Rz, freno = Z, embrague = Slider, invertidos, 50 Hz) está en `devices/thrustmaster-t3pm.toml` con `placeholder = false`, hay un fixture real anonimizado con test golden, y el ADR-0013 deja el T3PM solo con salida virtual. Se comprobó en vivo en la app. Codex no ha aprobado: el usuario pidió seguir sin él, no lo uses salvo que lo pida. El proyecto será **open source**.
 
 Pruebas visuales: el usuario quiere ver la ventana en la **segunda pantalla ("LED MONITOR")**, porque en la principal está con la PS5. Con computer use:
-- Pide acceso a la ruta completa `...	argetelease\openpedal-app.exe`.
+- Pide acceso a la ruta completa `...\target\release\openpedal-app.exe`.
+elease\openpedal-app.exe`.
 - Haz clic en la ventana, pulsa `super+shift+right` y cambia con `switch_display` a "LED MONITOR".
 - Usa `--data-dir` con una carpeta temporal.
 - Para pruebas con los pedales, pregunta con AskUserQuestion cuándo está listo y captura justo después.
