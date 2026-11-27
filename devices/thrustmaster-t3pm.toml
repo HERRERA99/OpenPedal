@@ -1,6 +1,7 @@
 # Thrustmaster T3PM pedal set.
 #
-# Verified on real hardware on 2026-11-27 (roadmap M0), Windows 11, USB.
+# Verified on real hardware on 2026-11-27 (roadmap M0), Windows 11, connected
+# through the Thrustmaster T.RJ12 USB adapter.
 # The set enumerates as "T-Pedals" (044F:B678), a Generic Desktop *gamepad*
 # with three 16-bit axes, logical range 0..=1023, no report ids:
 #
@@ -26,7 +27,7 @@ driver = "generic-hid"
 placeholder = false
 
 [[device.match]]
-via = "usb"
+via = "t.rj12-usb-adapter"   # verified in M0
 vid = 0x044F        # Thrustmaster
 pid = 0xB678        # "T-Pedals"
 usage_page = 0x01   # Generic Desktop

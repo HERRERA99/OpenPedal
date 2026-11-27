@@ -16,7 +16,7 @@ elease\openpedal-app.exe`.
 - Para pruebas con los pedales, pregunta con AskUserQuestion cuándo está listo y captura justo después.
 
 Tareas, en este orden:
-1. **Q1:** pregunta qué cable o adaptador usa el T3PM (T.RJ12 USB u otro) y si necesita el modo a través de la base de un volante. Si es así, captura ese modo y añade su `[[device.match]]` o un driver propio.
+1. **Modo base de volante (opcional):** el T3PM del usuario va por el adaptador T.RJ12 USB (Q1 resuelta). Solo si el usuario lo pide, captura el modo conectado a una base de volante.
 2. **Validar la salida virtual en real** (Q8/Q9). Pide al usuario que instale vJoy y HidHide (la app abre las páginas oficiales). Después:
    - Comprueba los flags de `HidHideCLI.exe` (incluido `--inv-state`) y el formato de su salida.
    - Comprueba el dispositivo 1 de vJoy (ejes Y, Z y Rz).

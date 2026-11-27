@@ -85,7 +85,7 @@ A device PR must include:
 
 ## Device: Thrustmaster T3PM (v1 target)
 
-### Measured in M0 (2026-11-27, Windows 11, USB)
+### Measured in M0 (2026-11-27, Windows 11, T.RJ12 USB adapter)
 
 | Item | Value |
 | --- | --- |
