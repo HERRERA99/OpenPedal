@@ -31,6 +31,26 @@ msgid "Simulation mode"
 msgstr "Modo simulación"
 
 msgctxt "AppWindow"
+msgid "OpenPedal {} is available."
+msgstr "OpenPedal {} está disponible."
+
+msgctxt "AppWindow"
+msgid "Release notes"
+msgstr "Novedades"
+
+msgctxt "AppWindow"
+msgid "Update to {}"
+msgstr "Actualizar a {}"
+
+msgctxt "AppWindow"
+msgid "Download {}"
+msgstr "Descargar {}"
+
+msgctxt "AppWindow"
+msgid "Skip this version"
+msgstr "Omitir esta versión"
+
+msgctxt "AppWindow"
 msgid "Connected pedal sets appear here automatically."
 msgstr "Los pedales conectados aparecen aquí automáticamente."
 
@@ -299,8 +319,40 @@ msgid "Save diagnostics"
 msgstr "Guardar diagnóstico"
 
 msgctxt "AppWindow"
-msgid "OpenPedal is free software (MIT OR Apache-2.0). Made with Slint."
-msgstr "OpenPedal es software libre (MIT OR Apache-2.0). Hecho con Slint."
+msgid "Updates"
+msgstr "Actualizaciones"
+
+msgctxt "AppWindow"
+msgid "Check for updates automatically"
+msgstr "Buscar actualizaciones automáticamente"
+
+msgctxt "AppWindow"
+msgid "When on, OpenPedal asks GitHub once a day whether a new version exists. Nothing else is sent."
+msgstr "Si está activado, OpenPedal pregunta a GitHub una vez al día si hay una versión nueva. No se envía nada más."
+
+msgctxt "AppWindow"
+msgid "Check now"
+msgstr "Comprobar ahora"
+
+msgctxt "AppWindow"
+msgid "About OpenPedal"
+msgstr "Acerca de OpenPedal"
+
+msgctxt "AppWindow"
+msgid "Version {}"
+msgstr "Versión {}"
+
+msgctxt "AppWindow"
+msgid "Free software under MIT OR Apache-2.0. Thrustmaster and T3PM are trademarks of their owners; OpenPedal is not affiliated with them."
+msgstr "Software libre bajo MIT OR Apache-2.0. Thrustmaster y T3PM son marcas de sus propietarios; OpenPedal no está afiliado a ellos."
+
+msgctxt "AppWindow"
+msgid "Source code"
+msgstr "Código fuente"
+
+msgctxt "AppWindow"
+msgid "Third-party licenses"
+msgstr "Licencias de terceros"
 
 msgctxt "AppWindow"
 msgid "Set up OpenPedal"
@@ -537,6 +589,34 @@ msgstr "Salida virtual en pausa: los juegos ven los pedales físicos"
 msgctxt "Strings"
 msgid "Virtual output resumed"
 msgstr "Salida virtual reanudada"
+
+msgctxt "Strings"
+msgid "Checking for updates…"
+msgstr "Buscando actualizaciones…"
+
+msgctxt "Strings"
+msgid "Updates are not available in this build."
+msgstr "Las actualizaciones no están disponibles en esta compilación."
+
+msgctxt "Strings"
+msgid "Installing the update: OpenPedal will restart."
+msgstr "Instalando la actualización: OpenPedal se reiniciará."
+
+msgctxt "Strings"
+msgid "OpenPedal {} is available."
+msgstr "OpenPedal {} está disponible."
+
+msgctxt "Strings"
+msgid "You have the latest version ({})."
+msgstr "Tienes la última versión ({})."
+
+msgctxt "Strings"
+msgid "Update check failed: {}"
+msgstr "No se pudo comprobar si hay actualizaciones: {}"
+
+msgctxt "Strings"
+msgid "Downloading the update… {} %"
+msgstr "Descargando la actualización… {} %"
 
 msgctxt "Strings"
 msgid "Checking size, SHA-256 and digital signature…"

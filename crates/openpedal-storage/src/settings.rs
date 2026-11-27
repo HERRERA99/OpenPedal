@@ -83,6 +83,10 @@ pub struct Settings {
     pub tray_notice_shown: bool,
     /// Whether the first-run setup wizard was completed or skipped.
     pub first_run_done: bool,
+    /// Version the user chose to skip in update notifications.
+    pub skipped_version: Option<String>,
+    /// Unix time of the last automatic update check.
+    pub last_update_check: Option<u64>,
     /// Set when the file was written by a newer version; such settings are
     /// used but never saved back (review R24).
     #[serde(skip)]
@@ -102,6 +106,8 @@ impl Default for Settings {
             log_level: "info".into(),
             tray_notice_shown: false,
             first_run_done: false,
+            skipped_version: None,
+            last_update_check: None,
             read_only: false,
         }
     }

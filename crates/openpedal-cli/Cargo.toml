@@ -20,6 +20,11 @@ openpedal-storage.workspace = true
 clap.workspace = true
 anyhow.workspace = true
 toml.workspace = true
+ed25519-dalek = "3.0.0"
+getrandom = "0.4.3"
+openpedal-windows.workspace = true
+sha2 = "0.11.2"
+serde_json.workspace = true
 
 [dev-dependencies]
 tempfile.workspace = true

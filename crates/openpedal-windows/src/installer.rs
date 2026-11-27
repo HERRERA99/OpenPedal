@@ -118,7 +118,7 @@ pub enum InstallError {
     )]
     Signature {
         /// Expected signer.
-        expected: &'static str,
+        expected: String,
         /// What was found.
         found: String,
     },
@@ -244,17 +244,13 @@ pub fn common_name(subject: &str) -> Option<String> {
 }
 
 /// Accepts only a `Valid` signature whose signer CN is exactly `expected`.
-pub fn check_signature(
-    status: &str,
-    subject: &str,
-    expected: &'static str,
-) -> Result<(), InstallError> {
+pub fn check_signature(status: &str, subject: &str, expected: &str) -> Result<(), InstallError> {
     let cn = common_name(subject);
     if status.trim() == "Valid" && cn.as_deref() == Some(expected) {
         Ok(())
     } else {
         Err(InstallError::Signature {
-            expected,
+            expected: expected.to_owned(),
             found: format!(
                 "status {}, signer {}",
                 status.trim(),

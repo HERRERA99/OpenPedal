@@ -21,7 +21,7 @@
 
     <Icon Id="OpenPedalIcon" SourceFile="$(var.AssetsDir)\icons\openpedal.ico" />
     <Property Id="ARPPRODUCTICON" Value="OpenPedalIcon" />
-    <Property Id="ARPURLINFOABOUT" Value="https://github.com/openpedal/openpedal" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/HERRERA99/OpenPedal" />
     <Property Id="ARPNOREPAIR" Value="1" />
 
     <StandardDirectory Id="LocalAppDataFolder">
@@ -55,6 +55,7 @@
       <Component Id="Licenses" Guid="E17F3A60-5D94-4C2B-B8E1-4A6C9F0D2E73">
         <File Id="LicenseMit" Source="$(var.RootDir)\LICENSE-MIT" />
         <File Id="LicenseApache" Source="$(var.RootDir)\LICENSE-APACHE" />
+        <File Id="ThirdPartyNotices" Source="$(var.AssetsDir)\THIRD-PARTY-NOTICES.txt" />
         <RegistryValue Root="HKCU" Key="Software\OpenPedal\Installer" Name="licenses" Type="integer" Value="1" KeyPath="yes" />
       </Component>
     </ComponentGroup>

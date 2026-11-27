@@ -1,4 +1,4 @@
-import { Button, Slider, Switch, ComboBox, LineEdit, ScrollView, Palette } from "std-widgets.slint";
+import { AboutSlint, Button, Slider, Switch, ComboBox, LineEdit, ScrollView, Palette } from "std-widgets.slint";
 import { Theme } from "theme.slint";
 import { Strings } from "strings.slint";
 import { AxisLive, CurvePoint, Card, Title, Muted, Body, LiveBar, PedalColumn, NavItem, Chip, CurveEditor } from "widgets.slint";
@@ -150,6 +150,23 @@ export component AppWindow inherits Window {
     callback set-start-minimized(bool);
     callback copy-diagnostics();
 
+    // ---------- updates & about ----------
+    in-out property <bool> check-updates;
+    in property <string> update-status;
+    in property <bool> update-available;
+    in property <string> update-version;
+    in property <bool> update-can-install;
+    in property <bool> update-busy;
+    // 0..1 while downloading, -1 otherwise.
+    in property <float> update-progress: -1;
+    callback set-check-updates(bool);
+    callback check-updates-now();
+    callback install-update();
+    callback skip-update();
+    callback open-release-page();
+    callback open-repository();
+    callback open-licenses();
+
     // ---------- first-run wizard ----------
     in-out property <bool> wizard-open;
     in property <int> wizard-step;
@@ -223,6 +240,24 @@ export component AppWindow inherits Window {
                     spacing: Theme.gap;
                     alignment: start;
                     Title { text: @tr("Devices"); }
+                if root.update-available: Card {
+                    height: 56px;
+                    HorizontalLayout {
+                        padding-left: 16px;
+                        padding-right: 10px;
+                        spacing: 10px;
+                        Text { text: "●"; color: Theme.accent; vertical-alignment: center; }
+                        Body { text: @tr("OpenPedal {} is available.", root.update-version); vertical-alignment: center; horizontal-stretch: 1; }
+                        Button { text: @tr("Release notes"); clicked => { root.open-release-page(); } }
+                        Button {
+                            text: root.update-can-install ? @tr("Update to {}", root.update-version) : @tr("Download {}", root.update-version);
+                            primary: true;
+                            enabled: !root.update-busy;
+                            clicked => { root.install-update(); }
+                        }
+                        Button { text: @tr("Skip this version"); clicked => { root.skip-update(); } }
+                    }
+                }
                     Muted { text: @tr("Connected pedal sets appear here automatically."); }
                     if root.devices.length == 0: Card {
                         height: 220px;
@@ -551,41 +586,95 @@ export component AppWindow inherits Window {
             }
 
             // ---- settings ----
-            if root.page == 4: VerticalLayout {
-                padding: 28px;
-                spacing: Theme.gap;
-                alignment: start;
-                Title { text: @tr("Settings"); }
-                Card {
-                    height: 330px;
-                    VerticalLayout {
-                        padding: 20px;
-                        spacing: 14px;
-                        HorizontalLayout {
-                            Body { text: @tr("Language"); vertical-alignment: center; horizontal-stretch: 1; }
-                            ComboBox {
-                                width: 220px;
-                                model: [@tr("System"), "English", "Español"];
-                                current-index <=> root.lang-index;
-                                selected => { root.set-language(self.current-index); }
+            if root.page == 4: ScrollView {
+                VerticalLayout {
+                    padding: 28px;
+                    spacing: Theme.gap;
+                    alignment: start;
+                    Title { text: @tr("Settings"); }
+                    Card {
+                        height: 330px;
+                        VerticalLayout {
+                            padding: 20px;
+                            spacing: 14px;
+                            HorizontalLayout {
+                                Body { text: @tr("Language"); vertical-alignment: center; horizontal-stretch: 1; }
+                                ComboBox {
+                                    width: 220px;
+                                    model: [@tr("System"), "English", "Español"];
+                                    current-index <=> root.lang-index;
+                                    selected => { root.set-language(self.current-index); }
+                                }
+                            }
+                            HorizontalLayout {
+                                Body { text: @tr("Theme"); vertical-alignment: center; horizontal-stretch: 1; }
+                                ComboBox {
+                                    width: 220px;
+                                    model: [@tr("Dark"), @tr("Light"), @tr("System")];
+                                    current-index <=> root.theme-index;
+                                    selected => { root.set-theme(self.current-index); }
+                                }
+                            }
+                            Switch { text: @tr("Start with Windows"); checked <=> root.start-with-windows; toggled => { root.set-autostart(self.checked); } }
+                            Switch { text: @tr("Start minimized"); checked <=> root.start-minimized; toggled => { root.set-start-minimized(self.checked); } }
+                            Button { text: @tr("Run the setup wizard"); clicked => { root.open-wizard(); } }
+                            Button { text: @tr("Save diagnostics"); clicked => { root.copy-diagnostics(); } }
+                        }
+                    }
+
+                    // updates
+                    Card {
+                        height: root.update-busy ? 230px : 190px;
+                        VerticalLayout {
+                            padding: 20px;
+                            spacing: 12px;
+                            Body { text: @tr("Updates"); font-weight: 700; }
+                            Switch {
+                                text: @tr("Check for updates automatically");
+                                checked <=> root.check-updates;
+                                toggled => { root.set-check-updates(self.checked); }
+                            }
+                            Muted { text: @tr("When on, OpenPedal asks GitHub once a day whether a new version exists. Nothing else is sent."); wrap: word-wrap; }
+                            Body { text: root.update-status; color: root.update-available ? Theme.accent : Theme.text-muted; }
+                            if root.update-busy && root.update-progress >= 0: LiveBar { value: root.update-progress; fill: Theme.accent; }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: start;
+                                Button { text: @tr("Check now"); enabled: !root.update-busy; clicked => { root.check-updates-now(); } }
+                                if root.update-available: Button {
+                                    text: root.update-can-install ? @tr("Update to {}", root.update-version) : @tr("Download {}", root.update-version);
+                                    primary: true;
+                                    enabled: !root.update-busy;
+                                    clicked => { root.install-update(); }
+                                }
+                                if root.update-available: Button { text: @tr("Release notes"); clicked => { root.open-release-page(); } }
                             }
                         }
-                        HorizontalLayout {
-                            Body { text: @tr("Theme"); vertical-alignment: center; horizontal-stretch: 1; }
-                            ComboBox {
-                                width: 220px;
-                                model: [@tr("Dark"), @tr("Light"), @tr("System")];
-                                current-index <=> root.theme-index;
-                                selected => { root.set-theme(self.current-index); }
+                    }
+
+                    // about
+                    Card {
+                        height: 330px;
+                        VerticalLayout {
+                            padding: 20px;
+                            spacing: 10px;
+                            Body { text: @tr("About OpenPedal"); font-weight: 700; }
+                            Muted { text: @tr("Version {}", root.version); }
+                            Muted { text: @tr("Free software under MIT OR Apache-2.0. Thrustmaster and T3PM are trademarks of their owners; OpenPedal is not affiliated with them."); wrap: word-wrap; }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                alignment: start;
+                                Button { text: @tr("Source code"); clicked => { root.open-repository(); } }
+                                Button { text: @tr("Third-party licenses"); clicked => { root.open-licenses(); } }
+                            }
+                            // Attribution required by the Slint Royalty-free License 2.0.
+                            HorizontalLayout {
+                                alignment: start;
+                                AboutSlint { height: 140px; }
                             }
                         }
-                        Switch { text: @tr("Start with Windows"); checked <=> root.start-with-windows; toggled => { root.set-autostart(self.checked); } }
-                        Switch { text: @tr("Start minimized"); checked <=> root.start-minimized; toggled => { root.set-start-minimized(self.checked); } }
-                        Button { text: @tr("Run the setup wizard"); clicked => { root.open-wizard(); } }
-                        Button { text: @tr("Save diagnostics"); clicked => { root.copy-diagnostics(); } }
                     }
                 }
-                Muted { text: @tr("OpenPedal is free software (MIT OR Apache-2.0). Made with Slint."); }
             }
 
             // ---- toast ----
@@ -715,6 +804,11 @@ export component AppWindow inherits Window {
                                 Body { text: @tr("Everything is ready. Turn on the virtual output so games see your tuned pedals."); wrap: word-wrap; }
                                 Switch { text: @tr("Use the virtual output"); checked <=> root.wizard-use-virtual; }
                                 Muted { text: @tr("In the game, assign the axes of “vJoy Device”, not of the pedals."); wrap: word-wrap; }
+                            }
+                            Switch {
+                                text: @tr("Check for updates automatically");
+                                checked <=> root.check-updates;
+                                toggled => { root.set-check-updates(self.checked); }
                             }
                             if !root.wizard-drivers-ready: VerticalLayout {
                                 spacing: 10px;

@@ -18,6 +18,7 @@ pub mod deps;
 pub mod hidhide;
 pub mod installer;
 mod instance;
+pub mod update;
 
 pub use instance::{HARDWARE_OWNER_MUTEX, SingleInstance};
 

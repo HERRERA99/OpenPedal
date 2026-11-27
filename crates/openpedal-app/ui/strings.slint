@@ -29,6 +29,13 @@ export global Strings {
     out property <string> tray-notice: @tr("OpenPedal keeps running in the system tray because the virtual output is active. Use Quit in the tray menu to close it.");
     out property <string> paused: @tr("Virtual output paused: games see the physical pedals");
     out property <string> resumed: @tr("Virtual output resumed");
+    out property <string> update-checking: @tr("Checking for updates…");
+    out property <string> update-not-configured: @tr("Updates are not available in this build.");
+    out property <string> update-installing: @tr("Installing the update: OpenPedal will restart.");
+    pure public function update-available(v: string) -> string { return @tr("OpenPedal {} is available.", v); }
+    pure public function update-latest(v: string) -> string { return @tr("You have the latest version ({}).", v); }
+    pure public function update-failed(e: string) -> string { return @tr("Update check failed: {}", e); }
+    pure public function update-downloading(percent: int) -> string { return @tr("Downloading the update… {} %", percent); }
     out property <string> verifying: @tr("Checking size, SHA-256 and digital signature…");
     pure public function install-consent(name: string, version: string, size: string, publisher: string) -> string {
         return @tr("OpenPedal will download {0} {1} ({2} MB) from its official GitHub release, check that it is the exact file signed by {3}, and open its installer. Windows will ask for administrator permission, and you accept the driver's license in its wizard. Continue?", name, version, size, publisher);

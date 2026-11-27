@@ -30,6 +30,7 @@ use openpedal_windows::hidhide::{CliRunner, HidHide, instance_id_from_path};
 use openpedal_windows::installer::{
     self, DriverPackage, HttpsFetcher, InstallOutcome, InstallStep, PowerShell,
 };
+use openpedal_windows::update::{self, CheckResult, Manifest};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::curve_edit;
@@ -112,6 +113,20 @@ struct State {
     wizard: Option<Step>,
     /// A calibration was saved while the wizard was open.
     wizard_calibrated: bool,
+    /// Newer release found by the last check.
+    update_available: Option<Manifest>,
+    /// Update check or download running on a worker thread.
+    update_job: Option<std::sync::mpsc::Receiver<UpdateMsg>>,
+}
+
+/// Messages from the update worker thread.
+enum UpdateMsg {
+    Checked {
+        manual: bool,
+        result: Result<CheckResult, String>,
+    },
+    Progress(u64, u64),
+    Downloaded(Result<PathBuf, String>),
 }
 
 /// Messages from the installation thread.
@@ -181,6 +196,8 @@ pub fn run(opts: &Options, paths: Paths) -> Result<()> {
     ui.set_theme_index(viewmodel::theme_index(settings.theme));
     ui.set_start_with_windows(settings.start_with_windows);
     ui.set_start_minimized(settings.start_minimized);
+    ui.set_check_updates(settings.check_updates);
+    ui.set_update_can_install(can_self_update());
     let hub_model = Rc::new(VecModel::<DeviceCard>::default());
     ui.set_devices(ModelRc::from(hub_model.clone()));
     let editor_axes_model = Rc::new(VecModel::<AxisLive>::default());
@@ -212,6 +229,8 @@ pub fn run(opts: &Options, paths: Paths) -> Result<()> {
         install: None,
         wizard: None,
         wizard_calibrated: false,
+        update_available: None,
+        update_job: None,
     }));
     state.borrow().refresh_deps_ui();
     if !startup_problems.is_empty() {
@@ -317,6 +336,22 @@ pub fn run(opts: &Options, paths: Paths) -> Result<()> {
         s.engine.shutdown();
     }
     Ok(())
+}
+
+/// Seconds since the Unix epoch.
+fn unix_now() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+/// Only the MSI-installed copy replaces itself; portable and development
+/// builds open the release page instead.
+fn can_self_update() -> bool {
+    match (std::env::current_exe(), update::installed_exe()) {
+        (Ok(exe), Some(installed)) => update::is_installed_copy(&exe, &installed),
+        _ => false,
+    }
 }
 
 /// Translated tray texts from the UI's string table.
@@ -510,6 +545,208 @@ impl State {
 
     // ---------------- periodic update ----------------
 
+    // ---------------- self-update (ADR-0015) ----------------
+
+    /// Starts a daily check when it is due and enabled.
+    fn maybe_auto_check(&mut self) {
+        if self.update_job.is_some() || self.simulated {
+            return;
+        }
+        let now = unix_now();
+        if update::should_check(
+            self.settings.check_updates,
+            self.settings.last_update_check,
+            now,
+        ) {
+            self.settings.last_update_check = Some(now);
+            self.save_settings();
+            self.start_update_check(false);
+        }
+    }
+
+    /// Checks GitHub for a newer release on a worker thread.
+    fn start_update_check(&mut self, manual: bool) {
+        if self.update_job.is_some() {
+            return;
+        }
+        let Some(ui) = self.ui() else { return };
+        let Some(key) = update::public_key() else {
+            ui.set_update_status(ui.global::<Strings>().get_update_not_configured());
+            return;
+        };
+        ui.set_update_status(ui.global::<Strings>().get_update_checking());
+        let (tx, rx) = std::sync::mpsc::channel();
+        let current = env!("CARGO_PKG_VERSION");
+        let spawned = std::thread::Builder::new()
+            .name("openpedal-update-check".into())
+            .spawn(move || {
+                let result = update::check(&HttpsFetcher, current, &key).map_err(|e| e.to_string());
+                let _ = tx.send(UpdateMsg::Checked { manual, result });
+            });
+        if spawned.is_ok() {
+            self.update_job = Some(rx);
+        }
+    }
+
+    /// Installed copy: downloads, verifies and installs the update, then
+    /// quits so the helper can replace the files. Other copies: opens the
+    /// release page.
+    fn start_update_install(&mut self) {
+        let Some(m) = self.update_available.clone() else {
+            return;
+        };
+        if !can_self_update() {
+            self.open_link(&m.notes_url);
+            return;
+        }
+        if self.update_job.is_some() {
+            return;
+        }
+        let dir = self.paths.local_dir().join("downloads");
+        let (tx, rx) = std::sync::mpsc::channel();
+        let spawned = std::thread::Builder::new()
+            .name("openpedal-update-download".into())
+            .spawn(move || {
+                let progress_tx = tx.clone();
+                let r = update::download(&m, &dir, &HttpsFetcher, &PowerShell, &mut |d, t| {
+                    let _ = progress_tx.send(UpdateMsg::Progress(d, t));
+                })
+                .map_err(|e| e.to_string());
+                let _ = tx.send(UpdateMsg::Downloaded(r));
+            });
+        if spawned.is_ok() {
+            self.update_job = Some(rx);
+            if let Some(ui) = self.ui() {
+                ui.set_update_busy(true);
+                ui.set_update_progress(0.0);
+            }
+        }
+    }
+
+    fn poll_update(&mut self, ui: &AppWindow) {
+        let Some(rx) = self.update_job.as_ref() else {
+            return;
+        };
+        let mut finished = None;
+        while let Ok(msg) = rx.try_recv() {
+            match msg {
+                UpdateMsg::Progress(done, total) => {
+                    let f = if total == 0 {
+                        0.0
+                    } else {
+                        done as f32 / total as f32
+                    };
+                    ui.set_update_progress(f.clamp(0.0, 1.0));
+                    ui.set_update_status(
+                        ui.global::<Strings>()
+                            .invoke_update_downloading((f * 100.0).round() as i32),
+                    );
+                }
+                other => finished = Some(other),
+            }
+        }
+        let Some(msg) = finished else { return };
+        self.update_job = None;
+        let s = ui.global::<Strings>();
+        match msg {
+            UpdateMsg::Checked { manual, result } => match result {
+                Ok(CheckResult::Available(m)) => {
+                    let skipped =
+                        self.settings.skipped_version.as_deref() == Some(m.version.as_str());
+                    let text = s.invoke_update_available(m.version.as_str().into());
+                    ui.set_update_status(text.clone());
+                    ui.set_update_version(m.version.as_str().into());
+                    if manual || !skipped {
+                        ui.set_update_available(true);
+                        if manual {
+                            self.toast(&text, false);
+                        }
+                    }
+                    tracing::info!(version = %m.version, "update available");
+                    self.update_available = Some(m);
+                }
+                Ok(CheckResult::UpToDate) => {
+                    let text = s.invoke_update_latest(env!("CARGO_PKG_VERSION").into());
+                    ui.set_update_status(text.clone());
+                    ui.set_update_available(false);
+                    if manual {
+                        self.toast(&text, false);
+                    }
+                }
+                Err(e) => {
+                    tracing::warn!(error = %e, "update check failed");
+                    let text = s.invoke_update_failed(e.as_str().into());
+                    ui.set_update_status(text.clone());
+                    if manual {
+                        self.toast(&text, true);
+                    }
+                }
+            },
+            UpdateMsg::Downloaded(Ok(msi)) => {
+                let launched = update::installed_exe()
+                    .ok_or_else(|| "LOCALAPPDATA is not set".to_owned())
+                    .and_then(|app| {
+                        update::launch_installer(&msi, &app).map_err(|e| e.to_string())
+                    });
+                match launched {
+                    Ok(()) => {
+                        tracing::info!("update helper started; quitting");
+                        ui.set_update_status(s.get_update_installing());
+                        // Quitting runs the normal shutdown, which leaves
+                        // virtual mode so no pedal stays hidden.
+                        let _ = slint::quit_event_loop();
+                    }
+                    Err(e) => {
+                        ui.set_update_busy(false);
+                        self.toast(&s.invoke_update_failed(e.as_str().into()), true);
+                    }
+                }
+            }
+            UpdateMsg::Downloaded(Err(e)) => {
+                ui.set_update_busy(false);
+                let text = s.invoke_update_failed(e.as_str().into());
+                ui.set_update_status(text.clone());
+                self.toast(&text, true);
+            }
+            UpdateMsg::Progress(..) => {}
+        }
+    }
+
+    fn skip_update(&mut self) {
+        if let Some(m) = &self.update_available {
+            self.settings.skipped_version = Some(m.version.clone());
+            self.save_settings();
+        }
+        if let Some(ui) = self.ui() {
+            ui.set_update_available(false);
+        }
+    }
+
+    fn open_link(&mut self, url: &str) {
+        if let Err(e) = openpedal_windows::open_url(url) {
+            self.toast(&e.to_string(), true);
+        }
+    }
+
+    /// Opens the bundled third-party notices, or the copy on GitHub.
+    fn open_licenses(&mut self) {
+        let local = std::env::current_exe()
+            .ok()
+            .and_then(|e| e.parent().map(|d| d.join("THIRD-PARTY-NOTICES.txt")))
+            .filter(|p| p.exists());
+        match local {
+            Some(p) => {
+                if let Err(e) = std::process::Command::new("notepad.exe").arg(&p).spawn() {
+                    self.toast(&e.to_string(), true);
+                }
+            }
+            None => self.open_link(&format!(
+                "{}/blob/main/assets/THIRD-PARTY-NOTICES.txt",
+                update::REPOSITORY
+            )),
+        }
+    }
+
     // ---------------- first-run wizard ----------------
 
     fn wizard_facts(&self) -> wizard::Facts {
@@ -528,6 +765,8 @@ impl State {
         if let Some(ui) = self.ui() {
             ui.set_wizard_open(true);
             self.refresh_wizard(&ui);
+            self.poll_update(&ui);
+            self.maybe_auto_check();
         }
     }
 
@@ -2003,6 +2242,35 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
     });
 
     // setup
+    on!(on_set_check_updates, |s, on| {
+        s.settings.check_updates = on;
+        s.save_settings();
+        if on {
+            s.start_update_check(false);
+        }
+    });
+    on!(on_check_updates_now, |s| {
+        s.start_update_check(true);
+    });
+    on!(on_install_update, |s| {
+        s.start_update_install();
+    });
+    on!(on_skip_update, |s| {
+        s.skip_update();
+    });
+    on!(on_open_release_page, |s| {
+        let url = s.update_available.as_ref().map_or_else(
+            || format!("{}/releases", update::REPOSITORY),
+            |m| m.notes_url.clone(),
+        );
+        s.open_link(&url);
+    });
+    on!(on_open_repository, |s| {
+        s.open_link(update::REPOSITORY);
+    });
+    on!(on_open_licenses, |s| {
+        s.open_licenses();
+    });
     on!(on_open_vjoy, |s| {
         if let Err(e) = openpedal_windows::open_url(openpedal_windows::VJOY_RELEASES_URL) {
             s.toast(&e.to_string(), true);

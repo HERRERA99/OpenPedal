@@ -66,6 +66,7 @@ fn main() -> Result<()> {
             let rows = replay_files(&recording, &device, profile.as_deref(), root.as_ref())?;
             print!("{}", format_rows(&rows, limit));
         }
+        Command::Release { action } => openpedal_cli::release::run(action)?,
     }
     Ok(())
 }

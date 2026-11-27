@@ -17,6 +17,8 @@ use openpedal_hid::HidBackend;
 use openpedal_hid::recording::Recording;
 use openpedal_storage::{DeviceCalibrations, Profile, resolve};
 
+pub mod release;
+
 /// Command-line interface.
 #[derive(Debug, Parser)]
 #[command(name = "openpedal", version, about = "OpenPedal device tool")]
@@ -77,6 +79,12 @@ pub enum Command {
         /// Print at most this many rows.
         #[arg(long, default_value_t = 50)]
         limit: usize,
+    },
+    /// Maintainer commands for signed update manifests.
+    Release {
+        /// Release action.
+        #[command(subcommand)]
+        action: release::ReleaseCommand,
     },
 }
 

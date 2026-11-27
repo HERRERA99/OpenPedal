@@ -40,8 +40,8 @@
 ## Open items
 
 - Who the maintainer(s) are, and their MFA (needed for any program).
-- The public repository URL. `Cargo.toml` says
-  `github.com/openpedal/openpedal`; confirm it.
+- Public repository: https://github.com/HERRERA99/OpenPedal (public since
+  2026-11-27).
 
 Sources: [SAC FAQ](https://support.microsoft.com/windows/smart-app-control-faq-285ea03d-fa88-4d56-882e-6698afdb7003),
 [Smart App Control for developers](https://learn.microsoft.com/windows/apps/develop/smart-app-control/overview),
