@@ -1,0 +1,32 @@
+# Simulated pedal set used by `openpedal-app --simulate` and in tests.
+# VID 0x1209 / PID 0x0001 is the pid.codes "test PID", never a real product.
+
+schema_version = 1
+
+[device]
+id = "openpedal-simulator"
+name = "Simulated pedals"
+vendor = "OpenPedal"
+driver = "generic-hid"
+
+[[device.match]]
+via = "simulated"
+vid = 0x1209
+pid = 0x0001
+
+[[axes]]
+id = "throttle"
+hid_usage = 0x32
+[[axes]]
+id = "brake"
+hid_usage = 0x35
+[[axes]]
+id = "clutch"
+hid_usage = 0x31
+
+[capabilities]
+on_device_calibration = "no"
+polling_rate_hz = 500
+
+[defaults.brake]
+curve = { kind = "preset", name = "brake-soft-start" }

@@ -59,6 +59,25 @@ pub enum StorageError {
     /// The requested profile does not exist.
     #[error("profile `{0}` not found")]
     NotFound(String),
+    /// A profile targets a different device than expected.
+    #[error("profile is for device `{found}`, expected `{expected}`")]
+    DeviceMismatch {
+        /// Expected device id.
+        expected: String,
+        /// Device id in the profile.
+        found: String,
+    },
+    /// A profile configures an axis the device does not have.
+    #[error("device `{device}` has no axis `{axis}`")]
+    UnknownAxis {
+        /// Device id.
+        device: String,
+        /// Axis.
+        axis: AxisId,
+    },
+    /// No definition is known for the device a profile names.
+    #[error("unknown device `{0}`")]
+    UnknownDevice(String),
     /// The per-user directories could not be determined.
     #[error("could not determine the user data directory")]
     NoHomeDir,

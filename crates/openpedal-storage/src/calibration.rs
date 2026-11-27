@@ -10,7 +10,7 @@ use serde::{Deserialize, Serialize};
 use crate::atomic::{self, write_atomic};
 use crate::error::StorageError;
 use crate::paths::Paths;
-use crate::profile::Profile;
+use crate::profile::{Profile, refuse_newer};
 
 const CALIBRATION_VERSION: u32 = 1;
 
@@ -34,10 +34,20 @@ impl Default for DeviceCalibrations {
     }
 }
 
+fn validate_all(axes: &BTreeMap<AxisId, Calibration>) -> Result<(), StorageError> {
+    for (axis, cal) in axes {
+        cal.validate().map_err(|source| StorageError::InvalidAxis {
+            axis: *axis,
+            source,
+        })?;
+    }
+    Ok(())
+}
+
 impl DeviceCalibrations {
     /// Loads the device-default calibrations (empty if none saved yet).
     pub fn load(paths: &Paths, device_id: &str) -> Result<Self, StorageError> {
-        Self::load_file(&paths.calibration_file(device_id))
+        Self::load_file(&paths.calibration_file(device_id)?)
     }
 
     fn load_file(path: &Path) -> Result<Self, StorageError> {
@@ -56,25 +66,18 @@ impl DeviceCalibrations {
                 supported: CALIBRATION_VERSION,
             });
         }
-        for (axis, cal) in &c.axes {
-            cal.validate().map_err(|source| StorageError::InvalidAxis {
-                axis: *axis,
-                source,
-            })?;
-        }
+        validate_all(&c.axes)?;
         Ok(c)
     }
 
-    /// Saves atomically after validation.
+    /// Saves atomically after validation. Refuses to overwrite a file
+    /// written by a newer version (review R24).
     pub fn save(&self, paths: &Paths, device_id: &str) -> Result<(), StorageError> {
-        for (axis, cal) in &self.axes {
-            cal.validate().map_err(|source| StorageError::InvalidAxis {
-                axis: *axis,
-                source,
-            })?;
-        }
+        validate_all(&self.axes)?;
+        let path = paths.calibration_file(device_id)?;
+        refuse_newer(&path, CALIBRATION_VERSION)?;
         let text = toml::to_string_pretty(self)?;
-        write_atomic(&paths.calibration_file(device_id), text.as_bytes())
+        write_atomic(&path, text.as_bytes())
     }
 }
 
@@ -87,28 +90,33 @@ impl DeviceCalibrations {
 ///
 /// Calibration: profile override, else device-default calibration
 /// ([`DeviceCalibrations`]), else `None` (the engine then uses the native
-/// range).
+/// range). Definitions cannot carry calibrations (review R27).
 ///
-/// Only the axes declared by the definition are returned; extra axes in the
-/// profile are ignored.
+/// The profile must target `def` and only configure axes it has
+/// ([`Profile::validate_for`], review R30), and every resolved configuration
+/// is validated.
 pub fn resolve(
     def: &DeviceDefinition,
     profile: Option<&Profile>,
     device_defaults: &DeviceCalibrations,
-) -> BTreeMap<AxisId, AxisConfig> {
-    def.axes
-        .iter()
-        .map(|a| {
-            let base = def.default_config(a.id);
-            let mut cfg = profile
-                .and_then(|p| p.axes.get(&a.id))
-                .map_or_else(|| base.clone(), |o| o.apply(&base));
-            if cfg.calibration.is_none() {
-                cfg.calibration = device_defaults.axes.get(&a.id).copied();
-            }
-            (a.id, cfg)
-        })
-        .collect()
+) -> Result<BTreeMap<AxisId, AxisConfig>, StorageError> {
+    if let Some(p) = profile {
+        p.validate_for(def)?;
+    }
+    let mut out = BTreeMap::new();
+    for a in &def.axes {
+        let base = def.default_config(a.id);
+        let mut cfg = profile
+            .and_then(|p| p.axes.get(&a.id))
+            .map_or_else(|| base.clone(), |o| o.apply(&base));
+        if cfg.calibration.is_none() {
+            cfg.calibration = device_defaults.axes.get(&a.id).copied();
+        }
+        cfg.validate()
+            .map_err(|source| StorageError::InvalidAxis { axis: a.id, source })?;
+        out.insert(a.id, cfg);
+    }
+    Ok(out)
 }
 
 #[cfg(test)]
@@ -163,9 +171,10 @@ deadzone = { lower = 0.03, upper = 0.03 }
         let mut c = DeviceCalibrations::default();
         c.axes.insert(AxisId::Brake, Calibration { min: 9, max: 9 });
         assert!(c.save(&paths, "acme").is_err());
-        std::fs::create_dir_all(paths.calibration_file("acme").parent().unwrap()).unwrap();
+        let file = paths.calibration_file("acme").unwrap();
+        std::fs::create_dir_all(file.parent().unwrap()).unwrap();
         std::fs::write(
-            paths.calibration_file("acme"),
+            &file,
             "schema_version = 1\n[axes.brake]\nmin = 9\nmax = 1\n",
         )
         .unwrap();
@@ -173,12 +182,12 @@ deadzone = { lower = 0.03, upper = 0.03 }
             DeviceCalibrations::load(&paths, "acme"),
             Err(StorageError::InvalidAxis { .. })
         ));
-        std::fs::write(paths.calibration_file("acme"), "schema_version = 7\n").unwrap();
+        std::fs::write(&file, "schema_version = 7\n").unwrap();
         assert!(matches!(
             DeviceCalibrations::load(&paths, "acme"),
             Err(StorageError::ReadOnly { .. })
         ));
-        std::fs::write(paths.calibration_file("acme"), "garbage = [").unwrap();
+        std::fs::write(&file, "garbage = [").unwrap();
         assert!(matches!(
             DeviceCalibrations::load(&paths, "acme"),
             Err(StorageError::Parse { .. })
@@ -197,7 +206,7 @@ deadzone = { lower = 0.03, upper = 0.03 }
             .insert(AxisId::Brake, Calibration { min: 2, max: 200 });
 
         // No profile: definition defaults + device calibrations.
-        let r = resolve(&def, None, &defaults);
+        let r = resolve(&def, None, &defaults).unwrap();
         assert_eq!(r.len(), 2);
         assert!(r[&AxisId::Brake].invert, "definition default applied");
         assert_eq!(
@@ -214,8 +223,7 @@ deadzone = { lower = 0.03, upper = 0.03 }
                 ..Default::default()
             },
         );
-        p.axes.insert(AxisId::Clutch, AxisOverride::default());
-        let r = resolve(&def, Some(&p), &defaults);
+        let r = resolve(&def, Some(&p), &defaults).unwrap();
         assert_eq!(
             r[&AxisId::Throttle].calibration,
             Some(Calibration { min: 50, max: 60 })
@@ -224,7 +232,17 @@ deadzone = { lower = 0.03, upper = 0.03 }
             r[&AxisId::Brake].calibration,
             Some(Calibration { min: 2, max: 200 })
         );
-        assert!(!r.contains_key(&AxisId::Clutch), "undeclared axes ignored");
+        p.axes.insert(AxisId::Clutch, AxisOverride::default());
+        assert!(matches!(
+            resolve(&def, Some(&p), &defaults),
+            Err(StorageError::UnknownAxis { .. })
+        ));
+        p.axes.remove(&AxisId::Clutch);
+        let other = Profile::new("o", "other");
+        assert!(matches!(
+            resolve(&def, Some(&other), &defaults),
+            Err(StorageError::DeviceMismatch { .. })
+        ));
 
         // Review R16: a partial override keeps the definition defaults for
         // the fields it omits.
@@ -235,7 +253,7 @@ deadzone = { lower = 0.03, upper = 0.03 }
                 ..Default::default()
             },
         );
-        let r = resolve(&def, Some(&p), &defaults);
+        let r = resolve(&def, Some(&p), &defaults).unwrap();
         assert!(!r[&AxisId::Brake].invert, "explicit override wins");
         assert_eq!(
             r[&AxisId::Brake].deadzone.lower,
@@ -248,7 +266,7 @@ deadzone = { lower = 0.03, upper = 0.03 }
         );
 
         // Nothing anywhere: None (engine uses native range).
-        let r = resolve(&def, None, &DeviceCalibrations::default());
+        let r = resolve(&def, None, &DeviceCalibrations::default()).unwrap();
         assert_eq!(r[&AxisId::Throttle].calibration, None);
     }
 }

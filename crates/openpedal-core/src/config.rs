@@ -258,17 +258,42 @@ pub struct AxisOverride {
 }
 
 impl AxisOverride {
-    /// An override that pins every field of `cfg` except calibration, which
-    /// is pinned only if `cfg` has one (so device-default calibration keeps
-    /// being inherited).
-    pub fn pin_all(cfg: &AxisConfig) -> Self {
+    /// Computes the override to save after the user edited a configuration
+    /// (review R26).
+    ///
+    /// * `base` – what the axis resolves to **without** this override
+    ///   (definition default + inherited calibration).
+    /// * `edited` – the configuration shown in the editor.
+    /// * `previous` – the override stored before editing.
+    ///
+    /// A field that was already overridden stays overridden (with the new
+    /// value). Any other field becomes an override only if it now differs
+    /// from `base`. An inherited calibration therefore stays inherited unless
+    /// the user actually changed it.
+    pub fn from_edit(base: &AxisConfig, edited: &AxisConfig, previous: &AxisOverride) -> Self {
+        fn pick<T: PartialEq + Clone>(prev: Option<&T>, base: &T, edited: &T) -> Option<T> {
+            if prev.is_some() || edited != base {
+                Some(edited.clone())
+            } else {
+                None
+            }
+        }
         Self {
-            calibration: cfg.calibration,
-            invert: Some(cfg.invert),
-            deadzone: Some(cfg.deadzone),
-            curve: Some(cfg.curve.clone()),
-            output: Some(cfg.output),
-            smoothing: Some(cfg.smoothing),
+            calibration: if previous.calibration.is_some() || edited.calibration != base.calibration
+            {
+                edited.calibration
+            } else {
+                None
+            },
+            invert: pick(previous.invert.as_ref(), &base.invert, &edited.invert),
+            deadzone: pick(previous.deadzone.as_ref(), &base.deadzone, &edited.deadzone),
+            curve: pick(previous.curve.as_ref(), &base.curve, &edited.curve),
+            output: pick(previous.output.as_ref(), &base.output, &edited.output),
+            smoothing: pick(
+                previous.smoothing.as_ref(),
+                &base.smoothing,
+                &edited.smoothing,
+            ),
         }
     }
 
@@ -554,23 +579,56 @@ mod tests {
     }
 
     #[test]
-    fn override_pin_all_round_trips() {
-        let cfg = AxisConfig {
-            invert: true,
-            curve: ResponseCurve::Gamma { gamma: 1.5 },
+    fn from_edit_keeps_inherited_calibration() {
+        // Review R26: editing only the curve must not pin the inherited
+        // device calibration.
+        let base = AxisConfig {
+            calibration: Some(Calibration { min: 0, max: 100 }),
             ..Default::default()
         };
-        let o = AxisOverride::pin_all(&cfg);
-        assert_eq!(o.calibration, None, "calibration not pinned when absent");
-        let other_base = AxisConfig {
-            deadzone: Deadzone::NONE,
-            calibration: Some(Calibration { min: 0, max: 5 }),
+        let mut edited = base.clone();
+        edited.curve = ResponseCurve::Gamma { gamma: 2.0 };
+        let o = AxisOverride::from_edit(&base, &edited, &AxisOverride::default());
+        assert_eq!(o.calibration, None);
+        assert_eq!(o.curve, Some(ResponseCurve::Gamma { gamma: 2.0 }));
+        assert_eq!(o.deadzone, None, "unchanged fields stay inherited");
+        // A later device-default calibration change still reaches it.
+        let new_base = AxisConfig {
+            calibration: Some(Calibration { min: 5, max: 90 }),
+            ..base.clone()
+        };
+        assert_eq!(
+            o.apply(&new_base).calibration,
+            Some(Calibration { min: 5, max: 90 })
+        );
+    }
+
+    #[test]
+    fn from_edit_keeps_explicit_fields_explicit() {
+        let base = AxisConfig::default();
+        let previous = AxisOverride {
+            invert: Some(true),
+            calibration: Some(Calibration { min: 1, max: 2 }),
             ..Default::default()
         };
-        let r = o.apply(&other_base);
-        assert_eq!(r.deadzone, cfg.deadzone);
-        assert_eq!(r.calibration, Some(Calibration { min: 0, max: 5 }));
-        assert!(r.invert);
+        // The user set invert back to the base value: it stays an explicit
+        // override (with the new value), as does the calibration.
+        let edited = AxisConfig {
+            invert: false,
+            calibration: Some(Calibration { min: 1, max: 2 }),
+            ..Default::default()
+        };
+        let o = AxisOverride::from_edit(&base, &edited, &previous);
+        assert_eq!(o.invert, Some(false));
+        assert_eq!(o.calibration, Some(Calibration { min: 1, max: 2 }));
+        // Changing calibration explicitly creates an override.
+        let edited2 = AxisConfig {
+            calibration: Some(Calibration { min: 3, max: 4 }),
+            ..Default::default()
+        };
+        let o2 = AxisOverride::from_edit(&base, &edited2, &AxisOverride::default());
+        assert_eq!(o2.calibration, Some(Calibration { min: 3, max: 4 }));
+        assert!(AxisOverride::from_edit(&base, &base, &AxisOverride::default()).is_empty());
     }
 
     #[test]

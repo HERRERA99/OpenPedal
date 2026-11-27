@@ -1,0 +1,25 @@
+[package]
+name = "openpedal-engine"
+description = "Real-time device sessions, hotplug supervision and virtual-output lifecycle for OpenPedal."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[dependencies]
+openpedal-core.workspace = true
+openpedal-devices.workspace = true
+openpedal-hid.workspace = true
+openpedal-output.workspace = true
+openpedal-storage.workspace = true
+crossbeam-channel.workspace = true
+thiserror.workspace = true
+tracing.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

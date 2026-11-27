@@ -9,10 +9,16 @@ use crate::driver::{DeviceDriver, DriverError, GenericHidDriver};
 use crate::info::HidDeviceInfo;
 
 /// Definitions compiled into the binary: `(file name, contents)`.
-pub const BUILTIN_DEFINITIONS: &[(&str, &str)] = &[(
-    "thrustmaster-t3pm.toml",
-    include_str!("../../../devices/thrustmaster-t3pm.toml"),
-)];
+pub const BUILTIN_DEFINITIONS: &[(&str, &str)] = &[
+    (
+        "thrustmaster-t3pm.toml",
+        include_str!("../../../devices/thrustmaster-t3pm.toml"),
+    ),
+    (
+        "openpedal-simulator.toml",
+        include_str!("../../../devices/openpedal-simulator.toml"),
+    ),
+];
 
 /// Registry errors.
 #[derive(Debug, Error)]

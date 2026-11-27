@@ -21,7 +21,7 @@ mod registry;
 
 pub use definition::{
     AxisDefinition, Capabilities, DefinitionError, DeviceDefinition, DeviceMatch, OnDeviceSupport,
-    SCHEMA_VERSION,
+    SCHEMA_VERSION, is_valid_device_id,
 };
 pub use driver::{
     AxisDescriptor, AxisFrame, DecodeError, DeviceDescriptor, DeviceDriver, DriverError,

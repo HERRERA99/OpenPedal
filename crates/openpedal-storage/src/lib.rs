@@ -23,7 +23,7 @@ mod settings;
 
 pub use calibration::{DeviceCalibrations, resolve};
 pub use error::StorageError;
-pub use ledger::{HiddenDevicesLedger, LedgerEntry, LedgerState};
+pub use ledger::{CloakingRecord, HiddenDevicesLedger, LedgerEntry, LedgerState};
 pub use paths::{PORTABLE_FLAG, Paths};
 pub use profile::{
     CURRENT_PROFILE_VERSION, LoadedProfile, MAX_NAME_LEN, Profile, ProfileEntry, ProfileStatus,

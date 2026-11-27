@@ -61,6 +61,7 @@ assigning_clones = "allow"
 return_self_not_must_use = "allow"
 unnecessary_wraps = "allow"
 assert_is_empty = "allow"
+struct_excessive_bools = "allow"
 
 [profile.release]
 lto = "thin"

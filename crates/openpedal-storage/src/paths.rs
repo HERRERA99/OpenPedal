@@ -1,22 +1,43 @@
 use std::path::{Path, PathBuf};
 
+use openpedal_devices::is_valid_device_id;
+
 use crate::error::StorageError;
 
 /// File placed next to the executable to enable portable mode.
 pub const PORTABLE_FLAG: &str = "portable.flag";
+/// Folder name under the Windows base directories.
+const APP_DIR: &str = "OpenPedal";
 
 /// Resolved storage locations.
 ///
 /// * `data` is the roaming data root (`%APPDATA%\OpenPedal`): profiles,
-///   settings, calibrations, ledger, backups, user device definitions.
+///   settings, calibrations, backups, user device definitions.
 /// * `local` is the machine-local root (`%LOCALAPPDATA%\OpenPedal`): logs.
+/// * `state` holds **hardware recovery state** (the HidHide ledger). It is
+///   always `%LOCALAPPDATA%\OpenPedal\state`, even in portable mode, so every
+///   copy of OpenPedal run by the same user finds the same ledger
+///   (review R22).
 ///
-/// In portable mode both live in `<exe dir>\OpenPedalData`.
+/// In portable mode `data` and `local` live in `<exe dir>\OpenPedalData`.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Paths {
     data: PathBuf,
     local: PathBuf,
+    state: PathBuf,
     portable: bool,
+}
+
+/// Per-user Windows base directories (`%APPDATA%`, `%LOCALAPPDATA%`).
+fn base_dirs() -> Result<(PathBuf, PathBuf), StorageError> {
+    let b = directories::BaseDirs::new().ok_or(StorageError::NoHomeDir)?;
+    // On Windows: config_dir = FOLDERID_RoamingAppData,
+    // data_local_dir = FOLDERID_LocalAppData (no extra suffixes, unlike
+    // ProjectDirs; review R29).
+    Ok((
+        b.config_dir().to_path_buf(),
+        b.data_local_dir().to_path_buf(),
+    ))
 }
 
 impl Paths {
@@ -26,16 +47,19 @@ impl Paths {
         Self {
             data: root.join("data"),
             local: root.join("local"),
+            state: root.join("local").join("state"),
             portable: false,
         }
     }
 
-    /// Portable layout rooted next to an executable directory.
-    pub fn portable(exe_dir: impl AsRef<Path>) -> Self {
+    /// Portable layout next to an executable directory; recovery state goes
+    /// to `state_dir`.
+    pub fn portable_with_state(exe_dir: impl AsRef<Path>, state_dir: impl AsRef<Path>) -> Self {
         let root = exe_dir.as_ref().join("OpenPedalData");
         Self {
             data: root.clone(),
             local: root,
+            state: state_dir.as_ref().to_path_buf(),
             portable: true,
         }
     }
@@ -43,17 +67,18 @@ impl Paths {
     /// Resolves the standard locations: portable if [`PORTABLE_FLAG`] exists
     /// next to the running executable, otherwise per-user directories.
     pub fn resolve() -> Result<Self, StorageError> {
+        let (roaming, local) = base_dirs()?;
+        let state = local.join(APP_DIR).join("state");
         if let Ok(exe) = std::env::current_exe()
             && let Some(dir) = exe.parent()
             && dir.join(PORTABLE_FLAG).exists()
         {
-            return Ok(Self::portable(dir));
+            return Ok(Self::portable_with_state(dir, state));
         }
-        let dirs =
-            directories::ProjectDirs::from("", "", "OpenPedal").ok_or(StorageError::NoHomeDir)?;
         Ok(Self {
-            data: dirs.config_dir().to_path_buf(),
-            local: dirs.data_local_dir().to_path_buf(),
+            data: roaming.join(APP_DIR),
+            local: local.join(APP_DIR),
+            state,
             portable: false,
         })
     }
@@ -75,22 +100,29 @@ impl Paths {
         self.data.join("profiles")
     }
     /// Profiles of one device.
-    pub fn profiles_dir(&self, device_id: &str) -> PathBuf {
-        self.profiles_root().join(device_id)
+    ///
+    /// # Errors
+    /// Rejects ids that are not valid device ids, so a crafted id can never
+    /// escape the profile root (review R21).
+    pub fn profiles_dir(&self, device_id: &str) -> Result<PathBuf, StorageError> {
+        check_device_id(device_id)?;
+        Ok(self.profiles_root().join(device_id))
     }
-    /// Device-default calibration file.
-    pub fn calibration_file(&self, device_id: &str) -> PathBuf {
-        self.data
+    /// Device-default calibration file (validated id, see [`profiles_dir`](Self::profiles_dir)).
+    pub fn calibration_file(&self, device_id: &str) -> Result<PathBuf, StorageError> {
+        check_device_id(device_id)?;
+        Ok(self
+            .data
             .join("calibration")
-            .join(format!("{device_id}.toml"))
+            .join(format!("{device_id}.toml")))
     }
     /// Settings file.
     pub fn settings_file(&self) -> PathBuf {
         self.data.join("settings.toml")
     }
-    /// Hidden-devices ledger.
+    /// Hidden-devices ledger (canonical per-user location).
     pub fn ledger_file(&self) -> PathBuf {
-        self.data.join("state").join("hidden-devices.toml")
+        self.state.join("hidden-devices.toml")
     }
     /// Backups directory.
     pub fn backups_dir(&self) -> PathBuf {
@@ -106,6 +138,17 @@ impl Paths {
     }
 }
 
+/// Validates a device id before it is used in a path.
+pub fn check_device_id(id: &str) -> Result<(), StorageError> {
+    if is_valid_device_id(id) {
+        Ok(())
+    } else {
+        Err(StorageError::InvalidProfile(format!(
+            "invalid device id `{id}`"
+        )))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -116,15 +159,18 @@ mod tests {
         assert!(!p.is_portable());
         assert_eq!(p.data_dir(), Path::new("R/data"));
         assert_eq!(p.local_dir(), Path::new("R/local"));
-        assert_eq!(p.profiles_dir("dev"), Path::new("R/data/profiles/dev"));
         assert_eq!(
-            p.calibration_file("dev"),
+            p.profiles_dir("dev").unwrap(),
+            Path::new("R/data/profiles/dev")
+        );
+        assert_eq!(
+            p.calibration_file("dev").unwrap(),
             Path::new("R/data/calibration/dev.toml")
         );
         assert_eq!(p.settings_file(), Path::new("R/data/settings.toml"));
         assert_eq!(
             p.ledger_file(),
-            Path::new("R/data/state/hidden-devices.toml")
+            Path::new("R/local/state/hidden-devices.toml")
         );
         assert_eq!(p.backups_dir(), Path::new("R/data/backups"));
         assert_eq!(p.user_devices_dir(), Path::new("R/data/devices"));
@@ -132,19 +178,42 @@ mod tests {
     }
 
     #[test]
-    fn portable_layout_shares_root() {
-        let p = Paths::portable("E");
-        assert!(p.is_portable());
-        assert_eq!(p.data_dir(), Path::new("E/OpenPedalData"));
-        assert_eq!(p.local_dir(), p.data_dir());
+    fn hostile_device_ids_are_rejected() {
+        let p = Paths::at("R");
+        for bad in ["C:escape", "..", "a/b", r"a\b", "", "Dev"] {
+            assert!(p.profiles_dir(bad).is_err(), "{bad}");
+            assert!(p.calibration_file(bad).is_err(), "{bad}");
+        }
     }
 
     #[test]
-    fn resolve_returns_openpedal_dirs() {
-        // The test binary has no portable.flag next to it.
+    fn portable_layout_keeps_state_separate() {
+        let p = Paths::portable_with_state("E", "S");
+        assert!(p.is_portable());
+        assert_eq!(p.data_dir(), Path::new("E/OpenPedalData"));
+        assert_eq!(p.local_dir(), p.data_dir());
+        assert_eq!(p.ledger_file(), Path::new("S/hidden-devices.toml"));
+    }
+
+    #[test]
+    fn resolve_uses_documented_windows_locations() {
+        // Review R29: exactly %APPDATA%\OpenPedal and %LOCALAPPDATA%\OpenPedal.
         let p = Paths::resolve().unwrap();
         assert!(!p.is_portable());
-        assert!(p.data_dir().to_string_lossy().contains("OpenPedal"));
-        assert!(p.local_dir().to_string_lossy().contains("OpenPedal"));
+        let appdata = PathBuf::from(std::env::var_os("APPDATA").unwrap());
+        let local = PathBuf::from(std::env::var_os("LOCALAPPDATA").unwrap());
+        assert_eq!(p.data_dir(), appdata.join("OpenPedal"));
+        assert_eq!(p.local_dir(), local.join("OpenPedal"));
+        assert_eq!(
+            p.ledger_file(),
+            local
+                .join("OpenPedal")
+                .join("state")
+                .join("hidden-devices.toml")
+        );
+        assert_eq!(
+            p.profiles_dir("x").unwrap(),
+            appdata.join("OpenPedal").join("profiles").join("x")
+        );
     }
 }

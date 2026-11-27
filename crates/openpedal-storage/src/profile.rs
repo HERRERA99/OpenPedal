@@ -5,13 +5,14 @@ use std::fs;
 use std::path::{Path, PathBuf};
 
 use openpedal_core::{AxisId, AxisOverride};
+use openpedal_devices::DeviceDefinition;
 use serde::{Deserialize, Serialize};
 use time::OffsetDateTime;
 
 use crate::atomic::{self, write_atomic};
 use crate::error::StorageError;
 use crate::migrate::{self, Migration, MigrationOutcome};
-use crate::paths::Paths;
+use crate::paths::{Paths, check_device_id};
 
 /// Current profile schema version.
 pub const CURRENT_PROFILE_VERSION: u32 = 1;
@@ -46,12 +47,16 @@ pub struct Profile {
     pub axes: BTreeMap<AxisId, AxisOverride>,
 }
 
+fn now() -> OffsetDateTime {
+    OffsetDateTime::now_utc()
+        .replace_nanosecond(0)
+        .unwrap_or(OffsetDateTime::UNIX_EPOCH)
+}
+
 impl Profile {
     /// A new, empty profile stamped with the current time.
     pub fn new(name: impl Into<String>, device: impl Into<String>) -> Self {
-        let now = OffsetDateTime::now_utc()
-            .replace_nanosecond(0)
-            .unwrap_or(OffsetDateTime::UNIX_EPOCH);
+        let now = now();
         Self {
             schema_version: CURRENT_PROFILE_VERSION,
             name: name.into(),
@@ -63,7 +68,7 @@ impl Profile {
         }
     }
 
-    /// Validates name, device id and every axis configuration.
+    /// Validates name, device id and every axis override (structure only).
     pub fn validate(&self) -> Result<(), StorageError> {
         let name = self.name.trim();
         if name.is_empty() {
@@ -76,14 +81,40 @@ impl Profile {
                 "name must be at most {MAX_NAME_LEN} characters"
             )));
         }
-        if self.device.is_empty() || self.device.contains(['/', '\\', '.']) {
-            return Err(StorageError::InvalidProfile("invalid device id".into()));
-        }
+        check_device_id(&self.device)?;
         for (axis, cfg) in &self.axes {
             cfg.validate().map_err(|source| StorageError::InvalidAxis {
                 axis: *axis,
                 source,
             })?;
+        }
+        Ok(())
+    }
+
+    /// Validates the profile against the device it targets (review R30):
+    /// same device id, only axes the device has, and every resolved axis
+    /// configuration valid.
+    pub fn validate_for(&self, def: &DeviceDefinition) -> Result<(), StorageError> {
+        self.validate()?;
+        if self.device != def.id {
+            return Err(StorageError::DeviceMismatch {
+                expected: def.id.clone(),
+                found: self.device.clone(),
+            });
+        }
+        for (axis, o) in &self.axes {
+            if !def.axes.iter().any(|a| a.id == *axis) {
+                return Err(StorageError::UnknownAxis {
+                    device: def.id.clone(),
+                    axis: *axis,
+                });
+            }
+            o.apply(&def.default_config(*axis))
+                .validate()
+                .map_err(|source| StorageError::InvalidAxis {
+                    axis: *axis,
+                    source,
+                })?;
         }
         Ok(())
     }
@@ -113,7 +144,7 @@ impl Profile {
 pub enum ProfileStatus {
     /// Loads and can be edited.
     Ok,
-    /// Written by a newer version: can be used, not saved.
+    /// Written by a newer version: can be used (if readable), never saved.
     ReadOnly,
     /// Cannot be loaded; the message explains why.
     Corrupt(String),
@@ -135,12 +166,15 @@ pub struct ProfileEntry {
 pub struct LoadedProfile {
     /// Slug the profile was loaded from.
     pub slug: String,
-    /// Contents.
+    /// Contents, as understood by this version.
     pub profile: Profile,
     /// `true` if written by a newer schema version (do not save over it).
     pub read_only: bool,
     /// `Some(old_version)` if it was migrated on load (a backup was made).
     pub migrated_from: Option<u32>,
+    /// The file's exact original text. Export uses it for read-only
+    /// profiles so nothing a newer version wrote is lost (review R23).
+    pub original: String,
 }
 
 /// Turns a profile name into a file-system-safe slug.
@@ -182,8 +216,11 @@ impl ProfileStore {
         Self { paths }
     }
 
-    fn file(&self, device: &str, slug: &str) -> PathBuf {
-        self.paths.profiles_dir(device).join(format!("{slug}.toml"))
+    fn file(&self, device: &str, slug: &str) -> Result<PathBuf, StorageError> {
+        Ok(self
+            .paths
+            .profiles_dir(device)?
+            .join(format!("{slug}.toml")))
     }
 
     fn check_slug(slug: &str) -> Result<(), StorageError> {
@@ -201,7 +238,7 @@ impl ProfileStore {
 
     /// Lists the profiles of a device, sorted by name (case-insensitive).
     pub fn list(&self, device: &str) -> Result<Vec<ProfileEntry>, StorageError> {
-        let dir = self.paths.profiles_dir(device);
+        let dir = self.paths.profiles_dir(device)?;
         let entries = match fs::read_dir(&dir) {
             Ok(e) => e,
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(Vec::new()),
@@ -220,14 +257,19 @@ impl ProfileStore {
                 continue; // temp files and foreign names
             }
             let entry = match read_profile_file(&path) {
-                Ok((p, read_only, _)) => ProfileEntry {
+                Ok(r) => ProfileEntry {
                     slug: slug.to_owned(),
-                    name: p.name,
-                    status: if read_only {
+                    name: r.profile.name,
+                    status: if r.read_only {
                         ProfileStatus::ReadOnly
                     } else {
                         ProfileStatus::Ok
                     },
+                },
+                Err(StorageError::ReadOnly { .. }) => ProfileEntry {
+                    slug: slug.to_owned(),
+                    name: future_name(&path).unwrap_or_else(|| slug.to_owned()),
+                    status: ProfileStatus::ReadOnly,
                 },
                 Err(e) => ProfileEntry {
                     slug: slug.to_owned(),
@@ -249,20 +291,21 @@ impl ProfileStore {
     /// Loads a profile, migrating (with a backup) if it is older.
     pub fn load(&self, device: &str, slug: &str) -> Result<LoadedProfile, StorageError> {
         Self::check_slug(slug)?;
-        let path = self.file(device, slug);
+        let path = self.file(device, slug)?;
         if !path.exists() {
             return Err(StorageError::NotFound(slug.to_owned()));
         }
-        let (profile, read_only, migrated_from) = read_profile_file(&path)?;
-        if let Some(from) = migrated_from {
+        let r = read_profile_file(&path)?;
+        if let Some(from) = r.migrated_from {
             self.backup(&path, from)?;
-            write_atomic(&path, profile.to_toml()?.as_bytes())?;
+            write_atomic(&path, r.profile.to_toml()?.as_bytes())?;
         }
         Ok(LoadedProfile {
             slug: slug.to_owned(),
-            profile,
-            read_only,
-            migrated_from,
+            profile: r.profile,
+            read_only: r.read_only,
+            migrated_from: r.migrated_from,
+            original: r.original,
         })
     }
 
@@ -280,22 +323,25 @@ impl ProfileStore {
         write_atomic(&dest, &bytes)
     }
 
-    fn unique_slug(&self, device: &str, name: &str) -> String {
+    fn unique_slug(&self, device: &str, name: &str) -> Result<String, StorageError> {
         let base = slugify(name);
-        if !self.file(device, &base).exists() {
-            return base;
+        if !self.file(device, &base)?.exists() {
+            return Ok(base);
         }
-        (2..=u32::MAX)
-            .map(|n| format!("{base}-{n}"))
-            .find(|s| !self.file(device, s).exists())
-            .expect("an unused slug always exists")
+        for n in 2..=u32::MAX {
+            let s = format!("{base}-{n}");
+            if !self.file(device, &s)?.exists() {
+                return Ok(s);
+            }
+        }
+        Err(StorageError::InvalidProfile("no free profile name".into()))
     }
 
     /// Saves a new profile under a fresh slug derived from its name.
     pub fn create(&self, profile: &Profile) -> Result<String, StorageError> {
         let text = profile.to_toml()?;
-        let slug = self.unique_slug(&profile.device, &profile.name);
-        write_atomic(&self.file(&profile.device, &slug), text.as_bytes())?;
+        let slug = self.unique_slug(&profile.device, &profile.name)?;
+        write_atomic(&self.file(&profile.device, &slug)?, text.as_bytes())?;
         Ok(slug)
     }
 
@@ -304,24 +350,10 @@ impl ProfileStore {
     /// Refuses to overwrite a file written by a newer version.
     pub fn save(&self, slug: &str, profile: &mut Profile) -> Result<(), StorageError> {
         Self::check_slug(slug)?;
-        let path = self.file(&profile.device, slug);
-        if path.exists()
-            && let Ok(text) = fs::read_to_string(&path)
-            && let Ok(table) = text.parse::<toml::Table>()
-        {
-            let found = migrate::version_of(&table);
-            if found > CURRENT_PROFILE_VERSION {
-                return Err(StorageError::ReadOnly {
-                    path,
-                    found,
-                    supported: CURRENT_PROFILE_VERSION,
-                });
-            }
-        }
+        let path = self.file(&profile.device, slug)?;
+        refuse_newer(&path, CURRENT_PROFILE_VERSION)?;
         let previous = profile.modified;
-        profile.modified = OffsetDateTime::now_utc()
-            .replace_nanosecond(0)
-            .unwrap_or(previous);
+        profile.modified = now();
         let text = match profile.to_toml() {
             Ok(t) => t,
             Err(e) => {
@@ -332,28 +364,32 @@ impl ProfileStore {
         write_atomic(&path, text.as_bytes())
     }
 
+    fn read_only_error(&self, device: &str, slug: &str, found: u32) -> StorageError {
+        StorageError::ReadOnly {
+            path: self.file(device, slug).unwrap_or_default(),
+            found,
+            supported: CURRENT_PROFILE_VERSION,
+        }
+    }
+
     /// Renames a profile; returns the new slug.
     pub fn rename(&self, device: &str, slug: &str, new_name: &str) -> Result<String, StorageError> {
         let mut loaded = self.load(device, slug)?;
         if loaded.read_only {
-            return Err(StorageError::ReadOnly {
-                path: self.file(device, slug),
-                found: loaded.profile.schema_version,
-                supported: CURRENT_PROFILE_VERSION,
-            });
+            return Err(self.read_only_error(device, slug, loaded.profile.schema_version));
         }
         loaded.profile.name = new_name.to_owned();
         loaded.profile.validate()?;
         let new_slug = if slugify(new_name) == slug {
             slug.to_owned()
         } else {
-            self.unique_slug(device, new_name)
+            self.unique_slug(device, new_name)?
         };
         self.save(&new_slug, &mut loaded.profile)?;
         if new_slug != slug {
             let was_default = self.default_for(device)?.as_deref() == Some(slug);
-            fs::remove_file(self.file(device, slug))
-                .map_err(|e| StorageError::io(self.file(device, slug), e))?;
+            let old = self.file(device, slug)?;
+            fs::remove_file(&old).map_err(|e| StorageError::io(old, e))?;
             if was_default {
                 self.set_default(device, Some(&new_slug))?;
             }
@@ -362,6 +398,9 @@ impl ProfileStore {
     }
 
     /// Copies a profile under a new name; returns the new slug.
+    ///
+    /// Read-only (newer-version) profiles cannot be duplicated, because the
+    /// copy would silently drop what this version does not understand.
     pub fn duplicate(
         &self,
         device: &str,
@@ -369,19 +408,21 @@ impl ProfileStore {
         new_name: &str,
     ) -> Result<String, StorageError> {
         let loaded = self.load(device, slug)?;
+        if loaded.read_only {
+            return Err(self.read_only_error(device, slug, loaded.profile.schema_version));
+        }
         let mut copy = loaded.profile;
         let fresh = Profile::new(new_name, device);
         copy.name = fresh.name;
         copy.created = fresh.created;
         copy.modified = fresh.modified;
-        copy.schema_version = CURRENT_PROFILE_VERSION;
         self.create(&copy)
     }
 
     /// Deletes a profile (and clears it as default).
     pub fn delete(&self, device: &str, slug: &str) -> Result<(), StorageError> {
         Self::check_slug(slug)?;
-        let path = self.file(device, slug);
+        let path = self.file(device, slug)?;
         match fs::remove_file(&path) {
             Ok(()) => {}
             Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
@@ -395,25 +436,53 @@ impl ProfileStore {
         Ok(())
     }
 
-    /// Writes a profile to an arbitrary path (export).
+    /// Writes a profile to a path outside the store (export).
+    ///
+    /// Read-only profiles are exported byte-for-byte. The destination may
+    /// not be inside the profile store and may not be an existing file
+    /// written by a newer version (review R23).
     pub fn export(&self, device: &str, slug: &str, dest: &Path) -> Result<(), StorageError> {
         let loaded = self.load(device, slug)?;
-        write_atomic(dest, loaded.profile.to_toml()?.as_bytes())
+        let root = self.paths.profiles_root();
+        let dest_abs = std::path::absolute(dest).unwrap_or_else(|_| dest.to_owned());
+        let root_abs = std::path::absolute(&root).unwrap_or(root);
+        if dest_abs.starts_with(&root_abs) {
+            return Err(StorageError::InvalidProfile(
+                "cannot export into the profile store".into(),
+            ));
+        }
+        refuse_newer(dest, CURRENT_PROFILE_VERSION)?;
+        if loaded.read_only {
+            write_atomic(dest, loaded.original.as_bytes())
+        } else {
+            write_atomic(dest, loaded.profile.to_toml()?.as_bytes())
+        }
     }
 
     /// Imports a profile file; returns `(device id, new slug)`.
     ///
-    /// The file is migrated and validated. Files from newer versions are
-    /// rejected because they could not be saved afterwards.
-    pub fn import(&self, src: &Path) -> Result<(String, String), StorageError> {
-        let (mut profile, read_only, _) = read_profile_file(src)?;
-        if read_only {
+    /// The file is migrated and validated against the definition of the
+    /// device it names (review R30). Files from newer versions are rejected
+    /// because they could not be saved afterwards.
+    pub fn import(
+        &self,
+        src: &Path,
+        definitions: &[DeviceDefinition],
+    ) -> Result<(String, String), StorageError> {
+        let r = read_profile_file(src)?;
+        if r.read_only {
             return Err(StorageError::ReadOnly {
                 path: src.to_owned(),
-                found: profile.schema_version,
+                found: r.profile.schema_version,
                 supported: CURRENT_PROFILE_VERSION,
             });
         }
+        let mut profile = r.profile;
+        let def = definitions
+            .iter()
+            .find(|d| d.id == profile.device)
+            .ok_or_else(|| StorageError::UnknownDevice(profile.device.clone()))?;
+        profile.validate_for(def)?;
         profile.schema_version = CURRENT_PROFILE_VERSION;
         let slug = self.create(&profile)?;
         Ok((profile.device, slug))
@@ -421,12 +490,12 @@ impl ProfileStore {
 
     /// The default profile slug of a device, if set and still present.
     pub fn default_for(&self, device: &str) -> Result<Option<String>, StorageError> {
-        let path = self.paths.profiles_dir(device).join(DEFAULT_FILE);
+        let path = self.paths.profiles_dir(device)?.join(DEFAULT_FILE);
         match fs::read_to_string(&path) {
             Ok(s) => {
                 let slug = s.trim().to_owned();
                 Ok(
-                    (Self::check_slug(&slug).is_ok() && self.file(device, &slug).exists())
+                    (Self::check_slug(&slug).is_ok() && self.file(device, &slug)?.exists())
                         .then_some(slug),
                 )
             }
@@ -437,11 +506,11 @@ impl ProfileStore {
 
     /// Sets (or clears with `None`) the default profile of a device.
     pub fn set_default(&self, device: &str, slug: Option<&str>) -> Result<(), StorageError> {
-        let path = self.paths.profiles_dir(device).join(DEFAULT_FILE);
+        let path = self.paths.profiles_dir(device)?.join(DEFAULT_FILE);
         match slug {
             Some(s) => {
                 Self::check_slug(s)?;
-                if !self.file(device, s).exists() {
+                if !self.file(device, s)?.exists() {
                     return Err(StorageError::NotFound(s.to_owned()));
                 }
                 write_atomic(&path, s.as_bytes())
@@ -455,27 +524,78 @@ impl ProfileStore {
     }
 }
 
+/// Fails with [`StorageError::ReadOnly`] if `path` holds a TOML document
+/// with a `schema_version` newer than `supported`. Missing or unreadable
+/// files are not an error (the caller is about to replace them).
+pub(crate) fn refuse_newer(path: &Path, supported: u32) -> Result<(), StorageError> {
+    if let Ok(text) = fs::read_to_string(path)
+        && let Ok(table) = text.parse::<toml::Table>()
+    {
+        let found = migrate::version_of(&table);
+        if found > supported {
+            return Err(StorageError::ReadOnly {
+                path: path.to_owned(),
+                found,
+                supported,
+            });
+        }
+    }
+    Ok(())
+}
+
+fn future_name(path: &Path) -> Option<String> {
+    let table: toml::Table = fs::read_to_string(path).ok()?.parse().ok()?;
+    table.get("name")?.as_str().map(ToOwned::to_owned)
+}
+
+struct ReadProfile {
+    profile: Profile,
+    read_only: bool,
+    migrated_from: Option<u32>,
+    original: String,
+}
+
 /// Reads, migrates and validates a profile file.
 ///
-/// Returns `(profile, read_only, migrated_from)`.
-fn read_profile_file(path: &Path) -> Result<(Profile, bool, Option<u32>), StorageError> {
-    let text = atomic::read_to_string(path)?;
-    let table: toml::Table = text.parse().map_err(|source| StorageError::Parse {
+/// A newer-version file that this version cannot even deserialize (e.g. it
+/// uses a new curve kind) is reported as [`StorageError::ReadOnly`], not as
+/// corruption.
+fn read_profile_file(path: &Path) -> Result<ReadProfile, StorageError> {
+    let original = atomic::read_to_string(path)?;
+    let table: toml::Table = original.parse().map_err(|source| StorageError::Parse {
         path: path.to_owned(),
         source,
     })?;
-    let (table, read_only, migrated_from) =
-        match migrate::migrate(table, CURRENT_PROFILE_VERSION, PROFILE_MIGRATIONS)? {
-            MigrationOutcome::UpToDate(t) => (t, false, None),
-            MigrationOutcome::Migrated { table, from } => (table, false, Some(from)),
-            MigrationOutcome::Newer { table, .. } => (table, true, None),
-        };
-    let profile: Profile = table.try_into().map_err(|source| StorageError::Parse {
-        path: path.to_owned(),
-        source,
-    })?;
+    let outcome = migrate::migrate(table, CURRENT_PROFILE_VERSION, PROFILE_MIGRATIONS)?;
+    let (table, read_only, migrated_from, found) = match outcome {
+        MigrationOutcome::UpToDate(t) => (t, false, None, CURRENT_PROFILE_VERSION),
+        MigrationOutcome::Migrated { table, from } => (table, false, Some(from), from),
+        MigrationOutcome::Newer { table, found } => (table, true, None, found),
+    };
+    let parsed: Result<Profile, _> = table.try_into();
+    let profile = match parsed {
+        Ok(p) => p,
+        Err(_) if read_only => {
+            return Err(StorageError::ReadOnly {
+                path: path.to_owned(),
+                found,
+                supported: CURRENT_PROFILE_VERSION,
+            });
+        }
+        Err(source) => {
+            return Err(StorageError::Parse {
+                path: path.to_owned(),
+                source,
+            });
+        }
+    };
     profile.validate()?;
-    Ok((profile, read_only, migrated_from))
+    Ok(ReadProfile {
+        profile,
+        read_only,
+        migrated_from,
+        original,
+    })
 }
 
 #[cfg(test)]
@@ -489,6 +609,28 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let s = ProfileStore::new(Paths::at(d.path()));
         (d, s)
+    }
+
+    fn def() -> DeviceDefinition {
+        DeviceDefinition::from_toml(
+            r#"
+schema_version = 1
+[device]
+id = "acme"
+name = "ACME"
+vendor = "ACME"
+[[device.match]]
+vid = 1
+pid = 2
+[[axes]]
+id = "throttle"
+hid_usage = 0x30
+[[axes]]
+id = "brake"
+hid_usage = 0x31
+"#,
+        )
+        .unwrap()
     }
 
     fn sample(name: &str) -> Profile {
@@ -514,6 +656,10 @@ mod tests {
         p
     }
 
+    fn dir(d: &tempfile::TempDir) -> PathBuf {
+        Paths::at(d.path()).profiles_dir(DEV).unwrap()
+    }
+
     #[test]
     fn slugify_cases() {
         assert_eq!(slugify("ACC - GT3"), "acc-gt3");
@@ -531,8 +677,9 @@ mod tests {
         assert!(Profile::new("  ", DEV).validate().is_err());
         assert!(Profile::new("x".repeat(65), DEV).validate().is_err());
         assert!(Profile::new("x".repeat(64), DEV).validate().is_ok());
-        assert!(Profile::new("x", "").validate().is_err());
-        assert!(Profile::new("x", "../evil").validate().is_err());
+        for bad in ["", "../evil", "C:escape", "Acme"] {
+            assert!(Profile::new("x", bad).validate().is_err(), "{bad}");
+        }
         let mut bad = sample("bad");
         bad.axes.get_mut(&AxisId::Brake).unwrap().deadzone = Some(Deadzone {
             lower: 0.95,
@@ -541,6 +688,26 @@ mod tests {
         assert!(matches!(
             bad.validate(),
             Err(StorageError::InvalidAxis { .. })
+        ));
+    }
+
+    #[test]
+    fn validate_for_device_context() {
+        let d = def();
+        assert!(sample("ok").validate_for(&d).is_ok());
+        let other = Profile::new("x", "other-device");
+        assert!(matches!(
+            other.validate_for(&d),
+            Err(StorageError::DeviceMismatch { .. })
+        ));
+        let mut extra = sample("x");
+        extra.axes.insert(AxisId::Clutch, AxisOverride::default());
+        assert!(matches!(
+            extra.validate_for(&d),
+            Err(StorageError::UnknownAxis {
+                axis: AxisId::Clutch,
+                ..
+            })
         ));
     }
 
@@ -568,6 +735,7 @@ mod tests {
         assert_eq!(l.profile, sample("ACC GT3").clone_with_times(&l.profile));
         assert!(!l.read_only);
         assert_eq!(l.migrated_from, None);
+        assert!(l.original.contains("ACC GT3"));
         let names: Vec<_> = s.list(DEV).unwrap().into_iter().map(|e| e.slug).collect();
         assert_eq!(names, vec!["acc-gt3", "acc-gt3-2"]);
     }
@@ -577,6 +745,18 @@ mod tests {
             self.created = other.created;
             self.modified = other.modified;
             self
+        }
+    }
+
+    #[test]
+    fn hostile_device_ids_never_touch_the_disk() {
+        let (_d, s) = store();
+        for bad in ["C:escape", "..", "a/b"] {
+            assert!(s.list(bad).is_err());
+            assert!(s.load(bad, "x").is_err());
+            assert!(s.delete(bad, "x").is_err());
+            assert!(s.default_for(bad).is_err());
+            assert!(s.create(&Profile::new("x", bad)).is_err());
         }
     }
 
@@ -614,7 +794,7 @@ mod tests {
     #[test]
     fn corrupt_and_temp_files_in_listing() {
         let (d, s) = store();
-        let dir = Paths::at(d.path()).profiles_dir(DEV);
+        let dir = dir(&d);
         fs::create_dir_all(&dir).unwrap();
         fs::write(dir.join("broken.toml"), "name = [").unwrap();
         fs::write(dir.join(".x.toml.1.2.tmp"), "junk").unwrap();
@@ -631,17 +811,23 @@ mod tests {
         ));
     }
 
+    fn write_future(d: &tempfile::TempDir, extra: &str) -> String {
+        let dir = dir(d);
+        let mut text = sample("future").to_toml().unwrap();
+        text = text.replace("schema_version = 1", "schema_version = 99");
+        text.push_str(extra);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(dir.join("future.toml"), &text).unwrap();
+        text
+    }
+
     #[test]
     fn newer_version_is_read_only() {
         let (d, s) = store();
-        let dir = Paths::at(d.path()).profiles_dir(DEV);
-        let mut text = sample("future").to_toml().unwrap();
-        text = text.replace("schema_version = 1", "schema_version = 99");
-        text.push_str("\nfuture_field = true\n");
-        fs::create_dir_all(&dir).unwrap();
-        fs::write(dir.join("future.toml"), &text).unwrap();
+        let text = write_future(&d, "\nfuture_field = true\n");
         let l = s.load(DEV, "future").unwrap();
         assert!(l.read_only);
+        assert_eq!(l.original, text);
         let mut p = l.profile;
         assert!(matches!(
             s.save("future", &mut p),
@@ -651,19 +837,62 @@ mod tests {
             s.rename(DEV, "future", "x"),
             Err(StorageError::ReadOnly { .. })
         ));
-        assert_eq!(s.list(DEV).unwrap()[0].status, ProfileStatus::ReadOnly);
-        let exported = d.path().join("future-export.toml");
-        fs::write(&exported, &text).unwrap();
         assert!(matches!(
-            s.import(&exported),
+            s.duplicate(DEV, "future", "copy"),
+            Err(StorageError::ReadOnly { .. })
+        ));
+        assert_eq!(s.list(DEV).unwrap()[0].status, ProfileStatus::ReadOnly);
+        // Export keeps the newer version's content byte-for-byte.
+        let out = d.path().join("exported.toml");
+        s.export(DEV, "future", &out).unwrap();
+        assert_eq!(fs::read_to_string(&out).unwrap(), text);
+        assert!(matches!(
+            s.import(&out, &[def()]),
             Err(StorageError::ReadOnly { .. })
         ));
     }
 
     #[test]
+    fn unparseable_future_profile_is_read_only_not_corrupt() {
+        // Review R23: a future curve kind must not be reported as corrupt.
+        let (d, s) = store();
+        let dir = dir(&d);
+        fs::create_dir_all(&dir).unwrap();
+        fs::write(
+            dir.join("future.toml"),
+            "schema_version = 7\nname = \"From the future\"\ndevice = \"acme\"\n\
+             created = \"2030-01-01T00:00:00Z\"\nmodified = \"2030-01-01T00:00:00Z\"\n\
+             [axes.brake]\ncurve = { kind = \"bezier-3000\" }\n",
+        )
+        .unwrap();
+        let list = s.list(DEV).unwrap();
+        assert_eq!(list[0].status, ProfileStatus::ReadOnly);
+        assert_eq!(list[0].name, "From the future");
+        assert!(matches!(
+            s.load(DEV, "future"),
+            Err(StorageError::ReadOnly { found: 7, .. })
+        ));
+    }
+
+    #[test]
+    fn export_refuses_protected_destinations() {
+        let (d, s) = store();
+        let a = s.create(&sample("A")).unwrap();
+        let inside = dir(&d).join("evil.toml");
+        assert!(s.export(DEV, &a, &inside).is_err());
+        let newer = d.path().join("newer.toml");
+        fs::write(&newer, "schema_version = 50\n").unwrap();
+        assert!(matches!(
+            s.export(DEV, &a, &newer),
+            Err(StorageError::ReadOnly { .. })
+        ));
+        assert_eq!(fs::read_to_string(&newer).unwrap(), "schema_version = 50\n");
+    }
+
+    #[test]
     fn missing_version_without_migration_is_an_error() {
         let (d, s) = store();
-        let dir = Paths::at(d.path()).profiles_dir(DEV);
+        let dir = dir(&d);
         fs::create_dir_all(&dir).unwrap();
         let text = sample("old")
             .to_toml()
@@ -686,7 +915,6 @@ mod tests {
         assert!(s.load(DEV, &slug).is_err());
         assert_eq!(s.load(DEV, &new_slug).unwrap().profile.name, "Second");
         assert_eq!(s.default_for(DEV).unwrap().as_deref(), Some("second"));
-        // Same slug: only the display name changes.
         assert_eq!(s.rename(DEV, &new_slug, "SECOND").unwrap(), "second");
         assert_eq!(s.load(DEV, "second").unwrap().profile.name, "SECOND");
         assert!(s.rename(DEV, "second", "").is_err());
@@ -707,17 +935,21 @@ mod tests {
     }
 
     #[test]
-    fn export_import_round_trip() {
+    fn export_import_round_trip_and_context_checks() {
         let (d, s) = store();
         let a = s.create(&sample("Share me")).unwrap();
         let file = d.path().join("out/shared.toml");
         s.export(DEV, &a, &file).unwrap();
-        let (dev, slug) = s.import(&file).unwrap();
+        let (dev, slug) = s.import(&file, &[def()]).unwrap();
         assert_eq!(dev, DEV);
         assert_eq!(slug, "share-me-2");
         assert_eq!(s.load(DEV, &slug).unwrap().profile.axes, sample("x").axes);
+        assert!(matches!(
+            s.import(&file, &[]),
+            Err(StorageError::UnknownDevice(_))
+        ));
         fs::write(&file, "schema_version = 1\nname = \"\"").unwrap();
-        assert!(s.import(&file).is_err());
+        assert!(s.import(&file, &[def()]).is_err());
     }
 
     #[test]
@@ -734,9 +966,21 @@ mod tests {
         s.set_default(DEV, None).unwrap();
         s.set_default(DEV, None).unwrap();
         assert_eq!(s.default_for(DEV).unwrap(), None);
-        // A default pointing at a deleted file reads as None.
         s.set_default(DEV, Some(&a)).unwrap();
-        fs::remove_file(s.file(DEV, &a)).unwrap();
+        fs::remove_file(s.file(DEV, &a).unwrap()).unwrap();
         assert_eq!(s.default_for(DEV).unwrap(), None);
+    }
+
+    #[test]
+    fn refuse_newer_cases() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().join("f.toml");
+        assert!(refuse_newer(&p, 1).is_ok(), "missing file");
+        fs::write(&p, "garbage [").unwrap();
+        assert!(refuse_newer(&p, 1).is_ok(), "unparseable file");
+        fs::write(&p, "schema_version = 1").unwrap();
+        assert!(refuse_newer(&p, 1).is_ok());
+        fs::write(&p, "schema_version = 2").unwrap();
+        assert!(refuse_newer(&p, 1).is_err());
     }
 }

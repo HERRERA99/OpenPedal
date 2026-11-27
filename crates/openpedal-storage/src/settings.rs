@@ -8,6 +8,7 @@ use serde::{Deserialize, Serialize};
 use crate::atomic::{self, write_atomic};
 use crate::error::StorageError;
 use crate::paths::Paths;
+use crate::profile::refuse_newer;
 
 const SETTINGS_VERSION: u32 = 1;
 
@@ -78,6 +79,10 @@ pub struct Settings {
     pub backends: BTreeMap<String, BackendPreference>,
     /// Log level filter (`error`, `warn`, `info`, `debug`, `trace`).
     pub log_level: String,
+    /// Set when the file was written by a newer version; such settings are
+    /// used but never saved back (review R24).
+    #[serde(skip)]
+    pub read_only: bool,
 }
 
 impl Default for Settings {
@@ -91,6 +96,7 @@ impl Default for Settings {
             check_updates: false,
             backends: BTreeMap::new(),
             log_level: "info".into(),
+            read_only: false,
         }
     }
 }
@@ -107,13 +113,28 @@ impl Settings {
             return Ok(Self::default());
         }
         let text = atomic::read_to_string(&path)?;
-        toml::from_str(&text).map_err(|source| StorageError::Parse { path, source })
+        let mut s: Settings =
+            toml::from_str(&text).map_err(|source| StorageError::Parse { path, source })?;
+        s.read_only = s.schema_version > SETTINGS_VERSION;
+        Ok(s)
     }
 
     /// Saves settings atomically.
+    ///
+    /// Refuses if these settings came from a newer version, or if the file
+    /// on disk is now from a newer version.
     pub fn save(&self, paths: &Paths) -> Result<(), StorageError> {
+        let path = paths.settings_file();
+        if self.read_only {
+            return Err(StorageError::ReadOnly {
+                path,
+                found: self.schema_version,
+                supported: SETTINGS_VERSION,
+            });
+        }
+        refuse_newer(&path, SETTINGS_VERSION)?;
         let text = toml::to_string_pretty(self)?;
-        write_atomic(&paths.settings_file(), text.as_bytes())
+        write_atomic(&path, text.as_bytes())
     }
 
     /// Backend preference for a device (default: monitor only).
@@ -163,6 +184,29 @@ mod tests {
         let partial = Settings::load(&paths).unwrap();
         assert_eq!(partial.language, Language::Es);
         assert_eq!(partial.theme, Theme::Dark);
+    }
+
+    #[test]
+    fn newer_settings_are_read_only() {
+        let d = tempfile::tempdir().unwrap();
+        let paths = Paths::at(d.path());
+        std::fs::create_dir_all(paths.data_dir()).unwrap();
+        let text = "schema_version = 99\ntheme = \"light\"\nfuture = 1\n";
+        std::fs::write(paths.settings_file(), text).unwrap();
+        let mut s = Settings::load(&paths).unwrap();
+        assert!(s.read_only);
+        assert_eq!(s.theme, Theme::Light);
+        s.theme = Theme::Dark;
+        assert!(matches!(s.save(&paths), Err(StorageError::ReadOnly { .. })));
+        // A fresh default value must not overwrite the newer file either.
+        assert!(matches!(
+            Settings::default().save(&paths),
+            Err(StorageError::ReadOnly { .. })
+        ));
+        assert_eq!(
+            std::fs::read_to_string(paths.settings_file()).unwrap(),
+            text
+        );
     }
 
     #[test]

@@ -11,6 +11,20 @@ use crate::info::HidDeviceInfo;
 /// Current device-definition schema version.
 pub const SCHEMA_VERSION: u32 = 1;
 
+/// Whether `id` is a valid device id: 1–64 characters of lowercase ASCII
+/// letters, digits and `-`, not starting or ending with `-`.
+///
+/// The same grammar guards every file-system path built from a device id,
+/// so ids can never contain drive prefixes, separators or `..` (review R21).
+pub fn is_valid_device_id(id: &str) -> bool {
+    (1..=64).contains(&id.len())
+        && !id.starts_with('-')
+        && !id.ends_with('-')
+        && id
+            .chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
+}
+
 /// Errors loading or validating a definition.
 #[derive(Debug, Error)]
 pub enum DefinitionError {
@@ -221,13 +235,10 @@ impl DeviceDefinition {
 
     /// Semantic validation (ids, axes, defaults).
     pub fn validate(&self) -> Result<(), DefinitionError> {
-        let id_ok = !self.id.is_empty()
-            && self
-                .id
-                .chars()
-                .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-');
-        if !id_ok {
-            return Err(self.invalid("id must be non-empty lowercase ascii, digits or '-'"));
+        if !is_valid_device_id(&self.id) {
+            return Err(self.invalid(
+                "id must be 1-64 lowercase ascii letters, digits or '-' (not at the ends)",
+            ));
         }
         if self.name.trim().is_empty() {
             return Err(self.invalid("name must not be empty"));
@@ -275,6 +286,14 @@ impl DeviceDefinition {
         for (axis, cfg) in &self.defaults {
             if !seen.contains(axis) {
                 return Err(self.invalid(format!("defaults for unknown axis `{axis}`")));
+            }
+            // Calibration is per physical unit; it belongs to the user's
+            // device-default calibration, never to a model definition
+            // (review R27).
+            if cfg.calibration.is_some() {
+                return Err(self.invalid(format!(
+                    "defaults for axis `{axis}` must not contain a calibration"
+                )));
             }
             cfg.validate()
                 .map_err(|source| DefinitionError::InvalidDefault {
@@ -412,11 +431,38 @@ hid_usage = 0x32
             DeviceDefinition::from_toml(&bad),
             Err(DefinitionError::InvalidDefault { .. })
         ));
+        let calibrated = with("[defaults.throttle]\ncalibration = { min = 0, max = 10 }\n");
+        assert!(matches!(
+            DeviceDefinition::from_toml(&calibrated),
+            Err(DefinitionError::Invalid { .. })
+        ));
         let orphan = with("[defaults.clutch]\ninvert = true\n");
         assert!(DeviceDefinition::from_toml(&orphan).is_err());
         let good = with("[defaults.throttle]\ninvert = true\n");
         let d = DeviceDefinition::from_toml(&good).unwrap();
         assert!(d.default_config(AxisId::Throttle).invert);
+    }
+
+    #[test]
+    fn device_id_grammar() {
+        for ok in ["a", "thrustmaster-t3pm", "x1", &"a".repeat(64)] {
+            assert!(is_valid_device_id(ok), "{ok}");
+        }
+        for bad in [
+            "",
+            "-a",
+            "a-",
+            "C:escape",
+            "a/b",
+            "a\\b",
+            "..",
+            "A",
+            "a b",
+            "aé",
+            &"a".repeat(65),
+        ] {
+            assert!(!is_valid_device_id(bad), "{bad}");
+        }
     }
 
     #[test]

@@ -54,6 +54,7 @@ pub struct CalibrationRecorder {
     native: RawRange,
     buckets: Box<[Bucket]>,
     total: u64,
+    rejected: u64,
     min_seen: Option<i32>,
     max_seen: Option<i32>,
 }
@@ -74,6 +75,7 @@ impl CalibrationRecorder {
             ]
             .into_boxed_slice(),
             total: 0,
+            rejected: 0,
             min_seen: None,
             max_seen: None,
         }
@@ -82,14 +84,22 @@ impl CalibrationRecorder {
     fn bucket_index(&self, raw: i32) -> usize {
         let n = self.buckets.len() as i128;
         let span = i128::from(self.native.span()) + 1;
-        let offset = (i128::from(raw) - i128::from(self.native.min)).clamp(0, span - 1);
+        let offset = i128::from(raw) - i128::from(self.native.min);
         ((offset * n) / span) as usize
     }
 
     /// Adds one raw sample.
+    ///
+    /// Samples outside the device's native logical range are physically
+    /// impossible readings (glitches). They update [`extremes`](Self::extremes)
+    /// for display but are **not** used for the calibration (review R25).
     pub fn push(&mut self, raw: i32) {
         self.min_seen = Some(self.min_seen.map_or(raw, |m| m.min(raw)));
         self.max_seen = Some(self.max_seen.map_or(raw, |m| m.max(raw)));
+        if raw < self.native.min || raw > self.native.max {
+            self.rejected += 1;
+            return;
+        }
         let i = self.bucket_index(raw);
         let b = &mut self.buckets[i];
         b.count += 1;
@@ -98,9 +108,14 @@ impl CalibrationRecorder {
         self.total += 1;
     }
 
-    /// Number of samples recorded.
+    /// Number of accepted samples.
     pub fn len(&self) -> u64 {
         self.total
+    }
+
+    /// Number of samples rejected for lying outside the native range.
+    pub fn rejected(&self) -> u64 {
+        self.rejected
     }
 
     /// Whether no sample has been recorded.
@@ -264,18 +279,22 @@ mod tests {
     }
 
     #[test]
-    fn out_of_range_samples_land_in_edge_buckets() {
-        let mut r = CalibrationRecorder::new(RawRange { min: 0, max: 99 });
-        for _ in 0..100 {
-            r.push(-50);
-            r.push(500);
+    fn out_of_range_samples_are_rejected() {
+        // Review R25: extreme glitches must not become the calibration.
+        let mut r = CalibrationRecorder::new(NATIVE);
+        for _ in 0..1000 {
+            r.push(0);
+            r.push(65535);
         }
-        let c = r.finish().unwrap();
-        assert_eq!(
-            (c.min, c.max),
-            (-50, 500),
-            "values beyond logical range are kept"
-        );
+        r.push(i32::MIN);
+        r.push(i32::MAX);
+        assert_eq!(r.finish().unwrap(), Calibration { min: 0, max: 65535 });
+        assert_eq!(r.rejected(), 2);
+        assert_eq!(r.len(), 2000);
+        assert_eq!(r.extremes(), Some((i32::MIN, i32::MAX)), "still shown live");
+        let mut only_bad = CalibrationRecorder::new(RawRange { min: 0, max: 99 });
+        only_bad.push(-5);
+        assert_eq!(only_bad.finish(), Err(CalibrationError::NoSamples));
     }
 
     #[test]
@@ -290,7 +309,13 @@ mod tests {
         wide.push(i32::MIN);
         wide.push(i32::MAX);
         assert_eq!(wide.extremes(), Some((i32::MIN, i32::MAX)));
-        assert!(wide.finish().is_ok());
+        assert_eq!(
+            wide.finish().unwrap(),
+            Calibration {
+                min: i32::MIN,
+                max: i32::MAX
+            }
+        );
     }
 
     #[test]
