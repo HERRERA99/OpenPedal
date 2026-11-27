@@ -1,0 +1,21 @@
+# Roadmap
+
+| Milestone | Goal | Exit criteria |
+| --- | --- | --- |
+| **M0 – Discovery spike** | Understand the T3PM on the wire | `openpedal-cli probe/record` working. VID/PID, report descriptor, axis mapping and polling rate captured for each connection mode. Feature reports analyzed. ADR-0004 confirmed or amended |
+| **M1 – Core + live monitor** | See the pedals live in the app | Workspace scaffolded, CI green. `core` pipeline with property tests. Generic HID driver + T3PM definition. Hotplug. Slint Device Hub with live bars (Monitor-only backend) |
+| **M2 – Tuning** | Calibrate and shape | Calibration wizard, dead zones, curve editor with presets, output range, smoothing. Live preview. Undo/redo |
+| **M3 – Output** | Games see processed axes | Detection and guided install of vJoy and HidHide. `VJoyBackend`. HidHide hide/unhide with the fail-safe ledger. Latency diagnostics (p99 ≤ 1 ms). If M0 proved it possible: `OnDeviceBackend` |
+| **M4 – Profiles & system** | Daily-driver usable | Profile CRUD, import/export, migrations, tray, start with Windows, single instance, ES/EN |
+| **M5 – Release 1.0** | Ship it | MSI + portable zip, icons/logo, user guide, contribution guide for new devices, code signing (if obtained) |
+
+## After 1.0 (candidates)
+
+- Per-game automatic profile switching (watch running processes).
+- More pedals, driven by community device definitions.
+- Combined axes (e.g. a combined throttle/brake axis for old games, rudder mode
+  for flight sims).
+- Pedal telemetry graphs and "braking consistency" practice tools.
+- A background service mode, so processing runs with no UI process.
+- Linux support (hidraw + uinput, which needs no third-party drivers).
+- Our own signed UMDF virtual HID driver, to drop the vJoy dependency.
