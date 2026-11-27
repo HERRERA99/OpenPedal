@@ -427,6 +427,26 @@ msgid "Quit"
 msgstr "Salir"
 
 msgctxt "Strings"
+msgid "Profile"
+msgstr "Perfil"
+
+msgctxt "Strings"
+msgid "Pause virtual output"
+msgstr "Pausar salida virtual"
+
+msgctxt "Strings"
+msgid "OpenPedal keeps running in the system tray because the virtual output is active. Use Quit in the tray menu to close it."
+msgstr "OpenPedal sigue funcionando en la bandeja del sistema porque la salida virtual está activa. Usa Salir en el menú de la bandeja para cerrarlo."
+
+msgctxt "Strings"
+msgid "Virtual output paused: games see the physical pedals"
+msgstr "Salida virtual en pausa: los juegos ven los pedales físicos"
+
+msgctxt "Strings"
+msgid "Virtual output resumed"
+msgstr "Salida virtual reanudada"
+
+msgctxt "Strings"
 msgid "OpenPedal: pedal configuration"
 msgstr "OpenPedal: configuración de pedales"
 

@@ -98,6 +98,10 @@ struct State {
     last_hub_paths: Vec<String>,
     /// System tray icon; `None` in screenshot mode or if it failed.
     tray: Option<Tray>,
+    /// Devices whose virtual output is paused from the tray.
+    paused: BTreeSet<String>,
+    /// Last `(enabled, checked)` pushed to the tray's pause entry.
+    tray_pause_shown: Option<(bool, bool)>,
 }
 
 /// Runs the application until the window closes.
@@ -180,6 +184,8 @@ pub fn run(opts: &Options, paths: Paths) -> Result<()> {
         editor_axes_model,
         last_hub_paths: Vec::new(),
         tray: None,
+        paused: BTreeSet::new(),
+        tray_pause_shown: None,
     }));
     state.borrow().refresh_deps_ui();
     if !startup_problems.is_empty() {
@@ -236,10 +242,20 @@ pub fn run(opts: &Options, paths: Paths) -> Result<()> {
         let st = state.clone();
         ui.window().on_close_requested(move || {
             let action = st.try_borrow().map_or(CloseAction::Quit, |s| {
-                tray::close_action(!s.virtual_active.is_empty(), s.tray.is_some())
+                let in_use = !s.virtual_active.is_empty() || !s.paused.is_empty();
+                tray::close_action(in_use, s.tray.is_some())
             });
             if action == CloseAction::Quit {
                 let _ = slint::quit_event_loop();
+            } else {
+                // Explain once why the app did not quit (after this
+                // callback returns, so the state is not borrowed).
+                let st = st.clone();
+                slint::Timer::single_shot(Duration::ZERO, move || {
+                    if let Ok(mut s) = st.try_borrow_mut() {
+                        s.show_tray_notice_once();
+                    }
+                });
             }
             slint::CloseRequestResponse::HideWindow
         });
@@ -277,6 +293,8 @@ fn tray_texts(ui: &AppWindow) -> TrayTexts {
     TrayTexts {
         tooltip: s.get_tray_tooltip().to_string(),
         open: s.get_tray_open().to_string(),
+        profile: s.get_tray_profile().to_string(),
+        pause: s.get_tray_pause().to_string(),
         quit: s.get_tray_quit().to_string(),
     }
 }
@@ -453,7 +471,7 @@ impl State {
     // ---------------- periodic update ----------------
 
     /// Applies pending tray menu and icon clicks.
-    fn handle_tray(&self, ui: &AppWindow) {
+    fn handle_tray(&mut self, ui: &AppWindow) {
         for action in self.tray.as_ref().map(Tray::poll).unwrap_or_default() {
             match action {
                 TrayAction::Show => {
@@ -470,11 +488,79 @@ impl State {
                         );
                     }
                 }
+                TrayAction::SelectProfile(i) => self.select_profile(i),
+                TrayAction::TogglePause => self.toggle_pause(),
                 TrayAction::Quit => {
                     let _ = slint::quit_event_loop();
                 }
             }
         }
+        let state = tray::pause_menu_state(self.virtual_active.len(), self.paused.len());
+        if self.tray_pause_shown != Some(state)
+            && let Some(t) = self.tray.as_ref()
+        {
+            t.set_pause_state(state.0, state.1);
+            self.tray_pause_shown = Some(state);
+        }
+    }
+
+    /// Pauses every virtual output (the pedals become visible to games
+    /// again) or resumes the paused ones. The saved backend preference is
+    /// not changed.
+    fn toggle_pause(&mut self) {
+        let key = if self.paused.is_empty() {
+            let active: Vec<String> = self.virtual_active.iter().cloned().collect();
+            for path in active {
+                self.deactivate_virtual(&path);
+                self.paused.insert(path);
+            }
+            "paused"
+        } else {
+            let paused = std::mem::take(&mut self.paused);
+            let present: Vec<(String, String)> = self
+                .engine
+                .telemetry()
+                .into_iter()
+                .map(|t| (t.path, t.device_id))
+                .collect();
+            for path in paused {
+                if let Some((_, dev)) = present.iter().find(|(p, _)| *p == path) {
+                    let dev = dev.clone();
+                    self.activate_virtual(&path, &dev);
+                }
+            }
+            "resumed"
+        };
+        if let Some(ui) = self.ui() {
+            if let Some(sel) = self.selected.as_ref() {
+                ui.set_backend_index(i32::from(self.virtual_active.contains(sel)));
+            }
+            let s = ui.global::<Strings>();
+            let msg = if key == "paused" {
+                s.get_paused()
+            } else {
+                s.get_resumed()
+            };
+            self.toast(&msg, false);
+        }
+    }
+
+    /// Shows, once per installation, why closing kept the app in the tray.
+    fn show_tray_notice_once(&mut self) {
+        if self.settings.tray_notice_shown {
+            return;
+        }
+        self.settings.tray_notice_shown = true;
+        self.save_settings();
+        let text = self
+            .ui()
+            .map(|ui| ui.global::<Strings>().get_tray_notice().to_string())
+            .unwrap_or_default();
+        rfd::MessageDialog::new()
+            .set_title("OpenPedal")
+            .set_description(text)
+            .set_level(rfd::MessageLevel::Info)
+            .show();
     }
 
     fn tick(&mut self) {
@@ -582,13 +668,20 @@ impl State {
     fn on_event(&mut self, ev: EngineEvent) {
         match ev {
             EngineEvent::DeviceArrived { path, device_id } => {
+                // The first pedal set becomes the selected one, so the
+                // editor and the tray's profile menu work right away.
+                if self.selected.is_none() {
+                    self.select_device(path.clone());
+                }
                 // Re-apply unsaved edits after a reconnect.
                 if let Some(ed) = self.editors.get(&device_id) {
                     let _ = self
                         .engine
                         .send(&path, SessionCommand::ApplyConfigs(ed.configs().clone()));
                 }
-                if self.settings.backend_for(&device_id) == BackendPreference::Virtual {
+                if self.settings.backend_for(&device_id) == BackendPreference::Virtual
+                    && !self.paused.contains(&path)
+                {
                     self.activate_virtual(&path, &device_id);
                 }
             }
@@ -859,6 +952,11 @@ impl State {
         if ui.get_profile_selected() >= list.len() as i32 {
             ui.set_profile_selected(-1);
         }
+        if let Some(t) = self.tray.as_mut() {
+            let names: Vec<String> = list.iter().map(|e| e.name.clone()).collect();
+            let current = list.iter().position(|e| Some(&e.slug) == current.as_ref());
+            t.set_profiles(&names, current);
+        }
         self.profile_slugs = list.into_iter().map(|e| e.slug).collect();
     }
 
@@ -1120,6 +1218,8 @@ impl State {
         } else {
             BackendPreference::MonitorOnly
         };
+        // An explicit choice in the editor ends a tray pause for this device.
+        self.paused.remove(&path);
         if pref == BackendPreference::Virtual {
             if !self.simulated && !self.deps.virtual_ready() {
                 let msg = self.ui().map_or_else(String::new, |ui| {

@@ -24,6 +24,11 @@ export global Strings {
     out property <string> one-virtual: @tr("Only one pedal set can use the virtual output at a time");
     out property <string> tray-open: @tr("Open OpenPedal");
     out property <string> tray-quit: @tr("Quit");
+    out property <string> tray-profile: @tr("Profile");
+    out property <string> tray-pause: @tr("Pause virtual output");
+    out property <string> tray-notice: @tr("OpenPedal keeps running in the system tray because the virtual output is active. Use Quit in the tray menu to close it.");
+    out property <string> paused: @tr("Virtual output paused: games see the physical pedals");
+    out property <string> resumed: @tr("Virtual output resumed");
     out property <string> tray-tooltip: @tr("OpenPedal: pedal configuration");
     pure public function exported(path: string) -> string { return @tr("Profile exported to {}", path); }
     pure public function confirm-delete(name: string) -> string { return @tr("Delete profile “{}”? This cannot be undone.", name); }

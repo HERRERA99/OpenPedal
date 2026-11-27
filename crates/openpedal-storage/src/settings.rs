@@ -79,6 +79,8 @@ pub struct Settings {
     pub backends: BTreeMap<String, BackendPreference>,
     /// Log level filter (`error`, `warn`, `info`, `debug`, `trace`).
     pub log_level: String,
+    /// Whether the one-time "still running in the tray" notice was shown.
+    pub tray_notice_shown: bool,
     /// Set when the file was written by a newer version; such settings are
     /// used but never saved back (review R24).
     #[serde(skip)]
@@ -96,6 +98,7 @@ impl Default for Settings {
             check_updates: false,
             backends: BTreeMap::new(),
             log_level: "info".into(),
+            tray_notice_shown: false,
             read_only: false,
         }
     }
