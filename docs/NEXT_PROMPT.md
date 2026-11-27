@@ -6,7 +6,7 @@ Copia y pega esto en una sesión nueva de Claude Code abierta en este repositori
 
 Continúa con OpenPedal (app en Rust + Slint para configurar pedales de simracing; primer objetivo: Thrustmaster T3PM). Lee primero `docs/README.md`, `CHANGELOG.md`, `docs/development.md`, `docs/open-questions.md` y `docs/plan/v0.1.0-review-log.md`.
 
-Estado actual: v0.1.0 con 9 crates (core, devices, hid, output, storage, windows, engine, cli, app), ~330 tests en verde, clippy `-D warnings` limpio, UI en ES/EN verificada con `--simulate --screenshot`. El plan pasó 3 rondas de revisión de Codex (31 hallazgos, todos resueltos). La ronda 4 y la inspección final de código no llegaron a terminarse por cuota de Codex: compruébalo en el review log.
+Estado actual: v0.1.0 con 9 crates (core, devices, hid, output, storage, windows, engine, cli, app), 301 tests en verde, clippy `-D warnings` limpio, UI en ES/EN verificada con `--simulate --screenshot`. El plan pasó 3 rondas de revisión de Codex (31 hallazgos, todos resueltos). La ronda 4 y la inspección final de código no llegaron a terminarse por cuota de Codex: compruébalo en el review log.
 
 Tareas, en este orden (usa Claudex Loop: `claudex-loop` con host=claude, `--model gpt-6-astra` para Codex, porque el modelo por defecto del usuario no está disponible en su cuenta):
 
