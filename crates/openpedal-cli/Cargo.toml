@@ -1,0 +1,28 @@
+[package]
+name = "openpedal-cli"
+description = "OpenPedal developer and contributor tool: probe, record and replay HID devices."
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+
+[[bin]]
+name = "openpedal"
+path = "src/main.rs"
+
+[dependencies]
+openpedal-core.workspace = true
+openpedal-devices.workspace = true
+openpedal-hid.workspace = true
+openpedal-storage.workspace = true
+clap.workspace = true
+anyhow.workspace = true
+toml.workspace = true
+
+[dev-dependencies]
+tempfile.workspace = true
+
+[lints]
+workspace = true

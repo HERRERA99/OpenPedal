@@ -1,0 +1,1464 @@
+//! Application controller: wires the Slint UI to the engine, storage and
+//! Windows integration. All decisions with real logic live in pure modules
+//! (`editor`, `curve_edit`, `viewmodel`) that are unit-tested; this module
+//! is glue.
+
+use std::cell::RefCell;
+use std::collections::{BTreeMap, BTreeSet, HashMap};
+use std::path::PathBuf;
+use std::rc::Rc;
+use std::sync::Arc;
+use std::time::{Duration, Instant};
+
+use anyhow::Result;
+use openpedal_core::{
+    AxisConfig, AxisId, BackendPreference, Calibration, CalibrationError, Preset, ResponseCurve,
+};
+use openpedal_devices::{DeviceDefinition, DeviceRegistry};
+use openpedal_engine::{
+    ConfigProvider, DeviceTelemetry, Engine, EngineEvent, EngineOptions, HidHideControl,
+    SessionCommand, SessionState, VirtualOutputCoordinator,
+};
+use openpedal_hid::{HidApiBackend, HidBackend, SimulatedBackend};
+use openpedal_output::{AxisMapping, BackendKind, NullBackend, OutputLayout, VJoyBackend};
+use openpedal_storage::{
+    DeviceCalibrations, HiddenDevicesLedger, Language, Paths, Profile, ProfileStatus, ProfileStore,
+    Settings, Theme, resolve,
+};
+use openpedal_windows::deps::{DepState, DependencyStatus};
+use openpedal_windows::hidhide::{CliRunner, HidHide, instance_id_from_path};
+use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
+
+use crate::curve_edit;
+use crate::editor::DeviceEditor;
+use crate::options::Options;
+use crate::viewmodel;
+use crate::{AppWindow, AxisLive, CalibRow, CurvePoint, DeviceCard, ProfileRow, Strings};
+
+const TICK: Duration = Duration::from_millis(16);
+const TOAST_FOR: Duration = Duration::from_secs(4);
+const VJOY_DEVICE: u32 = 1;
+
+/// HidHide over the official CLI, for the coordinator.
+struct HidHideAdapter {
+    hh: HidHide<CliRunner>,
+    exe: PathBuf,
+}
+
+impl HidHideControl for HidHideAdapter {
+    fn ensure_app_allowed(&self) -> Result<(), String> {
+        self.hh
+            .ensure_app_allowed(&self.exe)
+            .map_err(|e| e.to_string())
+    }
+    fn hidden_devices(&self) -> Result<Vec<String>, String> {
+        self.hh.hidden_devices().map_err(|e| e.to_string())
+    }
+    fn hide(&self, id: &str) -> Result<(), String> {
+        self.hh.hide(id).map_err(|e| e.to_string())
+    }
+    fn unhide(&self, id: &str) -> Result<(), String> {
+        self.hh.unhide(id).map_err(|e| e.to_string())
+    }
+    fn cloaking(&self) -> Result<bool, String> {
+        self.hh.cloaking().map_err(|e| e.to_string())
+    }
+    fn set_cloaking(&self, on: bool) -> Result<(), String> {
+        self.hh.set_cloaking(on).map_err(|e| e.to_string())
+    }
+}
+
+type Coordinator = VirtualOutputCoordinator<HidHideAdapter, HiddenDevicesLedger>;
+
+struct Calib {
+    path: String,
+    results: Option<Vec<(AxisId, Result<Calibration, CalibrationError>)>>,
+}
+
+struct State {
+    ui: slint::Weak<AppWindow>,
+    engine: Engine,
+    registry: DeviceRegistry,
+    paths: Paths,
+    store: ProfileStore,
+    settings: Settings,
+    simulated: bool,
+    deps: DependencyStatus,
+    coordinator: Option<Coordinator>,
+    selected: Option<String>,
+    editors: HashMap<String, DeviceEditor>,
+    profile_slugs: Vec<String>,
+    drag: Option<usize>,
+    calib: Option<Calib>,
+    virtual_active: BTreeSet<String>,
+    toast_until: Option<Instant>,
+    hub_model: Rc<VecModel<DeviceCard>>,
+    editor_axes_model: Rc<VecModel<AxisLive>>,
+    last_hub_paths: Vec<String>,
+}
+
+/// Runs the application until the window closes.
+// Start-up is a linear sequence of documented steps; splitting it would
+// only move the ordering constraints elsewhere.
+#[allow(clippy::too_many_lines)]
+pub fn run(opts: &Options, paths: Paths) -> Result<()> {
+    let settings = match Settings::load(&paths) {
+        Ok(s) => s,
+        Err(e) => {
+            tracing::warn!(error = %e, "settings unreadable; using defaults (file left untouched)");
+            Settings {
+                read_only: true,
+                ..Settings::default()
+            }
+        }
+    };
+    let mut registry = DeviceRegistry::with_builtins();
+    for e in registry.load_dir(&paths.user_devices_dir()) {
+        tracing::warn!(error = %e, "ignoring user device definition");
+    }
+    let deps = openpedal_windows::deps::detect_system();
+
+    // Recovery before any device is opened (review R05/R22).
+    let mut coordinator = if opts.simulate {
+        None
+    } else {
+        make_coordinator(&paths, &deps)
+    };
+    let mut startup_problems = Vec::new();
+    if let Some(c) = coordinator.as_mut() {
+        startup_problems = c.reconcile();
+    }
+
+    let store = ProfileStore::new(paths.clone());
+    let provider = make_provider(paths.clone(), store.clone());
+    let hid: Arc<dyn HidBackend> = if opts.simulate {
+        Arc::new(SimulatedBackend::new())
+    } else {
+        Arc::new(HidApiBackend::new()?)
+    };
+    let engine = Engine::start(hid, registry.clone(), provider, EngineOptions::default());
+
+    let ui = AppWindow::new()?;
+    select_language(settings.language);
+    ui.set_version(env!("CARGO_PKG_VERSION").into());
+    ui.set_simulated(opts.simulate);
+    ui.set_lang_index(match settings.language {
+        Language::Auto => 0,
+        Language::En => 1,
+        Language::Es => 2,
+    });
+    ui.set_theme_index(i32::from(settings.theme == Theme::Light));
+    ui.set_start_with_windows(settings.start_with_windows);
+    ui.set_start_minimized(settings.start_minimized);
+    let hub_model = Rc::new(VecModel::<DeviceCard>::default());
+    ui.set_devices(ModelRc::from(hub_model.clone()));
+    let editor_axes_model = Rc::new(VecModel::<AxisLive>::default());
+    ui.set_editor_axes(ModelRc::from(editor_axes_model.clone()));
+
+    let state = Rc::new(RefCell::new(State {
+        ui: ui.as_weak(),
+        engine,
+        registry,
+        paths,
+        store,
+        settings,
+        simulated: opts.simulate,
+        deps,
+        coordinator,
+        selected: None,
+        editors: HashMap::new(),
+        profile_slugs: Vec::new(),
+        drag: None,
+        calib: None,
+        virtual_active: BTreeSet::new(),
+        toast_until: None,
+        hub_model,
+        editor_axes_model,
+        last_hub_paths: Vec::new(),
+    }));
+    state.borrow().refresh_deps_ui();
+    if !startup_problems.is_empty() {
+        let msg = startup_problems.join("; ");
+        state.borrow_mut().toast(&format!("Recovery: {msg}"), true);
+    }
+
+    wire_callbacks(&ui, &state);
+
+    let timer = slint::Timer::default();
+    {
+        let state = state.clone();
+        timer.start(slint::TimerMode::Repeated, TICK, move || {
+            if let Ok(mut s) = state.try_borrow_mut() {
+                s.tick();
+            }
+        });
+    }
+
+    let _shots = opts.screenshot.clone().map(|dir| {
+        let st = state.clone();
+        crate::screenshot::start(&ui, dir, move |page, calib| {
+            let Ok(mut s) = st.try_borrow_mut() else {
+                return;
+            };
+            if page == 1
+                && let Some(path) = s.engine.telemetry().first().map(|t| t.path.clone())
+            {
+                s.select_device(path);
+            }
+            if let Some(ui) = s.ui() {
+                ui.set_calib_open(false);
+                if calib && let Some(path) = s.selected.clone() {
+                    let _ = s
+                        .engine
+                        .send(&path, SessionCommand::StartCalibration(Vec::new()));
+                    s.calib = Some(Calib {
+                        path,
+                        results: None,
+                    });
+                    ui.set_calib_step(0);
+                    ui.set_calib_open(true);
+                }
+            }
+        })
+    });
+    if opts.screenshot.is_none() && (opts.minimized || state.borrow().settings.start_minimized) {
+        ui.window().set_minimized(true);
+    }
+    ui.run()?;
+
+    // Shutdown: leave virtual mode cleanly so no pedal stays hidden.
+    let mut s = state.borrow_mut();
+    let active: Vec<String> = s.virtual_active.iter().cloned().collect();
+    for path in active {
+        s.deactivate_virtual(&path);
+    }
+    drop(s);
+    let s = Rc::try_unwrap(state).ok().map(RefCell::into_inner);
+    if let Some(s) = s {
+        s.engine.shutdown();
+    }
+    Ok(())
+}
+
+fn select_language(lang: Language) {
+    let os = std::env::var("LANG").ok().or_else(sys_locale);
+    let code = lang.resolve(os.as_deref()).code();
+    if let Err(e) = slint::select_bundled_translation(code) {
+        tracing::warn!(?e, code, "translation not available");
+    }
+}
+
+/// OS UI language from the Windows registry (`HKCU\Control Panel\International`).
+fn sys_locale() -> Option<String> {
+    let hkcu = winreg_root();
+    hkcu?.get_value::<String, _>("LocaleName").ok()
+}
+
+fn winreg_root() -> Option<winreg_lite::Key> {
+    winreg_lite::Key::open_current_user(r"Control Panel\International")
+}
+
+/// Minimal read-only registry access for the locale (avoids pulling the
+/// whole Windows crate into the app).
+mod winreg_lite {
+    /// An open registry key.
+    pub struct Key(std::process::Output);
+    impl Key {
+        /// Reads `LocaleName` via `reg query` (no writes, no unsafe).
+        pub fn open_current_user(path: &str) -> Option<Self> {
+            let out = std::process::Command::new("reg")
+                .args(["query", &format!(r"HKCU\{path}"), "/v", "LocaleName"])
+                .output()
+                .ok()?;
+            out.status.success().then_some(Key(out))
+        }
+        /// Value of `name` (only `LocaleName` is queried).
+        pub fn get_value<T: From<String>, N: AsRef<str>>(&self, name: N) -> Result<T, ()> {
+            let text = String::from_utf8_lossy(&self.0.stdout);
+            text.lines()
+                .find(|l| l.contains(name.as_ref()))
+                .and_then(|l| l.split_whitespace().last())
+                .map(|v| T::from(v.to_owned()))
+                .ok_or(())
+        }
+    }
+}
+
+fn make_coordinator(paths: &Paths, deps: &DependencyStatus) -> Option<Coordinator> {
+    let cli = deps.hidhide_cli.clone()?;
+    let exe = std::env::current_exe().ok()?;
+    let ledger = match HiddenDevicesLedger::load(paths) {
+        Ok(l) => l,
+        Err(e) => {
+            tracing::error!(error = %e, "recovery ledger unreadable; virtual mode disabled");
+            return None;
+        }
+    };
+    Some(VirtualOutputCoordinator::new(
+        HidHideAdapter {
+            hh: HidHide::new(CliRunner::new(cli)),
+            exe,
+        },
+        ledger,
+    ))
+}
+
+/// Initial configuration of a device whose session starts: its default
+/// profile (or the definition defaults) plus device calibrations.
+fn make_provider(paths: Paths, store: ProfileStore) -> Arc<dyn ConfigProvider> {
+    Arc::new(
+        move |def: &DeviceDefinition| -> BTreeMap<AxisId, AxisConfig> {
+            let calibs = DeviceCalibrations::load(&paths, &def.id).unwrap_or_default();
+            let profile = store
+                .default_for(&def.id)
+                .ok()
+                .flatten()
+                .and_then(|slug| store.load(&def.id, &slug).ok())
+                .map(|l| l.profile);
+            resolve(def, profile.as_ref(), &calibs)
+                .or_else(|_| resolve(def, None, &calibs))
+                .unwrap_or_default()
+        },
+    )
+}
+
+fn axis_name(ui: &AppWindow, id: AxisId) -> SharedString {
+    let s = ui.global::<Strings>();
+    match id {
+        AxisId::Throttle => s.get_throttle(),
+        AxisId::Brake => s.get_brake(),
+        AxisId::Clutch => s.get_clutch(),
+        AxisId::Custom(n) => s.invoke_custom_axis(i32::from(n)),
+    }
+}
+
+fn axis_color(id: AxisId) -> slint::Color {
+    match id {
+        AxisId::Throttle => slint::Color::from_rgb_u8(0x3d, 0xdc, 0x84),
+        AxisId::Brake => slint::Color::from_rgb_u8(0xff, 0x5c, 0x6c),
+        AxisId::Clutch => slint::Color::from_rgb_u8(0x4e, 0xa8, 0xff),
+        AxisId::Custom(_) => slint::Color::from_rgb_u8(0xc0, 0x8b, 0xff),
+    }
+}
+
+fn status_text(ui: &AppWindow, t: &DeviceTelemetry) -> SharedString {
+    let s = ui.global::<Strings>();
+    match &t.state {
+        SessionState::Running => s.get_running(),
+        SessionState::Calibrating => s.get_calibrating(),
+        SessionState::Stopped => s.get_stopped(),
+        SessionState::Error(e) => s.invoke_error(e.into()),
+    }
+}
+
+fn backend_text(ui: &AppWindow, kind: BackendKind) -> SharedString {
+    let s = ui.global::<Strings>();
+    match kind {
+        BackendKind::Null => s.get_monitor_only(),
+        BackendKind::VirtualDevice | BackendKind::OnDevice => s.get_virtual_active(),
+    }
+}
+
+fn live_axes(ui: &AppWindow, t: &DeviceTelemetry) -> Vec<AxisLive> {
+    t.axes
+        .iter()
+        .filter_map(|a| {
+            let id = a.id?;
+            Some(AxisLive {
+                name: axis_name(ui, id),
+                color: axis_color(id),
+                raw: a
+                    .raw
+                    .map_or_else(|| "—".into(), |r| format!("raw {r}").into()),
+                input: a.calibrated,
+                curve_input: a.curve_input,
+                output: a.output,
+                output_text: viewmodel::percent(a.output).into(),
+            })
+        })
+        .collect()
+}
+
+fn sync_model<T: Clone + 'static>(model: &VecModel<T>, rows: Vec<T>) {
+    if model.row_count() == rows.len() {
+        for (i, r) in rows.into_iter().enumerate() {
+            model.set_row_data(i, r);
+        }
+    } else {
+        model.set_vec(rows);
+    }
+}
+
+impl State {
+    fn ui(&self) -> Option<AppWindow> {
+        self.ui.upgrade()
+    }
+
+    fn toast(&mut self, msg: &str, error: bool) {
+        if let Some(ui) = self.ui() {
+            ui.set_toast(msg.into());
+            ui.set_toast_error(error);
+        }
+        if error {
+            tracing::warn!(msg, "user-visible error");
+        }
+        self.toast_until = Some(Instant::now() + TOAST_FOR);
+    }
+
+    fn selected_telemetry(&self) -> Option<DeviceTelemetry> {
+        let path = self.selected.as_ref()?;
+        self.engine
+            .telemetry()
+            .into_iter()
+            .find(|t| &t.path == path)
+    }
+
+    fn selected_device_id(&self) -> Option<String> {
+        self.selected_telemetry().map(|t| t.device_id)
+    }
+
+    // ---------------- periodic update ----------------
+
+    fn tick(&mut self) {
+        while let Ok(ev) = self.engine.events().try_recv() {
+            self.on_event(ev);
+        }
+        let Some(ui) = self.ui() else { return };
+        let all = self.engine.telemetry();
+        // Hub
+        let cards: Vec<DeviceCard> = all
+            .iter()
+            .map(|t| DeviceCard {
+                path: t.path.clone().into(),
+                name: t.name.clone().into(),
+                status: status_text(&ui, t),
+                healthy: !matches!(t.state, SessionState::Error(_)),
+                backend: backend_text(&ui, t.backend),
+                placeholder: t.placeholder,
+                axes: ModelRc::new(VecModel::from(live_axes(&ui, t))),
+            })
+            .collect();
+        let paths: Vec<String> = all.iter().map(|t| t.path.clone()).collect();
+        if paths == self.last_hub_paths {
+            for (i, c) in cards.into_iter().enumerate() {
+                self.hub_model.set_row_data(i, c);
+            }
+        } else {
+            self.hub_model.set_vec(cards);
+            self.last_hub_paths = paths;
+        }
+        let others: Vec<SharedString> = self
+            .engine
+            .unsupported_devices()
+            .iter()
+            .map(|d| {
+                format!(
+                    "{} ({:04X}:{:04X})",
+                    d.display_name(),
+                    d.vendor_id,
+                    d.product_id
+                )
+                .into()
+            })
+            .collect();
+        if ui.get_other_devices().row_count() != others.len() {
+            ui.set_other_devices(ModelRc::new(VecModel::from(others)));
+        }
+        // Selected device
+        if self.selected.is_none()
+            && let Some(first) = all.first()
+        {
+            self.select_device(first.path.clone());
+        }
+        if let Some(t) = self.selected_telemetry() {
+            {
+                ui.set_has_device(true);
+                ui.set_device_status(
+                    format!(
+                        "{} · {}",
+                        status_text(&ui, &t),
+                        backend_text(&ui, t.backend)
+                    )
+                    .into(),
+                );
+                ui.set_latency_text(viewmodel::latency_ms(t.latency.p99_us).into());
+                ui.set_device_placeholder(t.placeholder);
+                sync_model(&self.editor_axes_model, live_axes(&ui, &t));
+                ui.set_backend_index(i32::from(t.backend != BackendKind::Null));
+                if ui.get_calib_open() && ui.get_calib_step() == 0 {
+                    let rows: Vec<CalibRow> = t
+                        .calibration
+                        .iter()
+                        .map(|c| CalibRow {
+                            name: axis_name(&ui, c.axis),
+                            color: axis_color(c.axis),
+                            progress: c.progress,
+                            range: c
+                                .extremes
+                                .map_or_else(String::new, |(a, b)| format!("{a} – {b}"))
+                                .into(),
+                            ok: c.progress >= 1.0,
+                        })
+                        .collect();
+                    ui.set_calib_can_finish(rows.iter().any(|r| r.ok));
+                    ui.set_calib_rows(ModelRc::new(VecModel::from(rows)));
+                }
+            }
+        } else {
+            if self.selected.is_some()
+                && !all.iter().any(|t| Some(&t.path) == self.selected.as_ref())
+            {
+                self.selected = None;
+            }
+            ui.set_has_device(false);
+        }
+        if let Some(until) = self.toast_until
+            && Instant::now() >= until
+        {
+            ui.set_toast(SharedString::new());
+            self.toast_until = None;
+        }
+    }
+
+    fn on_event(&mut self, ev: EngineEvent) {
+        match ev {
+            EngineEvent::DeviceArrived { path, device_id } => {
+                // Re-apply unsaved edits after a reconnect.
+                if let Some(ed) = self.editors.get(&device_id) {
+                    let _ = self
+                        .engine
+                        .send(&path, SessionCommand::ApplyConfigs(ed.configs().clone()));
+                }
+                if self.settings.backend_for(&device_id) == BackendPreference::Virtual {
+                    self.activate_virtual(&path, &device_id);
+                }
+            }
+            EngineEvent::DeviceRemoved { path } => {
+                if self.virtual_active.contains(&path) {
+                    self.deactivate_virtual(&path);
+                }
+                if self.calib.as_ref().is_some_and(|c| c.path == path)
+                    && let Some(ui) = self.ui()
+                {
+                    ui.set_calib_open(false);
+                    self.calib = None;
+                }
+            }
+            EngineEvent::SessionFailed { error, .. } | EngineEvent::BackendFailed { error, .. } => {
+                let msg = self.ui().map_or_else(
+                    || error.clone(),
+                    |ui| {
+                        ui.global::<Strings>()
+                            .invoke_error(error.as_str().into())
+                            .to_string()
+                    },
+                );
+                self.toast(&msg, true);
+            }
+            EngineEvent::ConfigRejected { axis, error, .. } => {
+                self.toast(&format!("{axis}: {error}"), true);
+            }
+            EngineEvent::CalibrationFinished { path, results } => {
+                if let Some(c) = self.calib.as_mut()
+                    && c.path == path
+                {
+                    c.results = Some(results.clone());
+                    if let Some(ui) = self.ui() {
+                        let rows: Vec<CalibRow> = results
+                            .iter()
+                            .map(|(axis, r)| CalibRow {
+                                name: axis_name(&ui, *axis),
+                                color: axis_color(*axis),
+                                progress: if r.is_ok() { 1.0 } else { 0.3 },
+                                range: match r {
+                                    Ok(c) => format!("{} – {}", c.min, c.max),
+                                    Err(e) => e.to_string(),
+                                }
+                                .into(),
+                                ok: r.is_ok(),
+                            })
+                            .collect();
+                        ui.set_calib_rows(ModelRc::new(VecModel::from(rows)));
+                        ui.set_calib_step(1);
+                    }
+                }
+            }
+            EngineEvent::BackendChanged { .. } | EngineEvent::EnumerationFailed(_) => {}
+        }
+    }
+
+    // ---------------- selection & editor ----------------
+
+    fn select_device(&mut self, path: String) {
+        self.selected = Some(path);
+        let Some(dev) = self.selected_device_id() else {
+            return;
+        };
+        if !self.editors.contains_key(&dev)
+            && let Some(def) = self.registry.get(&dev).cloned()
+        {
+            let slug = self.store.default_for(&dev).ok().flatten().or_else(|| {
+                self.store.list(&dev).ok().and_then(|l| {
+                    l.into_iter()
+                        .find(|e| e.status == ProfileStatus::Ok)
+                        .map(|e| e.slug)
+                })
+            });
+            self.load_editor(&def, slug);
+        }
+        self.refresh_profiles();
+        self.refresh_editor();
+    }
+
+    #[allow(clippy::needless_pass_by_value)]
+    fn load_editor(&mut self, def: &DeviceDefinition, slug: Option<String>) {
+        let calibs = DeviceCalibrations::load(&self.paths, &def.id).unwrap_or_default();
+        let loaded = slug.as_ref().and_then(|s| self.store.load(&def.id, s).ok());
+        let new_name = self.ui().map_or_else(
+            || "Default".into(),
+            |ui| ui.global::<Strings>().get_new_profile().to_string(),
+        );
+        let (slug, profile, ro) = match loaded {
+            Some(l) => (Some(l.slug), l.profile, l.read_only),
+            None => (None, Profile::new(new_name, def.id.clone()), false),
+        };
+        match DeviceEditor::new(def.clone(), calibs.clone(), slug, profile, ro) {
+            Ok(ed) => {
+                self.editors.insert(def.id.clone(), ed);
+            }
+            Err(e) => {
+                self.toast(&e.to_string(), true);
+                let fresh = Profile::new("Default", def.id.clone());
+                if let Ok(ed) = DeviceEditor::new(def.clone(), calibs, None, fresh, false) {
+                    self.editors.insert(def.id.clone(), ed);
+                }
+            }
+        }
+        self.push_configs(&def.id);
+    }
+
+    fn editor_mut(&mut self) -> Option<&mut DeviceEditor> {
+        let dev = self.selected_device_id()?;
+        self.editors.get_mut(&dev)
+    }
+
+    fn editor(&self) -> Option<&DeviceEditor> {
+        let dev = self.selected_device_id()?;
+        self.editors.get(&dev)
+    }
+
+    fn selected_axis(&self) -> Option<AxisId> {
+        let ui = self.ui()?;
+        let ed = self.editor()?;
+        ed.axes()
+            .get(usize::try_from(ui.get_selected_axis()).ok()?)
+            .copied()
+    }
+
+    /// Sends the edited configuration to every session of the device.
+    fn push_configs(&self, device_id: &str) {
+        let Some(ed) = self.editors.get(device_id) else {
+            return;
+        };
+        for t in self
+            .engine
+            .telemetry()
+            .iter()
+            .filter(|t| t.device_id == device_id)
+        {
+            let _ = self
+                .engine
+                .send(&t.path, SessionCommand::ApplyConfigs(ed.configs().clone()));
+        }
+    }
+
+    fn edit(&mut self, f: impl FnOnce(&mut AxisConfig)) {
+        let Some(axis) = self.selected_axis() else {
+            return;
+        };
+        let Some(dev) = self.selected_device_id() else {
+            return;
+        };
+        let result = self.editor_mut().map(|ed| ed.edit(axis, f));
+        match result {
+            Some(Ok(true)) => self.push_configs(&dev),
+            Some(Err(e)) => self.toast(&e.to_string(), true),
+            _ => {}
+        }
+        self.refresh_editor();
+    }
+
+    fn refresh_editor(&self) {
+        let (Some(ui), Some(ed), Some(axis)) = (self.ui(), self.editor(), self.selected_axis())
+        else {
+            if let Some(ui) = self.ui()
+                && self.editor().is_some()
+                && ui.get_selected_axis() != 0
+            {
+                ui.set_selected_axis(0);
+            }
+            return;
+        };
+        let Some(cfg) = ed.config(axis) else { return };
+        ui.set_device_name(ed.definition().name.clone().into());
+        if let Ok(curve) = cfg.curve.compile() {
+            ui.set_curve_path(viewmodel::curve_svg_path(&curve, 96).into());
+        }
+        let pts: Vec<CurvePoint> = cfg
+            .curve
+            .control_points()
+            .unwrap_or_default()
+            .iter()
+            .map(|p| CurvePoint { x: p[0], y: p[1] })
+            .collect();
+        ui.set_curve_points(ModelRc::new(VecModel::from(pts)));
+        ui.set_curve_kind(viewmodel::curve_kind(&cfg.curve));
+        ui.set_preset_index(match &cfg.curve {
+            ResponseCurve::Linear => 0,
+            ResponseCurve::Preset { name } => Preset::ALL
+                .iter()
+                .position(|p| p == name)
+                .map_or(-1, |i| i as i32),
+            _ => -1,
+        });
+        if let ResponseCurve::Gamma { gamma } = cfg.curve {
+            ui.set_gamma(gamma);
+        }
+        ui.set_dz_lower(cfg.deadzone.lower);
+        ui.set_dz_upper(cfg.deadzone.upper);
+        ui.set_out_min(cfg.output.min);
+        ui.set_out_max(cfg.output.max);
+        ui.set_invert(cfg.invert);
+        ui.set_smoothing(viewmodel::smoothing_amount(cfg.smoothing));
+        let rate = ed.definition().capabilities.polling_rate_hz.unwrap_or(500) as f32;
+        let lat = cfg.smoothing.estimated_latency_ms(rate);
+        ui.set_smoothing_latency(if lat <= 0.0 {
+            ui.global::<Strings>().get_off()
+        } else {
+            format!("+{lat:.1} ms").into()
+        });
+        ui.set_can_undo(ed.can_undo());
+        ui.set_can_redo(ed.can_redo());
+        ui.set_dirty(ed.is_dirty());
+        ui.set_read_only(ed.is_read_only());
+    }
+
+    fn refresh_profiles(&mut self) {
+        let Some(ui) = self.ui() else { return };
+        let Some(dev) = self.selected_device_id() else {
+            return;
+        };
+        let list = self.store.list(&dev).unwrap_or_default();
+        let default = self.store.default_for(&dev).ok().flatten();
+        let current = self.editor().and_then(|e| e.slug().map(ToOwned::to_owned));
+        let mut names: Vec<SharedString> = list.iter().map(|e| e.name.clone().into()).collect();
+        let mut index = list.iter().position(|e| Some(&e.slug) == current.as_ref());
+        if current.is_none() {
+            let unsaved = self
+                .editor()
+                .map_or_else(String::new, |e| format!("{} *", e.profile().name));
+            names.push(unsaved.into());
+            index = Some(names.len() - 1);
+        }
+        ui.set_profile_names(ModelRc::new(VecModel::from(names)));
+        ui.set_profile_index(index.map_or(-1, |i| i as i32));
+        let rows: Vec<ProfileRow> = list
+            .iter()
+            .map(|e| ProfileRow {
+                name: e.name.clone().into(),
+                is_default: Some(&e.slug) == default.as_ref(),
+                read_only: e.status == ProfileStatus::ReadOnly,
+                corrupt: matches!(e.status, ProfileStatus::Corrupt(_)),
+            })
+            .collect();
+        ui.set_profiles(ModelRc::new(VecModel::from(rows)));
+        if ui.get_profile_selected() >= list.len() as i32 {
+            ui.set_profile_selected(-1);
+        }
+        self.profile_slugs = list.into_iter().map(|e| e.slug).collect();
+    }
+
+    fn save(&mut self) {
+        let Some(dev) = self.selected_device_id() else {
+            return;
+        };
+        let Some(ed) = self.editors.get(&dev) else {
+            return;
+        };
+        let mut profile = ed.build_profile();
+        let slug = ed.slug().map(ToOwned::to_owned);
+        let result = match slug {
+            Some(s) => self.store.save(&s, &mut profile).map(|()| s),
+            None => self.store.create(&profile).inspect(|s| {
+                if self.store.default_for(&dev).ok().flatten().is_none() {
+                    let _ = self.store.set_default(&dev, Some(s));
+                }
+            }),
+        };
+        match result {
+            Ok(slug) => {
+                if let Some(ed) = self.editors.get_mut(&dev) {
+                    ed.mark_saved(slug, profile);
+                }
+                let msg = self.ui().map_or_else(String::new, |ui| {
+                    ui.global::<Strings>().get_saved().to_string()
+                });
+                self.toast(&msg, false);
+            }
+            Err(e) => self.toast(&e.to_string(), true),
+        }
+        self.refresh_profiles();
+        self.refresh_editor();
+    }
+
+    fn select_profile(&mut self, index: usize) {
+        let Some(dev) = self.selected_device_id() else {
+            return;
+        };
+        let Some(slug) = self.profile_slugs.get(index).cloned() else {
+            return;
+        };
+        let Some(def) = self.registry.get(&dev).cloned() else {
+            return;
+        };
+        if self.editors.get(&dev).is_some_and(DeviceEditor::is_dirty) {
+            let msg = self.ui().map_or_else(String::new, |ui| {
+                ui.global::<Strings>().get_unsaved_discarded().to_string()
+            });
+            self.toast(&msg, false);
+        }
+        self.load_editor(&def, Some(slug));
+        self.refresh_profiles();
+        self.refresh_editor();
+    }
+
+    // ---------------- curve editing ----------------
+
+    fn current_points(&self) -> Option<Vec<[f32; 2]>> {
+        let axis = self.selected_axis()?;
+        let cfg = self.editor()?.config(axis)?;
+        match cfg.curve {
+            ResponseCurve::Gamma { .. } => None,
+            ref c => c.control_points(),
+        }
+    }
+
+    fn set_points(&mut self, pts: Vec<[f32; 2]>) {
+        self.edit(|c| c.curve = ResponseCurve::Points { points: pts });
+    }
+
+    // ---------------- virtual output ----------------
+
+    fn activate_virtual(&mut self, path: &str, device_id: &str) {
+        let axes: Vec<AxisId> = self
+            .registry
+            .get(device_id)
+            .map(|d| d.axes.iter().map(|a| a.id).collect())
+            .unwrap_or_default();
+        let layout = OutputLayout { axes };
+        let mut backend = VJoyBackend::new(VJOY_DEVICE, AxisMapping::default());
+        let result = match (instance_id_from_path(path), self.coordinator.as_mut()) {
+            // Real device: the coordinator opens the backend, then hides the pedal.
+            (Some(id), Some(c)) => c
+                .activate(&id, &mut backend, &layout)
+                .map_err(|e| e.to_string()),
+            // Real device but HidHide missing: refuse, games would see both.
+            (Some(_), None) => Err(self.ui().map_or_else(String::new, |ui| {
+                ui.global::<Strings>().get_needs_setup().to_string()
+            })),
+            // Simulated device: nothing to hide.
+            (None, _) => openpedal_output::OutputBackend::open(&mut backend, &layout)
+                .map_err(|e| e.to_string()),
+        };
+        match result {
+            Ok(()) => {
+                let _ = self.engine.send(
+                    path,
+                    SessionCommand::SetBackend {
+                        backend: Box::new(backend),
+                        already_open: true,
+                    },
+                );
+                self.virtual_active.insert(path.to_owned());
+            }
+            Err(e) => {
+                self.toast(&e, true);
+                if let Some(ui) = self.ui() {
+                    ui.set_backend_index(0);
+                }
+            }
+        }
+    }
+
+    fn deactivate_virtual(&mut self, path: &str) {
+        let _ = self.engine.send(
+            path,
+            SessionCommand::SetBackend {
+                backend: Box::new(NullBackend),
+                already_open: false,
+            },
+        );
+        // Give the session a moment to release vJoy before un-hiding.
+        std::thread::sleep(Duration::from_millis(40));
+        if let (Some(id), Some(c)) = (instance_id_from_path(path), self.coordinator.as_mut())
+            && let Err(e) = c.release(&id)
+        {
+            self.toast(&e, true);
+        }
+        self.virtual_active.remove(path);
+    }
+
+    fn set_backend(&mut self, index: i32) {
+        let Some(path) = self.selected.clone() else {
+            return;
+        };
+        let Some(dev) = self.selected_device_id() else {
+            return;
+        };
+        let pref = if index == 1 {
+            BackendPreference::Virtual
+        } else {
+            BackendPreference::MonitorOnly
+        };
+        if pref == BackendPreference::Virtual {
+            if !self.simulated && !self.deps.virtual_ready() {
+                let msg = self.ui().map_or_else(String::new, |ui| {
+                    ui.global::<Strings>().get_needs_setup().to_string()
+                });
+                self.toast(&msg, true);
+                if let Some(ui) = self.ui() {
+                    ui.set_backend_index(0);
+                }
+                return;
+            }
+            if !self.virtual_active.contains(&path) {
+                self.activate_virtual(&path, &dev);
+            }
+        } else if self.virtual_active.contains(&path) {
+            self.deactivate_virtual(&path);
+        }
+        if self.virtual_active.contains(&path) == (pref == BackendPreference::Virtual) {
+            self.settings.backends.insert(dev, pref);
+            self.save_settings();
+        }
+    }
+
+    fn save_settings(&mut self) {
+        if let Err(e) = self.settings.save(&self.paths) {
+            self.toast(&e.to_string(), true);
+        }
+    }
+
+    fn refresh_deps_ui(&self) {
+        let Some(ui) = self.ui() else { return };
+        let s = ui.global::<Strings>();
+        let text = |d: &DepState| match d {
+            DepState::Installed { version } => format!(
+                "{} {}",
+                s.get_installed(),
+                version.clone().unwrap_or_default()
+            ),
+            DepState::Missing => s.get_missing().to_string(),
+        };
+        ui.set_vjoy_status(text(&self.deps.vjoy).trim().into());
+        ui.set_hidhide_status(text(&self.deps.hidhide).trim().into());
+        ui.set_vjoy_ok(matches!(self.deps.vjoy, DepState::Installed { .. }));
+        ui.set_hidhide_ok(
+            matches!(self.deps.hidhide, DepState::Installed { .. })
+                && self.deps.hidhide_cli.is_some(),
+        );
+    }
+
+    fn unhide_all(&mut self) {
+        let mut candidates: Vec<String> = self
+            .engine
+            .telemetry()
+            .iter()
+            .filter_map(|t| instance_id_from_path(&t.path))
+            .collect();
+        let Some(c) = self.coordinator.as_mut() else {
+            let msg = self.ui().map_or_else(String::new, |ui| {
+                ui.global::<Strings>().get_needs_setup().to_string()
+            });
+            self.toast(&msg, true);
+            return;
+        };
+        candidates.extend(c.ledger().entries.iter().map(|e| e.instance_path.clone()));
+        let problems = c.unhide_all(&candidates);
+        self.virtual_active.clear();
+        for t in self.engine.telemetry() {
+            let _ = self.engine.send(
+                &t.path,
+                SessionCommand::SetBackend {
+                    backend: Box::new(NullBackend),
+                    already_open: false,
+                },
+            );
+        }
+        if problems.is_empty() {
+            let msg = self.ui().map_or_else(String::new, |ui| {
+                ui.global::<Strings>().get_unhidden().to_string()
+            });
+            self.toast(&msg, false);
+        } else {
+            self.toast(&problems.join("; "), true);
+        }
+    }
+
+    fn write_diagnostics(&mut self) {
+        use std::fmt::Write as _;
+        let mut d = String::new();
+        let _ = writeln!(d, "OpenPedal {}", env!("CARGO_PKG_VERSION"));
+        let _ = writeln!(d, "data: {}", self.paths.data_dir().display());
+        let _ = writeln!(d, "portable: {}", self.paths.is_portable());
+        let _ = writeln!(d, "simulated: {}", self.simulated);
+        let _ = writeln!(d, "deps: {:?}", self.deps);
+        for t in self.engine.telemetry() {
+            let _ = writeln!(
+                d,
+                "device {} ({}) state={:?} backend={:?} reports={} latency={:?} error={:?}",
+                t.name, t.device_id, t.state, t.backend, t.reports, t.latency, t.error
+            );
+        }
+        for o in self.engine.unsupported_devices() {
+            let _ = writeln!(
+                d,
+                "other {:04X}:{:04X} {}",
+                o.vendor_id,
+                o.product_id,
+                o.display_name()
+            );
+        }
+        let path = self.paths.logs_dir().join("diagnostics.txt");
+        match openpedal_storage::atomic::write_atomic(&path, d.as_bytes()) {
+            Ok(()) => {
+                let msg = self.ui().map_or_else(String::new, |ui| {
+                    ui.global::<Strings>()
+                        .invoke_diagnostics_written(path.display().to_string().into())
+                        .to_string()
+                });
+                self.toast(&msg, false);
+            }
+            Err(e) => self.toast(&e.to_string(), true),
+        }
+    }
+}
+
+#[allow(clippy::too_many_lines)]
+fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
+    macro_rules! on {
+        ($setter:ident, |$s:ident $(, $arg:ident)*| $body:block) => {{
+            let st = state.clone();
+            ui.$setter(move |$($arg),*| {
+                if let Ok(mut guard) = st.try_borrow_mut() {
+                    let $s = &mut *guard;
+                    $body
+                }
+            });
+        }};
+    }
+
+    on!(on_open_device, |s, path| {
+        s.select_device(path.to_string());
+        if let Some(ui) = s.ui() {
+            ui.set_selected_axis(0);
+            ui.set_page(1);
+        }
+        s.refresh_editor();
+    });
+    on!(on_select_axis, |s, i| {
+        if let Some(ui) = s.ui() {
+            ui.set_selected_axis(i);
+        }
+        s.refresh_editor();
+    });
+    on!(on_set_preset, |s, i| {
+        let curve = match i {
+            0 => ResponseCurve::Linear,
+            5 => ResponseCurve::Gamma { gamma: 1.5 },
+            n => match Preset::ALL.get(usize::try_from(n).unwrap_or(0)) {
+                Some(p) => ResponseCurve::Preset { name: *p },
+                None => ResponseCurve::Linear,
+            },
+        };
+        s.edit(|c| c.curve = curve);
+    });
+    on!(on_set_gamma, |s, g| {
+        s.edit(|c| {
+            c.curve = ResponseCurve::Gamma {
+                gamma: (g * 100.0).round() / 100.0,
+            }
+        });
+    });
+    on!(on_set_dz_lower, |s, v| {
+        s.edit(|c| c.deadzone.lower = (v * 1000.0).round() / 1000.0);
+    });
+    on!(on_set_dz_upper, |s, v| {
+        s.edit(|c| c.deadzone.upper = (v * 1000.0).round() / 1000.0);
+    });
+    on!(on_set_out_min, |s, v| {
+        s.edit(|c| c.output.min = (v * 1000.0).round() / 1000.0);
+    });
+    on!(on_set_out_max, |s, v| {
+        s.edit(|c| c.output.max = (v * 1000.0).round() / 1000.0);
+    });
+    on!(on_set_invert, |s, v| {
+        s.edit(|c| c.invert = v);
+    });
+    on!(on_set_smoothing, |s, v| {
+        s.edit(|c| c.smoothing = viewmodel::smoothing_from_amount(v));
+    });
+    on!(on_curve_press, |s, x, y| {
+        s.drag = s
+            .current_points()
+            .and_then(|p| curve_edit::nearest_point(&p, x, y, curve_edit::GRAB_RADIUS));
+    });
+    on!(on_curve_drag, |s, x, y| {
+        if let (Some(i), Some(p)) = (s.drag, s.current_points()) {
+            let moved = curve_edit::move_point(&p, i, x, y);
+            if moved != p {
+                s.set_points(moved);
+            }
+        }
+    });
+    on!(on_curve_release, |s| {
+        s.drag = None;
+    });
+    on!(on_curve_add, |s, x, y| {
+        if let Some(p) = s
+            .current_points()
+            .and_then(|p| curve_edit::add_point(&p, x, y))
+        {
+            s.set_points(p);
+        }
+    });
+    on!(on_curve_remove, |s, x, y| {
+        if let Some(p) = s.current_points()
+            && let Some(i) = curve_edit::nearest_point(&p, x, y, curve_edit::GRAB_RADIUS)
+            && let Some(r) = curve_edit::remove_point(&p, i)
+        {
+            s.set_points(r);
+        }
+    });
+    on!(on_undo, |s| {
+        let dev = s.selected_device_id();
+        if s.editor_mut().is_some_and(DeviceEditor::undo)
+            && let Some(d) = dev
+        {
+            s.push_configs(&d);
+        }
+        s.refresh_editor();
+    });
+    on!(on_redo, |s| {
+        let dev = s.selected_device_id();
+        if s.editor_mut().is_some_and(DeviceEditor::redo)
+            && let Some(d) = dev
+        {
+            s.push_configs(&d);
+        }
+        s.refresh_editor();
+    });
+    on!(on_revert, |s| {
+        let dev = s.selected_device_id();
+        if let Some(ed) = s.editor_mut() {
+            ed.revert();
+        }
+        if let Some(d) = dev {
+            s.push_configs(&d);
+        }
+        s.refresh_editor();
+    });
+    on!(on_save, |s| {
+        s.save();
+    });
+    on!(on_select_profile, |s, i| {
+        if let Ok(i) = usize::try_from(i) {
+            s.select_profile(i);
+        }
+    });
+    on!(on_set_backend, |s, i| {
+        s.set_backend(i);
+    });
+
+    // calibration
+    on!(on_calib_start, |s| {
+        if let Some(path) = s.selected.clone()
+            && s.engine
+                .send(&path, SessionCommand::StartCalibration(Vec::new()))
+                .is_ok()
+        {
+            s.calib = Some(Calib {
+                path,
+                results: None,
+            });
+            if let Some(ui) = s.ui() {
+                ui.set_calib_step(0);
+                ui.set_calib_rows(ModelRc::default());
+                ui.set_calib_can_finish(false);
+                ui.set_calib_open(true);
+            }
+        }
+    });
+    on!(on_calib_finish, |s| {
+        if let Some(c) = &s.calib {
+            let _ = s.engine.send(&c.path, SessionCommand::FinishCalibration);
+        }
+    });
+    on!(on_calib_cancel, |s| {
+        if let Some(c) = s.calib.take()
+            && c.results.is_none()
+        {
+            let _ = s.engine.send(&c.path, SessionCommand::CancelCalibration);
+        }
+        if let Some(ui) = s.ui() {
+            ui.set_calib_open(false);
+        }
+    });
+    on!(on_calib_save, |s, to_profile| {
+        let Some(c) = s.calib.take() else { return };
+        let results = c.results.unwrap_or_default();
+        let Some(dev) = s.selected_device_id() else {
+            return;
+        };
+        let mut any_ok = false;
+        let mut device_calibs = None;
+        if let Some(ed) = s.editors.get_mut(&dev) {
+            for (axis, r) in &results {
+                let Ok(cal) = r else { continue };
+                any_ok = true;
+                if to_profile {
+                    let _ = ed.edit(*axis, |cfg| cfg.calibration = Some(*cal));
+                } else {
+                    ed.set_device_calibration(*axis, *cal);
+                }
+            }
+            if !to_profile {
+                device_calibs = Some(ed.device_calibrations().clone());
+            }
+        }
+        if let Some(dc) = device_calibs
+            && let Err(e) = dc.save(&s.paths, &dev)
+        {
+            s.toast(&e.to_string(), true);
+        }
+        s.push_configs(&dev);
+        if let Some(ui) = s.ui() {
+            ui.set_calib_open(false);
+            let st = ui.global::<Strings>();
+            let msg = if any_ok {
+                st.get_calib_saved()
+            } else {
+                st.get_calib_failed()
+            };
+            s.toast(&msg, !any_ok);
+        }
+        s.refresh_editor();
+    });
+
+    // profiles
+    on!(on_profile_new, |s, name| {
+        let Some(dev) = s.selected_device_id() else {
+            return;
+        };
+        match s.store.create(&Profile::new(name.to_string(), dev.clone())) {
+            Ok(slug) => {
+                if let Some(def) = s.registry.get(&dev).cloned() {
+                    s.load_editor(&def, Some(slug));
+                }
+            }
+            Err(e) => s.toast(&e.to_string(), true),
+        }
+        s.refresh_profiles();
+        s.refresh_editor();
+    });
+    on!(on_profile_duplicate, |s, i, name| {
+        let Some(dev) = s.selected_device_id() else {
+            return;
+        };
+        let Some(slug) = usize::try_from(i)
+            .ok()
+            .and_then(|i| s.profile_slugs.get(i).cloned())
+        else {
+            return;
+        };
+        if let Err(e) = s.store.duplicate(&dev, &slug, &name) {
+            s.toast(&e.to_string(), true);
+        }
+        s.refresh_profiles();
+    });
+    on!(on_profile_rename, |s, i, name| {
+        let Some(dev) = s.selected_device_id() else {
+            return;
+        };
+        let Some(slug) = usize::try_from(i)
+            .ok()
+            .and_then(|i| s.profile_slugs.get(i).cloned())
+        else {
+            return;
+        };
+        match s.store.rename(&dev, &slug, &name) {
+            Ok(new_slug) => {
+                let editing_it =
+                    s.editors.get(&dev).and_then(DeviceEditor::slug) == Some(slug.as_str());
+                if editing_it && let Some(def) = s.registry.get(&dev).cloned() {
+                    s.load_editor(&def, Some(new_slug));
+                }
+            }
+            Err(e) => s.toast(&e.to_string(), true),
+        }
+        s.refresh_profiles();
+        s.refresh_editor();
+    });
+    on!(on_profile_delete, |s, i| {
+        let Some(dev) = s.selected_device_id() else {
+            return;
+        };
+        let Some(slug) = usize::try_from(i)
+            .ok()
+            .and_then(|i| s.profile_slugs.get(i).cloned())
+        else {
+            return;
+        };
+        let confirmed = rfd::MessageDialog::new()
+            .set_title("OpenPedal")
+            .set_description(format!("Delete profile “{slug}”? This cannot be undone."))
+            .set_buttons(rfd::MessageButtons::YesNo)
+            .show()
+            == rfd::MessageDialogResult::Yes;
+        if !confirmed {
+            return;
+        }
+        if let Err(e) = s.store.delete(&dev, &slug) {
+            s.toast(&e.to_string(), true);
+        }
+        if s.editors.get(&dev).and_then(DeviceEditor::slug) == Some(slug.as_str())
+            && let Some(def) = s.registry.get(&dev).cloned()
+        {
+            let next = s.store.default_for(&dev).ok().flatten();
+            s.load_editor(&def, next);
+        }
+        s.refresh_profiles();
+        s.refresh_editor();
+    });
+    on!(on_profile_set_default, |s, i| {
+        let Some(dev) = s.selected_device_id() else {
+            return;
+        };
+        let Some(slug) = usize::try_from(i)
+            .ok()
+            .and_then(|i| s.profile_slugs.get(i).cloned())
+        else {
+            return;
+        };
+        if let Err(e) = s.store.set_default(&dev, Some(&slug)) {
+            s.toast(&e.to_string(), true);
+        }
+        s.refresh_profiles();
+    });
+    on!(on_profile_export, |s, i| {
+        let Some(dev) = s.selected_device_id() else {
+            return;
+        };
+        let Some(slug) = usize::try_from(i)
+            .ok()
+            .and_then(|i| s.profile_slugs.get(i).cloned())
+        else {
+            return;
+        };
+        if let Some(dest) = rfd::FileDialog::new()
+            .add_filter("OpenPedal profile", &["toml"])
+            .set_file_name(format!("{slug}.toml"))
+            .save_file()
+            && let Err(e) = s.store.export(&dev, &slug, &dest)
+        {
+            s.toast(&e.to_string(), true);
+        }
+    });
+    on!(on_profile_import, |s| {
+        if let Some(src) = rfd::FileDialog::new()
+            .add_filter("OpenPedal profile", &["toml"])
+            .pick_file()
+        {
+            let defs = s.registry.definitions().to_vec();
+            match s.store.import(&src, &defs) {
+                Ok(_) => {
+                    let msg = s.ui().map_or_else(String::new, |ui| {
+                        ui.global::<Strings>().get_saved().to_string()
+                    });
+                    s.toast(&msg, false);
+                }
+                Err(e) => s.toast(&e.to_string(), true),
+            }
+            s.refresh_profiles();
+        }
+    });
+
+    // setup
+    on!(on_open_vjoy, |s| {
+        if let Err(e) = openpedal_windows::open_url(openpedal_windows::VJOY_RELEASES_URL) {
+            s.toast(&e.to_string(), true);
+        }
+    });
+    on!(on_open_hidhide, |s| {
+        if let Err(e) = openpedal_windows::open_url(openpedal_windows::HIDHIDE_RELEASES_URL) {
+            s.toast(&e.to_string(), true);
+        }
+    });
+    on!(on_refresh_deps, |s| {
+        s.deps = openpedal_windows::deps::detect_system();
+        if s.coordinator.is_none() && !s.simulated {
+            s.coordinator = make_coordinator(&s.paths, &s.deps);
+        }
+        s.refresh_deps_ui();
+    });
+    on!(on_unhide_all, |s| {
+        s.unhide_all();
+    });
+
+    // settings
+    on!(on_set_language, |s, i| {
+        s.settings.language = match i {
+            1 => Language::En,
+            2 => Language::Es,
+            _ => Language::Auto,
+        };
+        select_language(s.settings.language);
+        s.save_settings();
+        s.refresh_deps_ui();
+    });
+    on!(on_set_theme, |s, i| {
+        s.settings.theme = if i == 1 { Theme::Light } else { Theme::Dark };
+        s.save_settings();
+    });
+    on!(on_set_autostart, |s, on| {
+        let res = std::env::current_exe()
+            .map_err(|e| e.to_string())
+            .and_then(|exe| {
+                openpedal_windows::autostart::set_enabled(
+                    &openpedal_windows::autostart::UserRunKey,
+                    &exe,
+                    on,
+                )
+                .map_err(|e| e.to_string())
+            });
+        match res {
+            Ok(()) => {
+                s.settings.start_with_windows = on;
+                s.save_settings();
+            }
+            Err(e) => {
+                s.toast(&e, true);
+                if let Some(ui) = s.ui() {
+                    ui.set_start_with_windows(!on);
+                }
+            }
+        }
+    });
+    on!(on_set_start_minimized, |s, on| {
+        s.settings.start_minimized = on;
+        s.save_settings();
+    });
+    on!(on_copy_diagnostics, |s| {
+        s.write_diagnostics();
+    });
+}

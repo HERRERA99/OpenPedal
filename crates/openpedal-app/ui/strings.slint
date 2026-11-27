@@ -1,0 +1,25 @@
+// Translated strings the Rust side needs (read with `ui.global::<Strings>()`).
+export global Strings {
+    out property <string> throttle: @tr("Throttle");
+    out property <string> brake: @tr("Brake");
+    out property <string> clutch: @tr("Clutch");
+    out property <string> running: @tr("Running");
+    out property <string> calibrating: @tr("Calibrating");
+    out property <string> stopped: @tr("Stopped");
+    out property <string> monitor-only: @tr("Monitor only: games read the physical pedals");
+    out property <string> virtual-active: @tr("Virtual device active (vJoy)");
+    out property <string> installed: @tr("installed");
+    out property <string> missing: @tr("not installed");
+    out property <string> saved: @tr("Profile saved");
+    out property <string> new-profile: @tr("Default");
+    out property <string> needs-setup: @tr("Install vJoy and HidHide first (Setup & drivers)");
+    out property <string> unhidden: @tr("All pedals are visible to games again");
+    out property <string> calib-saved: @tr("Calibration saved");
+    out property <string> calib-failed: @tr("Not enough travel detected; press the pedals fully");
+    out property <string> unsaved-discarded: @tr("Unsaved changes were discarded");
+    out property <string> already-running: @tr("OpenPedal is already running.");
+    out property <string> off: @tr("off");
+    pure public function error(msg: string) -> string { return @tr("Error: {}", msg); }
+    pure public function custom-axis(n: int) -> string { return @tr("Axis {}", n); }
+    pure public function diagnostics-written(path: string) -> string { return @tr("Diagnostics written to {}", path); }
+}

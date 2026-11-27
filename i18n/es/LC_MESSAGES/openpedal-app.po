@@ -1,0 +1,419 @@
+msgid ""
+msgstr ""
+"Project-Id-Version: OpenPedal\n"
+"Language: es\n"
+"MIME-Version: 1.0\n"
+"Content-Type: text/plain; charset=UTF-8\n"
+"Content-Transfer-Encoding: 8bit\n"
+
+msgctxt "AppWindow"
+msgid "Devices"
+msgstr "Dispositivos"
+
+msgctxt "AppWindow"
+msgid "Pedal editor"
+msgstr "Editor de pedales"
+
+msgctxt "AppWindow"
+msgid "Profiles"
+msgstr "Perfiles"
+
+msgctxt "AppWindow"
+msgid "Setup & drivers"
+msgstr "Instalación y drivers"
+
+msgctxt "AppWindow"
+msgid "Settings"
+msgstr "Ajustes"
+
+msgctxt "AppWindow"
+msgid "Simulation mode"
+msgstr "Modo simulación"
+
+msgctxt "AppWindow"
+msgid "Connected pedal sets appear here automatically."
+msgstr "Los pedales conectados aparecen aquí automáticamente."
+
+msgctxt "AppWindow"
+msgid "Plug in your pedals"
+msgstr "Conecta tus pedales"
+
+msgctxt "AppWindow"
+msgid "Supported devices are detected as soon as they are connected."
+msgstr "Los dispositivos compatibles se detectan en cuanto se conectan."
+
+msgctxt "AppWindow"
+msgid "Unverified device definition (see docs/device-support.md)"
+msgstr "Definición de dispositivo sin verificar (ver docs/device-support.md)"
+
+msgctxt "AppWindow"
+msgid "Open editor"
+msgstr "Abrir editor"
+
+msgctxt "AppWindow"
+msgid "Other game controllers (not supported yet):"
+msgstr "Otros mandos (todavía no compatibles):"
+
+msgctxt "AppWindow"
+msgid "Select a device on the Devices page to edit it."
+msgstr "Selecciona un dispositivo en la página Dispositivos para editarlo."
+
+msgctxt "AppWindow"
+msgid "Processing latency: {}"
+msgstr "Latencia de procesado: {}"
+
+msgctxt "AppWindow"
+msgid "Monitor only"
+msgstr "Solo monitorizar"
+
+msgctxt "AppWindow"
+msgid "Virtual device"
+msgstr "Dispositivo virtual"
+
+msgctxt "AppWindow"
+msgid "This device definition has not been verified on real hardware yet."
+msgstr "Esta definición de dispositivo aún no se ha verificado con hardware real."
+
+msgctxt "AppWindow"
+msgid "Live input / output"
+msgstr "Entrada / salida en vivo"
+
+msgctxt "AppWindow"
+msgid "Faint: input after calibration. Solid: output sent to games. Click a pedal to edit it."
+msgstr "Tenue: entrada tras la calibración. Sólido: salida que reciben los juegos. Haz clic en un pedal para editarlo."
+
+msgctxt "AppWindow"
+msgid "Calibrate…"
+msgstr "Calibrar…"
+
+msgctxt "AppWindow"
+msgid "Response curve"
+msgstr "Curva de respuesta"
+
+msgctxt "AppWindow"
+msgid "Drag points · double-click to add · right-click to remove"
+msgstr "Arrastra los puntos · doble clic para añadir · clic derecho para quitar"
+
+msgctxt "AppWindow"
+msgid "Gamma curve"
+msgstr "Curva gamma"
+
+msgctxt "AppWindow"
+msgid "Presets"
+msgstr "Predefinidas"
+
+msgctxt "AppWindow"
+msgid "Linear"
+msgstr "Lineal"
+
+msgctxt "AppWindow"
+msgid "Progressive"
+msgstr "Progresiva"
+
+msgctxt "AppWindow"
+msgid "Aggressive"
+msgstr "Agresiva"
+
+msgctxt "AppWindow"
+msgid "S-curve"
+msgstr "Curva en S"
+
+msgctxt "AppWindow"
+msgid "Brake soft start"
+msgstr "Freno suave"
+
+msgctxt "AppWindow"
+msgid "Gamma"
+msgstr "Gamma"
+
+msgctxt "AppWindow"
+msgid "Gamma: {}"
+msgstr "Gamma: {}"
+
+msgctxt "AppWindow"
+msgid "Dead zone at rest: {}%"
+msgstr "Zona muerta en reposo: {}%"
+
+msgctxt "AppWindow"
+msgid "Dead zone at full press: {}%"
+msgstr "Zona muerta a fondo: {}%"
+
+msgctxt "AppWindow"
+msgid "Output range: {}% – {}%"
+msgstr "Rango de salida: {}% – {}%"
+
+msgctxt "AppWindow"
+msgid "Smoothing: {}"
+msgstr "Suavizado: {}"
+
+msgctxt "AppWindow"
+msgid "Invert axis"
+msgstr "Invertir eje"
+
+msgctxt "AppWindow"
+msgid "Unsaved changes"
+msgstr "Cambios sin guardar"
+
+msgctxt "AppWindow"
+msgid "Read-only profile (newer version)"
+msgstr "Perfil de solo lectura (versión más reciente)"
+
+msgctxt "AppWindow"
+msgid "Undo"
+msgstr "Deshacer"
+
+msgctxt "AppWindow"
+msgid "Redo"
+msgstr "Rehacer"
+
+msgctxt "AppWindow"
+msgid "Revert"
+msgstr "Revertir"
+
+msgctxt "AppWindow"
+msgid "Save"
+msgstr "Guardar"
+
+msgctxt "AppWindow"
+msgid "Select a device on the Devices page first."
+msgstr "Primero selecciona un dispositivo en la página Dispositivos."
+
+msgctxt "AppWindow"
+msgid "Profiles for {}"
+msgstr "Perfiles de {}"
+
+msgctxt "AppWindow"
+msgid "default"
+msgstr "predeterminado"
+
+msgctxt "AppWindow"
+msgid "read-only"
+msgstr "solo lectura"
+
+msgctxt "AppWindow"
+msgid "damaged"
+msgstr "dañado"
+
+msgctxt "AppWindow"
+msgid "Profile name"
+msgstr "Nombre del perfil"
+
+msgctxt "AppWindow"
+msgid "New"
+msgstr "Nuevo"
+
+msgctxt "AppWindow"
+msgid "Duplicate"
+msgstr "Duplicar"
+
+msgctxt "AppWindow"
+msgid "Rename"
+msgstr "Renombrar"
+
+msgctxt "AppWindow"
+msgid "Set as default"
+msgstr "Usar por defecto"
+
+msgctxt "AppWindow"
+msgid "Export…"
+msgstr "Exportar…"
+
+msgctxt "AppWindow"
+msgid "Import…"
+msgstr "Importar…"
+
+msgctxt "AppWindow"
+msgid "Delete"
+msgstr "Eliminar"
+
+msgctxt "AppWindow"
+msgid "Profiles are stored as TOML files and can be shared."
+msgstr "Los perfiles se guardan como archivos TOML y se pueden compartir."
+
+msgctxt "AppWindow"
+msgid "To let games see your tuned pedals, OpenPedal publishes a virtual joystick (vJoy) and hides the physical pedals from games (HidHide). Nothing is installed without your consent: the buttons open the official download pages."
+msgstr "Para que los juegos vean tus pedales ajustados, OpenPedal publica un joystick virtual (vJoy) y oculta los pedales físicos a los juegos (HidHide). No se instala nada sin tu consentimiento: los botones abren las páginas oficiales de descarga."
+
+msgctxt "AppWindow"
+msgid "Virtual joystick that games read."
+msgstr "Joystick virtual que leen los juegos."
+
+msgctxt "AppWindow"
+msgid "Hides the physical pedals from games so they do not read them twice."
+msgstr "Oculta los pedales físicos a los juegos para que no los lean dos veces."
+
+msgctxt "AppWindow"
+msgid "Official page"
+msgstr "Página oficial"
+
+msgctxt "AppWindow"
+msgid "Download…"
+msgstr "Descargar…"
+
+msgctxt "AppWindow"
+msgid "Check again"
+msgstr "Comprobar de nuevo"
+
+msgctxt "AppWindow"
+msgid "Unhide all pedals"
+msgstr "Mostrar todos los pedales"
+
+msgctxt "AppWindow"
+msgid "Use “Unhide all pedals” if a pedal stays invisible to games after OpenPedal closed unexpectedly."
+msgstr "Usa «Mostrar todos los pedales» si un pedal sigue invisible para los juegos tras un cierre inesperado de OpenPedal."
+
+msgctxt "AppWindow"
+msgid "Language"
+msgstr "Idioma"
+
+msgctxt "AppWindow"
+msgid "System"
+msgstr "Sistema"
+
+msgctxt "AppWindow"
+msgid "Theme"
+msgstr "Tema"
+
+msgctxt "AppWindow"
+msgid "Dark"
+msgstr "Oscuro"
+
+msgctxt "AppWindow"
+msgid "Light"
+msgstr "Claro"
+
+msgctxt "AppWindow"
+msgid "Start with Windows"
+msgstr "Iniciar con Windows"
+
+msgctxt "AppWindow"
+msgid "Start minimized"
+msgstr "Iniciar minimizado"
+
+msgctxt "AppWindow"
+msgid "Copy diagnostics"
+msgstr "Generar diagnóstico"
+
+msgctxt "AppWindow"
+msgid "OpenPedal is free software (MIT OR Apache-2.0). Made with Slint."
+msgstr "OpenPedal es software libre (MIT OR Apache-2.0). Hecho con Slint."
+
+msgctxt "AppWindow"
+msgid "Calibration"
+msgstr "Calibración"
+
+msgctxt "AppWindow"
+msgid "Press each pedal all the way down and release it, slowly, three times. The bars fill as enough travel is detected."
+msgstr "Pisa cada pedal hasta el fondo y suéltalo, despacio, tres veces. Las barras se llenan cuando se detecta suficiente recorrido."
+
+msgctxt "AppWindow"
+msgid "Calibration measured. Where do you want to save it?"
+msgstr "Calibración medida. ¿Dónde quieres guardarla?"
+
+msgctxt "AppWindow"
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgctxt "AppWindow"
+msgid "Finish"
+msgstr "Terminar"
+
+msgctxt "AppWindow"
+msgid "Discard"
+msgstr "Descartar"
+
+msgctxt "AppWindow"
+msgid "Only this profile"
+msgstr "Solo este perfil"
+
+msgctxt "AppWindow"
+msgid "Device default"
+msgstr "Predeterminada del dispositivo"
+
+msgctxt "Strings"
+msgid "Throttle"
+msgstr "Acelerador"
+
+msgctxt "Strings"
+msgid "Brake"
+msgstr "Freno"
+
+msgctxt "Strings"
+msgid "Clutch"
+msgstr "Embrague"
+
+msgctxt "Strings"
+msgid "Running"
+msgstr "Funcionando"
+
+msgctxt "Strings"
+msgid "Calibrating"
+msgstr "Calibrando"
+
+msgctxt "Strings"
+msgid "Stopped"
+msgstr "Detenido"
+
+msgctxt "Strings"
+msgid "Monitor only: games read the physical pedals"
+msgstr "Solo monitorizar: los juegos leen los pedales físicos"
+
+msgctxt "Strings"
+msgid "Virtual device active (vJoy)"
+msgstr "Dispositivo virtual activo (vJoy)"
+
+msgctxt "Strings"
+msgid "installed"
+msgstr "instalado"
+
+msgctxt "Strings"
+msgid "not installed"
+msgstr "no instalado"
+
+msgctxt "Strings"
+msgid "Profile saved"
+msgstr "Perfil guardado"
+
+msgctxt "Strings"
+msgid "Default"
+msgstr "Predeterminado"
+
+msgctxt "Strings"
+msgid "Install vJoy and HidHide first (Setup & drivers)"
+msgstr "Instala antes vJoy y HidHide (Instalación y drivers)"
+
+msgctxt "Strings"
+msgid "All pedals are visible to games again"
+msgstr "Todos los pedales vuelven a ser visibles para los juegos"
+
+msgctxt "Strings"
+msgid "Calibration saved"
+msgstr "Calibración guardada"
+
+msgctxt "Strings"
+msgid "Not enough travel detected; press the pedals fully"
+msgstr "No se detectó suficiente recorrido; pisa los pedales a fondo"
+
+msgctxt "Strings"
+msgid "Unsaved changes were discarded"
+msgstr "Se descartaron los cambios sin guardar"
+
+msgctxt "Strings"
+msgid "OpenPedal is already running."
+msgstr "OpenPedal ya se está ejecutando."
+
+msgctxt "Strings"
+msgid "off"
+msgstr "desactivado"
+
+msgctxt "Strings"
+msgid "Error: {}"
+msgstr "Error: {}"
+
+msgctxt "Strings"
+msgid "Axis {}"
+msgstr "Eje {}"
+
+msgctxt "Strings"
+msgid "Diagnostics written to {}"
+msgstr "Diagnóstico guardado en {}"

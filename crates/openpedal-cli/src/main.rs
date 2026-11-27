@@ -1,0 +1,52 @@
+//! `openpedal` – developer and contributor tool.
+
+use std::time::Duration;
+
+use anyhow::{Context, Result};
+use clap::Parser;
+use openpedal_cli::{Cli, Command, format_rows, probe, record, replay_files};
+use openpedal_devices::DeviceRegistry;
+use openpedal_hid::HidApiBackend;
+
+fn main() -> Result<()> {
+    let cli = Cli::parse();
+    match cli.command {
+        Command::Probe { descriptor, all } => {
+            let backend = HidApiBackend::new()?;
+            print!(
+                "{}",
+                probe(&backend, &DeviceRegistry::with_builtins(), descriptor, all)?
+            );
+        }
+        Command::Record {
+            vid,
+            pid,
+            seconds,
+            output,
+        } => {
+            let backend = HidApiBackend::new()?;
+            eprintln!(
+                "Recording {vid:04X}:{pid:04X} for {seconds} s: press each pedal fully, slowly..."
+            );
+            let rec = record(&backend, vid, pid, Duration::from_secs(seconds))?;
+            let file = std::fs::File::create(&output)
+                .with_context(|| format!("creating {}", output.display()))?;
+            rec.write_to(std::io::BufWriter::new(file))?;
+            eprintln!(
+                "Saved {} reports to {}",
+                rec.reports.len(),
+                output.display()
+            );
+        }
+        Command::Replay {
+            recording,
+            device,
+            profile,
+            limit,
+        } => {
+            let rows = replay_files(&recording, &device, profile.as_deref())?;
+            print!("{}", format_rows(&rows, limit));
+        }
+    }
+    Ok(())
+}
