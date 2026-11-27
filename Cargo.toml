@@ -1,0 +1,67 @@
+[workspace]
+resolver = "3"
+members = ["crates/*"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.95"
+license = "MIT OR Apache-2.0"
+repository = "https://github.com/openpedal/openpedal"
+authors = ["OpenPedal contributors"]
+
+[workspace.dependencies]
+openpedal-core = { path = "crates/openpedal-core" }
+openpedal-devices = { path = "crates/openpedal-devices" }
+openpedal-hid = { path = "crates/openpedal-hid" }
+openpedal-output = { path = "crates/openpedal-output" }
+openpedal-storage = { path = "crates/openpedal-storage" }
+openpedal-windows = { path = "crates/openpedal-windows" }
+openpedal-engine = { path = "crates/openpedal-engine" }
+
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+toml = "1.2"
+thiserror = "2.0"
+anyhow = "1.0"
+tracing = "0.1"
+tracing-subscriber = { version = "0.3", features = ["env-filter"] }
+tracing-appender = "0.2"
+crossbeam-channel = "0.5"
+directories = "6.0"
+clap = { version = "4.6", features = ["derive"] }
+time = { version = "0.3", features = ["serde", "formatting", "parsing", "macros"] }
+hidapi = { version = "2.6", default-features = false, features = ["windows-native"] }
+libloading = "0.9"
+winreg = "0.56"
+slint = "1.19"
+slint-build = "1.19"
+proptest = "1.12"
+tempfile = "3.27"
+
+[workspace.lints.rust]
+unsafe_code = "deny"
+missing_docs = "warn"
+
+[workspace.lints.clippy]
+pedantic = { level = "warn", priority = -1 }
+module_name_repetitions = "allow"
+must_use_candidate = "allow"
+missing_errors_doc = "allow"
+missing_panics_doc = "allow"
+cast_precision_loss = "allow"
+cast_possible_truncation = "allow"
+cast_sign_loss = "allow"
+cast_possible_wrap = "allow"
+float_cmp = "allow"
+many_single_char_names = "allow"
+doc_markdown = "allow"
+similar_names = "allow"
+assigning_clones = "allow"
+return_self_not_must_use = "allow"
+unnecessary_wraps = "allow"
+assert_is_empty = "allow"
+
+[profile.release]
+lto = "thin"
+codegen-units = 4

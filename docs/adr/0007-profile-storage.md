@@ -19,4 +19,7 @@ The data is small and hierarchical.
 
 ## Consequences
 - Profiles are easy to share as single files and readable in git diffs.
-- Floats are rounded to 4 decimals on save, to keep the files tidy.
+- Floats are **not** rounded: `toml` writes the shortest representation that
+  round-trips the `f32` exactly. Rounding could turn a valid value into an
+  invalid one (for example, a small EMA alpha becoming 0). Every save is
+  re-parsed and re-validated before the file is replaced.

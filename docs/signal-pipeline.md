@@ -48,8 +48,9 @@ core.
 ## 4. Response curve
 
 The curve maps `x ∈ [0,1]` to `y ∈ [0,1]`. It must be **monotone
-non-decreasing** and pass through (0,0) and (1,1), unless the output range is
-changed in step 5.
+non-decreasing** and pass through (0,0) and (1,1). Point curves are validated
+to start exactly at (0,0) and end exactly at (1,1); floors and ceilings are
+expressed through the output range (step 5), never through the curve.
 
 | Kind | Definition | Notes |
 | --- | --- | --- |
@@ -58,10 +59,15 @@ changed in step 5.
 | `Points([...])` | Monotone cubic (Fritsch–Carlson) through 2–10 user points | Used by the curve editor. Monotonicity guarantees no "dips" |
 | Presets | Named `Points` sets: *Progressive*, *Aggressive*, *S-curve*, *Brake (soft start)* | Shipped in core |
 
-**Performance:** when a profile is applied, the curve is *compiled* into a
-1024-entry LUT. At runtime the pipeline does `idx = x*1023`, then a linear
-interpolation between two entries. That is O(1), with no allocation and no
-branch-heavy spline evaluation on the hot path.
+**Performance:** when a profile is applied, the curve is *compiled*
+(`CompiledCurve`). `Gamma` is evaluated exactly with `powf`. Point curves
+store their Fritsch–Carlson tangents in fixed `[f32; 10]` arrays, and
+evaluation is a binary search over at most 10 knots plus one cubic Hermite
+step. Evaluation is exact, allocation-free and O(log n).
+
+> An earlier draft used a 1024-entry lookup table. It was dropped because
+> linear interpolation cannot meet a 1/4096 error bound for `gamma < 1`, where
+> the slope at 0 is unbounded (plan review R01).
 
 ## 5. Output range
 
@@ -83,9 +89,13 @@ for example, use `1..=32768`, so the conversion is `round(1 + y * 32767)`.
 
 1. Output always stays in `[0,1]` (before backend scaling) for any raw input,
    including values outside the calibration range.
-2. The output is monotone non-decreasing in raw input, unless `invert` is set,
-   in which case it is monotone non-increasing.
-3. `raw ≤ raw_min` gives `out_min` and `raw ≥ raw_max` gives `out_max` (before
-   smoothing).
-4. Compiling a curve to a LUT has a maximum error below 1/4096 compared with
-   exact evaluation.
+2. With smoothing **off** (or from an identical initial filter state), the
+   output is monotone non-decreasing in raw input, and monotone non-increasing
+   when `invert` is set. Successive EMA samples are not monotone in the input.
+3. With smoothing off: the resting end of the travel gives `out_min` and the
+   fully pressed end gives `out_max`. Without `invert`, rest is
+   `raw ≤ raw_min`; with `invert`, rest is `raw ≥ raw_max`.
+4. Every valid compiled curve is monotone, stays within `[0,1]` and passes
+   through its control points.
+5. EMA output stays within `[0,1]` and never leaves the range of the
+   pre-smoothing values it has seen.

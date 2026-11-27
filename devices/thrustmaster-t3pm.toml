@@ -1,0 +1,47 @@
+# Thrustmaster T3PM pedal set.
+#
+# !!! PLACEHOLDER VALUES !!!
+# The PID and the axis usages below have NOT been verified on hardware yet
+# (roadmap M0, open question Q1–Q3). Capture the real values with:
+#     openpedal probe --descriptor
+# then replace them and set `placeholder = false`.
+
+schema_version = 1
+
+[device]
+id = "thrustmaster-t3pm"
+name = "Thrustmaster T3PM"
+vendor = "Thrustmaster"
+driver = "generic-hid"
+placeholder = true
+
+# Connected to the PC through the T.RJ12 USB adapter.
+[[device.match]]
+via = "t.rj12-usb-adapter"
+vid = 0x044F        # Thrustmaster (verified vendor id)
+pid = 0x0000        # TODO(M0): capture the real product id
+usage_page = 0x01   # Generic Desktop
+usage = 0x04        # Joystick
+
+[[axes]]
+id = "throttle"
+hid_usage = 0x32    # Z   TODO(M0): verify
+[[axes]]
+id = "brake"
+hid_usage = 0x35    # Rz  TODO(M0): verify
+[[axes]]
+id = "clutch"
+hid_usage = 0x31    # Y   TODO(M0): verify
+
+[capabilities]
+on_device_calibration = "unknown"
+
+[defaults.throttle]
+deadzone = { lower = 0.02, upper = 0.02 }
+
+[defaults.brake]
+deadzone = { lower = 0.03, upper = 0.03 }
+curve = { kind = "preset", name = "brake-soft-start" }
+
+[defaults.clutch]
+deadzone = { lower = 0.03, upper = 0.03 }
