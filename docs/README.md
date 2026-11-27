@@ -33,6 +33,7 @@
 | [0011](adr/0011-hardware-recovery-and-single-instance.md) | Hardware recovery ledger and single hardware owner |
 | [0012](adr/0012-per-user-msi-with-wix5.md) | Per-user MSI built with WiX v5 |
 | [0013](adr/0013-t3pm-virtual-output-only.md) | T3PM: virtual output only (M0 findings) |
+| [0014](adr/0014-in-app-driver-install.md) | In-app driver install: download, verify, official wizard (supersedes 0010) |
 
 New decisions use [adr/0000-template.md](adr/0000-template.md). ADRs are
 immutable once accepted. To change one, write a new ADR that supersedes it.

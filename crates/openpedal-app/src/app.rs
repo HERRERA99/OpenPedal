@@ -27,6 +27,9 @@ use openpedal_storage::{
 };
 use openpedal_windows::deps::{DepState, DependencyStatus};
 use openpedal_windows::hidhide::{CliRunner, HidHide, instance_id_from_path};
+use openpedal_windows::installer::{
+    self, DriverPackage, HttpsFetcher, InstallOutcome, InstallStep, PowerShell,
+};
 use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::curve_edit;
@@ -102,6 +105,21 @@ struct State {
     paused: BTreeSet<String>,
     /// Last `(enabled, checked)` pushed to the tray's pause entry.
     tray_pause_shown: Option<(bool, bool)>,
+    /// Driver installation running in the background, if any.
+    install: Option<InstallJob>,
+}
+
+/// Messages from the installation thread.
+enum InstallMsg {
+    Step(InstallStep),
+    Done(Result<InstallOutcome, String>),
+}
+
+/// A driver installation running on a worker thread (download, verify,
+/// elevated installer), so the UI stays responsive.
+struct InstallJob {
+    pkg: DriverPackage,
+    rx: std::sync::mpsc::Receiver<InstallMsg>,
 }
 
 /// Runs the application until the window closes.
@@ -186,6 +204,7 @@ pub fn run(opts: &Options, paths: Paths) -> Result<()> {
         tray: None,
         paused: BTreeSet::new(),
         tray_pause_shown: None,
+        install: None,
     }));
     state.borrow().refresh_deps_ui();
     if !startup_problems.is_empty() {
@@ -478,6 +497,138 @@ impl State {
 
     // ---------------- periodic update ----------------
 
+    // ---------------- driver installation ----------------
+
+    /// Asks for consent, then downloads, verifies and runs the official
+    /// installer of `pkg` on a worker thread (ADR-0014).
+    fn start_install(&mut self, pkg: DriverPackage) {
+        if self.install.is_some() {
+            return;
+        }
+        let Some(ui) = self.ui() else { return };
+        let size_mb = format!("{:.1}", pkg.size as f64 / 1_000_000.0);
+        let question = ui
+            .global::<Strings>()
+            .invoke_install_consent(
+                pkg.name.into(),
+                pkg.version.into(),
+                size_mb.into(),
+                pkg.signer_cn.into(),
+            )
+            .to_string();
+        let yes = rfd::MessageDialog::new()
+            .set_title("OpenPedal")
+            .set_description(question)
+            .set_level(rfd::MessageLevel::Info)
+            .set_buttons(rfd::MessageButtons::YesNo)
+            .show()
+            == rfd::MessageDialogResult::Yes;
+        if !yes {
+            return;
+        }
+        let dir = self.paths.local_dir().join("downloads");
+        let (tx, rx) = std::sync::mpsc::channel();
+        let spawned = std::thread::Builder::new()
+            .name(format!("openpedal-install-{}", pkg.name))
+            .spawn(move || {
+                let step_tx = tx.clone();
+                let result = installer::install(&pkg, &dir, &HttpsFetcher, &PowerShell, &mut |s| {
+                    let _ = step_tx.send(InstallMsg::Step(s));
+                });
+                let _ = tx.send(InstallMsg::Done(result.map_err(|e| e.to_string())));
+            });
+        match spawned {
+            Ok(_) => {
+                tracing::info!(
+                    driver = pkg.name,
+                    version = pkg.version,
+                    "installing driver"
+                );
+                self.install = Some(InstallJob { pkg, rx });
+                ui.set_install_busy(true);
+                ui.set_install_progress(0.0);
+                ui.set_install_text(
+                    ui.global::<Strings>()
+                        .invoke_downloading(pkg.name.into(), 0)
+                        .clone(),
+                );
+            }
+            Err(e) => self.toast(&e.to_string(), true),
+        }
+    }
+
+    /// Applies installation progress; on completion re-detects the drivers.
+    fn poll_install(&mut self, ui: &AppWindow) {
+        let Some(job) = self.install.as_ref() else {
+            return;
+        };
+        let pkg = job.pkg;
+        let mut done = None;
+        while let Ok(msg) = job.rx.try_recv() {
+            let s = ui.global::<Strings>();
+            match msg {
+                InstallMsg::Step(InstallStep::Downloading { done, total }) => {
+                    let f = if total == 0 {
+                        0.0
+                    } else {
+                        done as f32 / total as f32
+                    };
+                    ui.set_install_progress(f.clamp(0.0, 1.0));
+                    ui.set_install_text(
+                        s.invoke_downloading(pkg.name.into(), (f * 100.0).round() as i32),
+                    );
+                }
+                InstallMsg::Step(InstallStep::Verifying) => {
+                    ui.set_install_progress(-1.0);
+                    ui.set_install_text(s.get_verifying());
+                }
+                InstallMsg::Step(InstallStep::Installing) => {
+                    ui.set_install_progress(-1.0);
+                    ui.set_install_text(s.invoke_installing(pkg.name.into()));
+                }
+                InstallMsg::Done(r) => done = Some(r),
+            }
+        }
+        let Some(result) = done else { return };
+        self.install = None;
+        ui.set_install_busy(false);
+        let s = ui.global::<Strings>();
+        match result {
+            Ok(outcome) => {
+                let restart = outcome == InstallOutcome::RestartRequired;
+                tracing::info!(driver = pkg.name, restart, "driver installed");
+                let msg = if restart {
+                    s.invoke_driver_installed_restart(pkg.name.into())
+                } else {
+                    s.invoke_driver_installed(pkg.name.into())
+                };
+                self.toast(&msg, false);
+                if restart {
+                    rfd::MessageDialog::new()
+                        .set_title("OpenPedal")
+                        .set_description(msg.to_string())
+                        .set_level(rfd::MessageLevel::Info)
+                        .show();
+                }
+            }
+            Err(e) => {
+                tracing::warn!(driver = pkg.name, error = %e, "driver not installed");
+                let msg = s.invoke_install_failed(pkg.name.into(), e.into());
+                self.toast(&msg, true);
+            }
+        }
+        self.redetect_deps();
+    }
+
+    /// Re-reads which drivers are installed and enables HidHide control.
+    fn redetect_deps(&mut self) {
+        self.deps = openpedal_windows::deps::detect_system();
+        if self.coordinator.is_none() && !self.simulated {
+            self.coordinator = make_coordinator(&self.paths, &self.deps);
+        }
+        self.refresh_deps_ui();
+    }
+
     /// Applies pending tray menu and icon clicks.
     fn handle_tray(&mut self, ui: &AppWindow) {
         for action in self.tray.as_ref().map(Tray::poll).unwrap_or_default() {
@@ -577,6 +728,7 @@ impl State {
         }
         let Some(ui) = self.ui() else { return };
         self.handle_tray(&ui);
+        self.poll_install(&ui);
         let all = self.engine.telemetry();
         // Hub
         let cards: Vec<DeviceCard> = all
@@ -1710,11 +1862,15 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         }
     });
     on!(on_refresh_deps, |s| {
-        s.deps = openpedal_windows::deps::detect_system();
-        if s.coordinator.is_none() && !s.simulated {
-            s.coordinator = make_coordinator(&s.paths, &s.deps);
-        }
-        s.refresh_deps_ui();
+        s.redetect_deps();
+    });
+    on!(on_install_driver, |s, which| {
+        let pkg = if which == 0 {
+            installer::VJOY
+        } else {
+            installer::HIDHIDE
+        };
+        s.start_install(pkg);
     });
     on!(on_unhide_all, |s| {
         s.unhide_all();

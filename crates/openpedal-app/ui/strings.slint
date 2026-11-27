@@ -29,6 +29,15 @@ export global Strings {
     out property <string> tray-notice: @tr("OpenPedal keeps running in the system tray because the virtual output is active. Use Quit in the tray menu to close it.");
     out property <string> paused: @tr("Virtual output paused: games see the physical pedals");
     out property <string> resumed: @tr("Virtual output resumed");
+    out property <string> verifying: @tr("Checking size, SHA-256 and digital signature…");
+    pure public function install-consent(name: string, version: string, size: string, publisher: string) -> string {
+        return @tr("OpenPedal will download {0} {1} ({2} MB) from its official GitHub release, check that it is the exact file signed by {3}, and open its installer. Windows will ask for administrator permission, and you accept the driver's license in its wizard. Continue?", name, version, size, publisher);
+    }
+    pure public function downloading(name: string, percent: int) -> string { return @tr("Downloading {0}… {1} %", name, percent); }
+    pure public function installing(name: string) -> string { return @tr("Waiting for the {} installer to finish…", name); }
+    pure public function driver-installed(name: string) -> string { return @tr("{} installed", name); }
+    pure public function driver-installed-restart(name: string) -> string { return @tr("{} installed. Restart Windows to finish the installation.", name); }
+    pure public function install-failed(name: string, error: string) -> string { return @tr("{0} was not installed: {1}", name, error); }
     out property <string> tray-tooltip: @tr("OpenPedal: pedal configuration");
     pure public function exported(path: string) -> string { return @tr("Profile exported to {}", path); }
     pure public function confirm-delete(name: string) -> string { return @tr("Delete profile “{}”? This cannot be undone.", name); }

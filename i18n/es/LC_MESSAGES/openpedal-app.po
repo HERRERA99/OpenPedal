@@ -231,8 +231,8 @@ msgid "Profiles are stored as TOML files and can be shared."
 msgstr "Los perfiles se guardan como archivos TOML y se pueden compartir."
 
 msgctxt "AppWindow"
-msgid "To let games see your tuned pedals, OpenPedal publishes a virtual joystick (vJoy) and hides the physical pedals from games (HidHide). Nothing is installed without your consent: the buttons open the official download pages."
-msgstr "Para que los juegos vean tus pedales ajustados, OpenPedal publica un joystick virtual (vJoy) y oculta los pedales físicos a los juegos (HidHide). No se instala nada sin tu consentimiento: los botones abren las páginas oficiales de descarga."
+msgid "To let games see your tuned pedals, OpenPedal publishes a virtual joystick (vJoy) and hides the physical pedals from games (HidHide). Nothing is installed without your consent: “Install” downloads the official, digitally signed installer, checks it and opens its wizard."
+msgstr "Para que los juegos vean tus pedales ajustados, OpenPedal publica un joystick virtual (vJoy) y oculta los pedales físicos a los juegos (HidHide). No se instala nada sin tu consentimiento: «Instalar» descarga el instalador oficial firmado digitalmente, lo comprueba y abre su asistente."
 
 msgctxt "AppWindow"
 msgid "Virtual joystick that games read."
@@ -243,12 +243,12 @@ msgid "Hides the physical pedals from games so they do not read them twice."
 msgstr "Oculta los pedales físicos a los juegos para que no los lean dos veces."
 
 msgctxt "AppWindow"
-msgid "Official page"
-msgstr "Página oficial"
+msgid "Install…"
+msgstr "Instalar…"
 
 msgctxt "AppWindow"
-msgid "Download…"
-msgstr "Descargar…"
+msgid "Official page"
+msgstr "Página oficial"
 
 msgctxt "AppWindow"
 msgid "Check again"
@@ -445,6 +445,34 @@ msgstr "Salida virtual en pausa: los juegos ven los pedales físicos"
 msgctxt "Strings"
 msgid "Virtual output resumed"
 msgstr "Salida virtual reanudada"
+
+msgctxt "Strings"
+msgid "Checking size, SHA-256 and digital signature…"
+msgstr "Comprobando tamaño, SHA-256 y firma digital…"
+
+msgctxt "Strings"
+msgid "OpenPedal will download {0} {1} ({2} MB) from its official GitHub release, check that it is the exact file signed by {3}, and open its installer. Windows will ask for administrator permission, and you accept the driver's license in its wizard. Continue?"
+msgstr "OpenPedal descargará {0} {1} ({2} MB) desde su versión oficial en GitHub, comprobará que es exactamente el archivo firmado por {3} y abrirá su instalador. Windows pedirá permiso de administrador y tú aceptarás la licencia del driver en su asistente. ¿Continuar?"
+
+msgctxt "Strings"
+msgid "Downloading {0}… {1} %"
+msgstr "Descargando {0}… {1} %"
+
+msgctxt "Strings"
+msgid "Waiting for the {} installer to finish…"
+msgstr "Esperando a que termine el instalador de {}…"
+
+msgctxt "Strings"
+msgid "{} installed"
+msgstr "{} instalado"
+
+msgctxt "Strings"
+msgid "{} installed. Restart Windows to finish the installation."
+msgstr "{} instalado. Reinicia Windows para completar la instalación."
+
+msgctxt "Strings"
+msgid "{0} was not installed: {1}"
+msgstr "{0} no se ha instalado: {1}"
 
 msgctxt "Strings"
 msgid "OpenPedal: pedal configuration"

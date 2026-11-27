@@ -128,6 +128,12 @@ export component AppWindow inherits Window {
     in property <bool> hidhide-ok;
     callback open-vjoy();
     callback open-hidhide();
+    // In-app installation (ADR-0014): 0 = vJoy, 1 = HidHide.
+    callback install-driver(int);
+    in property <bool> install-busy;
+    in property <string> install-text;
+    // 0..1 while downloading, -1 while waiting (verifying / installer open).
+    in property <float> install-progress: -1;
     callback unhide-all();
     callback refresh-deps();
 
@@ -482,7 +488,7 @@ export component AppWindow inherits Window {
                 spacing: Theme.gap;
                 alignment: start;
                 Title { text: @tr("Setup & drivers"); }
-                Muted { text: @tr("To let games see your tuned pedals, OpenPedal publishes a virtual joystick (vJoy) and hides the physical pedals from games (HidHide). Nothing is installed without your consent: the buttons open the official download pages."); }
+                Muted { text: @tr("To let games see your tuned pedals, OpenPedal publishes a virtual joystick (vJoy) and hides the physical pedals from games (HidHide). Nothing is installed without your consent: “Install” downloads the official, digitally signed installer, checks it and opens its wizard."); }
                 for row in [
                     { name: "vJoy", why: @tr("Virtual joystick that games read."), status: root.vjoy-status, ok: root.vjoy-ok, which: 0 },
                     { name: "HidHide", why: @tr("Hides the physical pedals from games so they do not read them twice."), status: root.hidhide-status, ok: root.hidhide-ok, which: 1 },
@@ -498,16 +504,31 @@ export component AppWindow inherits Window {
                             Body { text: row.name + " — " + row.status; font-weight: 600; }
                             Muted { text: row.why; }
                         }
+                        if !row.ok: Button {
+                            text: @tr("Install…");
+                            primary: true;
+                            enabled: !root.install-busy;
+                            clicked => { root.install-driver(row.which); }
+                        }
                         Button {
-                            text: row.ok ? @tr("Official page") : @tr("Download…");
+                            text: @tr("Official page");
                             clicked => { if (row.which == 0) { root.open-vjoy(); } else { root.open-hidhide(); } }
                         }
+                    }
+                }
+                if root.install-busy: Card {
+                    height: 64px;
+                    VerticalLayout {
+                        padding: 14px;
+                        spacing: 8px;
+                        Body { text: root.install-text; }
+                        if root.install-progress >= 0: LiveBar { value: root.install-progress; fill: Theme.accent; }
                     }
                 }
                 HorizontalLayout {
                     spacing: 8px;
                     alignment: start;
-                    Button { text: @tr("Check again"); clicked => { root.refresh-deps(); } }
+                    Button { text: @tr("Check again"); enabled: !root.install-busy; clicked => { root.refresh-deps(); } }
                     Button { text: @tr("Unhide all pedals"); clicked => { root.unhide-all(); } }
                 }
                 Muted { text: @tr("Use “Unhide all pedals” if a pedal stays invisible to games after OpenPedal closed unexpectedly."); }

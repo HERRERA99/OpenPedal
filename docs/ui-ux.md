@@ -68,8 +68,10 @@ A modal, step-by-step flow:
 ### 5. Setup & drivers
 - A checklist of required components (vJoy, HidHide), each showing ✔
   installed / ✖ missing / ⚠ outdated. Each item has a "why do I need this?"
-  explanation and a **Download…** button that opens the official release page
-  (v0.1; an installer flow with consent is planned for 1.0, see ADR-0010).
+  explanation, an **Install…** button and an **Official page** button.
+  Install asks for consent, downloads the pinned official installer, checks
+  its size, SHA-256 and digital signature, and opens its wizard elevated,
+  showing progress on the page (ADR-0014).
 - Pedal hiding status, plus an emergency **"Unhide all pedals"** button.
 
 ### 6. Settings

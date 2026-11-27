@@ -6,6 +6,8 @@
 //! * [`hidhide`] – driving `HidHideCLI.exe` and converting device paths.
 //! * [`deps`] – detecting vJoy and HidHide installations.
 //! * [`autostart`] – the "start with Windows" registry value.
+//! * [`installer`] – downloading, verifying and running the official driver
+//!   installers (ADR-0014).
 //! * [`open_url`] – opening official download pages in the browser.
 //!
 //! Decision logic is pure and unit-tested; OS calls sit behind small traits
@@ -14,6 +16,7 @@
 pub mod autostart;
 pub mod deps;
 pub mod hidhide;
+pub mod installer;
 mod instance;
 
 pub use instance::{HARDWARE_OWNER_MUTEX, SingleInstance};

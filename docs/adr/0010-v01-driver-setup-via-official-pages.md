@@ -1,6 +1,6 @@
 # ADR-0010: v0.1 links to the official driver pages instead of installing
 
-- **Status:** Accepted (amends ADR-0008 for v0.1)
+- **Status:** Superseded by ADR-0014
 - **Date:** 2026-11-27
 
 ## Context

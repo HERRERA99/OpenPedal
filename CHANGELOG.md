@@ -31,6 +31,11 @@ All notable changes to this project are documented here. The format follows
   clutch = Slider, inverted, 50 Hz) and is no longer a placeholder. The
   synthetic fixture is replaced by an anonymized real capture with a golden
   test.
+- **One-click driver install** (ADR-0014): "Install…" on the Setup page
+  downloads the pinned official vJoy 2.2.2.0 / HidHide 1.5.230 installer,
+  checks its size, SHA-256 and Authenticode signer, then opens the official
+  wizard with a UAC prompt. Progress is shown, and the drivers are
+  re-detected afterwards.
 - `openpedal probe --features` reads feature reports (read-only), and
   `probe` shows USB serial numbers.
 
