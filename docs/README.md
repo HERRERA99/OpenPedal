@@ -12,6 +12,8 @@
 | [open-questions.md](open-questions.md) | Unresolved items |
 | [development.md](development.md) | Build, test, run, translations, fixtures, icons |
 | [testing/manual-checklist.md](testing/manual-checklist.md) | Manual UI checks and their run log |
+| [user-guide.md](user-guide.md) · [user-guide.es.md](user-guide.es.md) | End-user guide (EN/ES) |
+| [release/releasing.md](release/releasing.md) | Cutting a release, signing key, website notes |
 | [release/code-signing.md](release/code-signing.md) | Code signing options for Smart App Control / SmartScreen (Q7) |
 | [plan/v0.1.0-plan.md](plan/v0.1.0-plan.md) | Implementation plan reviewed with Codex (Claudex Loop) |
 | [plan/v0.1.0-review-log.md](plan/v0.1.0-review-log.md) | Review rounds and dispositions |
@@ -34,6 +36,7 @@
 | [0012](adr/0012-per-user-msi-with-wix5.md) | Per-user MSI built with WiX v5 |
 | [0013](adr/0013-t3pm-virtual-output-only.md) | T3PM: virtual output only (M0 findings) |
 | [0014](adr/0014-in-app-driver-install.md) | In-app driver install: download, verify, official wizard (supersedes 0010) |
+| [0015](adr/0015-self-update-signed-manifest.md) | Self-update from GitHub Releases with a signed manifest |
 
 New decisions use [adr/0000-template.md](adr/0000-template.md). ADRs are
 immutable once accepted. To change one, write a new ADR that supersedes it.

@@ -1,0 +1,70 @@
+# Builds and publishes a GitHub Release when a version tag is pushed
+# (docs/release/releasing.md, ADR-0015).
+#
+#   git tag v0.2.0 && git push origin v0.2.0
+#
+# Required repository secret:
+#   OPENPEDAL_UPDATE_KEY  hex Ed25519 private key that signs latest.json
+#                         (created with `openpedal release keygen`).
+# Optional (code signing, Q7): SignPath steps go where marked below.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+      - uses: Swatinem/rust-cache@v2
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: "8.0.x"
+
+      - name: Tag matches the workspace version
+        shell: pwsh
+        run: |
+          $v = python -I -c "import sys; sys.path.insert(0,'tools'); from build_msi import workspace_version; print(workspace_version(open('Cargo.toml',encoding='utf-8').read()))"
+          if ("v$v" -ne "${{ github.ref_name }}") { throw "tag ${{ github.ref_name }} != Cargo.toml version $v" }
+
+      - name: Checks
+        run: |
+          cargo fmt --all -- --check
+          python -I tools/check_translations.py
+          python -I tools/make_icons.py --check
+          python -I tools/third_party_notices.py --check
+          cargo clippy --workspace --all-targets -- -D warnings
+          cargo test --workspace
+
+      # Code signing (SignPath) of target/release/*.exe goes here, before the
+      # MSI is built, and of the MSI after the next step.
+      - name: Build MSI
+        run: python -I tools/build_msi.py
+
+      - name: Package
+        run: python -I tools/package_release.py
+
+      - name: Sign the update manifest
+        env:
+          OPENPEDAL_UPDATE_KEY: ${{ secrets.OPENPEDAL_UPDATE_KEY }}
+        run: |
+          target/release/openpedal.exe release sign dist/latest.json
+          target/release/openpedal.exe release verify dist/latest.json
+
+      - name: Publish the GitHub Release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          $tag = "${{ github.ref_name }}"
+          $pre = if ($tag -like "*-*") { "--prerelease" } else { "--latest" }
+          gh release create $tag --title "OpenPedal $($tag.TrimStart('v'))" --notes-file dist/release-notes.md $pre `
+            dist/OpenPedal-*.msi dist/OpenPedal-*-portable.zip dist/latest.json dist/latest.json.sig dist/SHA256SUMS

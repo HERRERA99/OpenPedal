@@ -1,0 +1,92 @@
+# Guía de usuario de OpenPedal
+
+*[English version](user-guide.md)*
+
+OpenPedal te permite calibrar tus pedales de simracing, ajustar su respuesta
+(zonas muertas, curvas, suavizado) y guardar perfiles. Mediante un joystick
+virtual hace que los juegos vean los pedales ajustados. Primer modelo
+compatible: **Thrustmaster T3PM**.
+
+## Instalación
+
+1. Descarga `OpenPedal-X.Y.Z-x64.msi` de la
+   [última versión](https://github.com/HERRERA99/OpenPedal/releases/latest)
+   y ejecútalo. Se instala solo para tu usuario (sin permisos de
+   administrador), en `%LOCALAPPDATA%\Programs\OpenPedal`, con acceso en el
+   menú Inicio.
+   - **Portable:** descomprime `OpenPedal-X.Y.Z-x64-portable.zip` donde
+     quieras. Los ajustes y perfiles se guardan en esa carpeta.
+2. **Avisos de Windows:** mientras las versiones no estén firmadas, SmartScreen
+   puede mostrar "Windows protegió tu PC" (elige *Más información → Ejecutar
+   de todas formas*). **Smart App Control** puede bloquearla directamente.
+   Puedes comprobar el archivo con `SHA256SUMS` de la versión.
+
+## Primer arranque: el asistente
+
+El asistente te guía por:
+1. **Pedales:** conéctalos (el T3PM, con su adaptador T.RJ12 USB). Las barras
+   se mueven al pisar.
+2. **Drivers:** los juegos necesitan **vJoy** (joystick virtual) y **HidHide**
+   (oculta los pedales físicos para que no se lean dos veces). *Instalar…*
+   descarga el instalador oficial, comprueba su firma digital y abre su
+   asistente. Windows pedirá permiso de administrador. HidHide puede pedir
+   reiniciar.
+3. **Calibración:** pisa cada pedal hasta el fondo, despacio, tres veces.
+4. **Salida:** activa la salida virtual. También puedes activar la búsqueda
+   automática de actualizaciones.
+
+Puedes omitirlo y abrirlo luego desde **Ajustes → Abrir el asistente de
+configuración**.
+
+## En el juego
+
+Asigna los ejes de **"vJoy Device"**, no los de los pedales: acelerador =
+**Z**, freno = **Rz**, embrague = **Y**. Con la salida virtual activa, los
+pedales físicos quedan ocultos para los juegos.
+
+## Ajustes del pedal (Editor de pedales)
+
+- Haz clic en la columna de un pedal para editarlo.
+- **Curva:** predefinidas (Lineal, Progresiva, Agresiva, Curva en S, Freno
+  suave), gamma o tus propios puntos: arrastra para mover, doble clic para
+  añadir, clic derecho para quitar.
+- **Zonas muertas** en reposo y a fondo, **rango de salida**, **suavizado**
+  (con la latencia que añade) e **invertir eje**.
+- **Deshacer/Rehacer**, **Revertir** y **Guardar** (los cambios se aplican en
+  vivo, pero solo se guardan al pulsar Guardar).
+- **Calibrar…** guarda en el dispositivo (para todos los perfiles) o solo en
+  el perfil actual.
+
+## Perfiles
+
+En **Perfiles** puedes crear, renombrar, duplicar, eliminar, importar y
+exportar (`.toml`). Uno por juego de pedales es el predeterminado. El menú
+del icono de la bandeja también cambia de perfil.
+
+## Bandeja del sistema
+
+Con la salida virtual activa, cerrar la ventana deja OpenPedal en el área de
+notificación (mira en **^**), para que los juegos sigan funcionando. Su menú
+ofrece *Abrir*, *Perfil*, *Pausar salida virtual* (los juegos vuelven a ver
+los pedales) y *Salir*.
+
+## Actualizaciones
+
+**Ajustes → Actualizaciones**: búsqueda automática (una vez al día, opcional)
+o *Comprobar ahora*. Cuando hay versión nueva aparece un aviso con
+*Actualizar*: la app la descarga, la comprueba, la instala y se reinicia.
+*Omitir esta versión* oculta el aviso.
+
+## Problemas frecuentes
+
+- **Un pedal ha desaparecido de los juegos:** abre OpenPedal → **Instalación
+  y drivers → Mostrar todos los pedales**. OpenPedal también los recupera al
+  arrancar tras un cierre inesperado.
+- **"vJoy Device" no se mueve en el juego:** comprueba que la salida virtual
+  está activa (arriba a la derecha en el Editor de pedales) y que asignaste
+  los ejes de vJoy.
+- **No detecta los pedales:** reconecta el USB. Los mandos no compatibles
+  aparecen en "Otros mandos": mira [CONTRIBUTING.md](../CONTRIBUTING.md) para
+  añadir el tuyo.
+- **Informar de un problema:** Ajustes → *Guardar diagnóstico* y adjunta ese
+  archivo en un issue.

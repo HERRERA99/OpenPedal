@@ -1,0 +1,24 @@
+name: New pedal support
+description: Ask for (or help add) support for a pedal set
+labels: [device]
+body:
+  - type: input
+    id: model
+    attributes:
+      label: Pedal model and connection
+      placeholder: "Brand Model, USB / through wheel base X"
+    validations:
+      required: true
+  - type: textarea
+    id: probe
+    attributes:
+      label: Output of `openpedal-cli probe --descriptor --features`
+      description: Read-only; it never writes to the device. Run it with only the pedals connected if possible.
+      render: text
+    validations:
+      required: true
+  - type: textarea
+    id: mapping
+    attributes:
+      label: Which axis moves with each pedal?
+      description: Optional. `openpedal-cli record` while pressing ONE pedal at a time helps a lot.

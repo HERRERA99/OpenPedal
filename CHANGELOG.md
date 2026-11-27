@@ -5,7 +5,24 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.0] – 2026-11-27
+
+First public release: setup wizard, one-click drivers, real T3PM support,
+self-update, tray, MSI installer.
+
 ### Added
+- **Self-update** (ADR-0015): Ed25519-signed `latest.json` in every GitHub
+  Release, opt-in daily check, *Check now*, update banner, *Skip this
+  version*, verified MSI download and automatic restart.
+- **Release workflow**: pushing a `vX.Y.Z` tag builds, checks, packages
+  (MSI, portable ZIP, `SHA256SUMS`), signs the manifest and publishes the
+  GitHub Release (`docs/release/releasing.md`).
+- `openpedal-cli release keygen|manifest|sign|verify`.
+- Settings: *Updates* and *About* cards (with the `AboutSlint` attribution
+  required by the Slint Royalty-free License) and third-party licenses.
+- `assets/THIRD-PARTY-NOTICES.txt` (generated, shipped in the MSI and ZIP).
+- `CONTRIBUTING.md`, `SECURITY.md`, `CODE_OF_CONDUCT.md`, issue/PR
+  templates, and a user guide in English and Spanish.
 - **System tray icon** with *Open* / *Quit*. Closing the window while a
   virtual output is active hides it to the tray, and "Start minimized" starts
   hidden in the tray.

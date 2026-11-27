@@ -1,46 +1,74 @@
 # OpenPedal
 
+[![CI](https://github.com/HERRERA99/OpenPedal/actions/workflows/ci.yml/badge.svg)](https://github.com/HERRERA99/OpenPedal/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/HERRERA99/OpenPedal)](https://github.com/HERRERA99/OpenPedal/releases/latest)
+[![License: MIT OR Apache-2.0](https://img.shields.io/badge/license-MIT%20OR%20Apache--2.0-blue)](#license)
+
 Open-source Windows app, written in Rust, for configuring sim-racing pedals
 that have no proper desktop tool. It detects your pedals and lets you
 calibrate them, tune dead zones and response curves, smooth the signal, and
 save everything as local profiles. A virtual joystick (vJoy, with the
 physical pedals hidden by HidHide) lets games see the tuned pedals.
 
-**Status:** v0.1.0, a development version. The first target is the
-Thrustmaster **T3PM**, whose definition still holds *placeholder* values
-until it is verified on real hardware. The architecture is device-agnostic.
+**Supported:** Thrustmaster **T3PM** (verified on real hardware through the
+T.RJ12 USB adapter). More pedals can be added with a TOML file: see
+[CONTRIBUTING.md](CONTRIBUTING.md).
 
 ![Pedal editor](docs/images/02-editor.png)
 
+## Download
+
+Get the latest **`OpenPedal-X.Y.Z-x64.msi`** (per-user install, no admin
+rights) or the portable ZIP from
+**[Releases](https://github.com/HERRERA99/OpenPedal/releases/latest)**. Then
+follow the **[user guide](docs/user-guide.md)**
+([español](docs/user-guide.es.md)).
+
+> Releases are not code-signed yet, so Windows SmartScreen may warn about
+> the installer. Each release publishes `SHA256SUMS`.
+
 ## Features
-- Automatic detection and hotplug, with one real-time thread per device
+- **Setup wizard:** finds the pedals, installs vJoy and HidHide in one click
+  (official signed installers, verified before running), calibrates and
+  turns the output on.
+- Automatic detection and hotplug, one real-time thread per device
   (processing p99 latency far below 1 ms).
-- Calibration wizard, lower and upper dead zones, invert, output range and
-  smoothing.
-- Response curve editor: presets, gamma, and draggable points on a
-  monotone spline, with a live position marker.
-- Profiles in versioned TOML files: import/export, a default per device,
-  undo/redo, and inheritance of device-wide calibration.
+- Calibration, lower/upper dead zones, invert, output range and smoothing.
+- Response-curve editor: presets, gamma, draggable points on a monotone
+  spline, with a live position marker.
+- Profiles (versioned TOML): import/export, default per device, undo/redo.
+  Calibration is stored per physical unit.
 - Crash-safe virtual output: pedals hidden by OpenPedal are always restored
   ([ADR-0011](docs/adr/0011-hardware-recovery-and-single-instance.md)).
-- English and Spanish UI, dark and light themes, start with Windows.
-- `openpedal` CLI to probe, record and replay devices when adding new pedals.
+- Tray icon with profile switching and *Pause virtual output*.
+- **Self-updating** from GitHub Releases with Ed25519-signed manifests
+  (opt-in, [ADR-0015](docs/adr/0015-self-update-signed-manifest.md)).
+- English and Spanish, dark/light/system theme, start with Windows.
+- `openpedal-cli` to probe, record and replay devices when adding pedals.
 
-## Quick start
+## Build from source
 
 ```powershell
 cargo run --release -p openpedal-app -- --simulate
 ```
 
-`--simulate` runs the app with a virtual pedal set, so it works without
-hardware. See [docs/development.md](docs/development.md) for building,
-testing and contributing.
+`--simulate` runs the app with a virtual pedal set, so no hardware is needed.
+See [docs/development.md](docs/development.md).
 
 ## Documentation
+- [User guide](docs/user-guide.md) · [Guía de usuario](docs/user-guide.es.md)
 - Architecture and decisions: [`docs/`](docs/README.md)
-- Roadmap: [`docs/roadmap.md`](docs/roadmap.md) · Changes: [`CHANGELOG.md`](CHANGELOG.md)
+- [Contributing](CONTRIBUTING.md) · [Security](SECURITY.md) ·
+  [Code of Conduct](CODE_OF_CONDUCT.md) · [Changelog](CHANGELOG.md)
+- Maintainers: [releasing](docs/release/releasing.md)
 
-License: MIT OR Apache-2.0. Made with [Slint](https://slint.dev).
+## License
+
+MIT OR Apache-2.0, at your option ([LICENSE-MIT](LICENSE-MIT),
+[LICENSE-APACHE](LICENSE-APACHE)). Third-party components are listed in
+[assets/THIRD-PARTY-NOTICES.txt](assets/THIRD-PARTY-NOTICES.txt).
+
+[![Made with Slint](https://raw.githubusercontent.com/slint-ui/slint/master/logo/MadeWithSlint-logo-whitebg.png)](https://slint.dev)
 
 *Thrustmaster and T3PM are trademarks of their respective owners. OpenPedal is
 not affiliated with or endorsed by them.*

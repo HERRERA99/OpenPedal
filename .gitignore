@@ -2,3 +2,4 @@
 *.oprec.tmp
 *.tmp
 __pycache__/
+/dist/

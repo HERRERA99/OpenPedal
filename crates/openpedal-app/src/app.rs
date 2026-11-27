@@ -765,8 +765,6 @@ impl State {
         if let Some(ui) = self.ui() {
             ui.set_wizard_open(true);
             self.refresh_wizard(&ui);
-            self.poll_update(&ui);
-            self.maybe_auto_check();
         }
     }
 
@@ -1018,6 +1016,15 @@ impl State {
         self.refresh_deps_ui();
     }
 
+    /// Tray clicks, driver install, updates and the wizard, once per tick.
+    fn poll_background(&mut self, ui: &AppWindow) {
+        self.handle_tray(ui);
+        self.poll_install(ui);
+        self.poll_update(ui);
+        self.maybe_auto_check();
+        self.refresh_wizard(ui);
+    }
+
     /// Applies pending tray menu and icon clicks.
     fn handle_tray(&mut self, ui: &AppWindow) {
         for action in self.tray.as_ref().map(Tray::poll).unwrap_or_default() {
@@ -1116,9 +1123,7 @@ impl State {
             self.on_event(ev);
         }
         let Some(ui) = self.ui() else { return };
-        self.handle_tray(&ui);
-        self.poll_install(&ui);
-        self.refresh_wizard(&ui);
+        self.poll_background(&ui);
         let all = self.engine.telemetry();
         // Hub
         let cards: Vec<DeviceCard> = all
