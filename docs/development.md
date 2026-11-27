@@ -18,6 +18,7 @@ cargo fmt --all
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 python -I tools/check_translations.py
+python -I tools/make_icons.py --check
 ```
 
 CI (`.github/workflows/ci.yml`) runs the same commands on `windows-latest`,
@@ -71,6 +72,24 @@ python -I tools/check_translations.py            # must report 0 missing
 
 The catalogs are bundled into the binary at build time
 (`slint-build ... with_bundled_translations`).
+
+## Icons
+
+The logo and every icon size come from one geometry definition in
+`tools/make_icons.py` (pure Python, no dependencies). After changing it:
+
+```powershell
+python -I tools/make_icons.py          # rewrites assets/logo.svg and assets/icons/*
+```
+
+`crates/openpedal-app/build.rs` embeds `assets/icons/openpedal.ico` in the
+executable with `winresource`. If no resource compiler is found, the build
+prints a warning and continues; the window icon is still set from Slint.
+
+## Manual UI checks
+
+Before a release, run [testing/manual-checklist.md](testing/manual-checklist.md)
+on the release build and add a dated entry to its run log.
 
 ## Adding a pedal
 

@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256" width="256" height="256">
+  <title>OpenPedal</title>
+  <defs>
+    <linearGradient id="bg" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#22d3be"/>
+      <stop offset="1" stop-color="#0c8a7d"/>
+    </linearGradient>
+  </defs>
+  <rect width="256" height="256" rx="56.3" fill="url(#bg)"/>
+  <path d="M51.2 204.8 C143.4 204.8 158.7 102.4 204.8 51.2" fill="none" stroke="#ffffff" stroke-width="21.8" stroke-linecap="round"/>
+  <circle cx="152.7" cy="135.4" r="21.8" fill="#ffffff"/>
+  <circle cx="152.7" cy="135.4" r="12.8" fill="#0f1216"/>
+</svg>

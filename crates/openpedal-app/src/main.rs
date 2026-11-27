@@ -10,6 +10,7 @@ mod curve_edit;
 mod editor;
 mod options;
 mod screenshot;
+mod tray;
 mod undo;
 mod viewmodel;
 

@@ -32,6 +32,7 @@ export struct ProfileRow {
 
 export component AppWindow inherits Window {
     title: "OpenPedal";
+    icon: @image-url("../../../assets/icons/openpedal-256.png");
     preferred-width: 1180px;
     preferred-height: 760px;
     min-width: 900px;
@@ -133,6 +134,8 @@ export component AppWindow inherits Window {
     // ---------- settings ----------
     in-out property <int> lang-index;
     in-out property <int> theme-index;
+    // Whether Windows apps use the dark theme (used by the "System" theme).
+    in property <bool> system-dark: true;
     in-out property <bool> start-with-windows;
     in-out property <bool> start-minimized;
     callback set-language(int);
@@ -141,11 +144,14 @@ export component AppWindow inherits Window {
     callback set-start-minimized(bool);
     callback copy-diagnostics();
 
+    // Theme index: 0 = dark, 1 = light, 2 = follow Windows.
     function apply-theme() {
-        Theme.dark = root.theme-index != 1;
+        Theme.dark = root.theme-index == 0 || (root.theme-index == 2 && root.system-dark);
         Palette.color-scheme = Theme.dark ? ColorScheme.dark : ColorScheme.light;
     }
     init => { root.apply-theme(); }
+    changed theme-index => { root.apply-theme(); }
+    changed system-dark => { root.apply-theme(); }
 
     HorizontalLayout {
         // ======== sidebar ========
@@ -158,12 +164,11 @@ export component AppWindow inherits Window {
                 HorizontalLayout {
                     padding-bottom: 18px;
                     spacing: 10px;
-                    Rectangle {
+                    Image {
                         width: 34px;
                         height: 34px;
-                        border-radius: 10px;
-                        background: Theme.accent;
-                        Text { text: "OP"; color: #0b1216; font-weight: 800; font-size: 14px; horizontal-alignment: center; vertical-alignment: center; }
+                        source: @image-url("../../../assets/icons/openpedal-64.png");
+                        accessible-role: none;
                     }
                     VerticalLayout {
                         alignment: center;
@@ -532,14 +537,14 @@ export component AppWindow inherits Window {
                             Body { text: @tr("Theme"); vertical-alignment: center; horizontal-stretch: 1; }
                             ComboBox {
                                 width: 220px;
-                                model: [@tr("Dark"), @tr("Light")];
+                                model: [@tr("Dark"), @tr("Light"), @tr("System")];
                                 current-index <=> root.theme-index;
-                                selected => { root.apply-theme(); root.set-theme(self.current-index); }
+                                selected => { root.set-theme(self.current-index); }
                             }
                         }
                         Switch { text: @tr("Start with Windows"); checked <=> root.start-with-windows; toggled => { root.set-autostart(self.checked); } }
                         Switch { text: @tr("Start minimized"); checked <=> root.start-minimized; toggled => { root.set-start-minimized(self.checked); } }
-                        Button { text: @tr("Copy diagnostics"); clicked => { root.copy-diagnostics(); } }
+                        Button { text: @tr("Save diagnostics"); clicked => { root.copy-diagnostics(); } }
                     }
                 }
                 Muted { text: @tr("OpenPedal is free software (MIT OR Apache-2.0). Made with Slint."); }

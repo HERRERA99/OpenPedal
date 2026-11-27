@@ -32,6 +32,7 @@ use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use crate::curve_edit;
 use crate::editor::DeviceEditor;
 use crate::options::Options;
+use crate::tray::{self, CloseAction, Tray, TrayAction, TrayTexts};
 use crate::viewmodel;
 use crate::{AppWindow, AxisLive, CalibRow, CurvePoint, DeviceCard, ProfileRow, Strings};
 
@@ -95,6 +96,8 @@ struct State {
     hub_model: Rc<VecModel<DeviceCard>>,
     editor_axes_model: Rc<VecModel<AxisLive>>,
     last_hub_paths: Vec<String>,
+    /// System tray icon; `None` in screenshot mode or if it failed.
+    tray: Option<Tray>,
 }
 
 /// Runs the application until the window closes.
@@ -147,7 +150,8 @@ pub fn run(opts: &Options, paths: Paths) -> Result<()> {
         Language::En => 1,
         Language::Es => 2,
     });
-    ui.set_theme_index(i32::from(settings.theme == Theme::Light));
+    ui.set_system_dark(system_prefers_dark().unwrap_or(true));
+    ui.set_theme_index(viewmodel::theme_index(settings.theme));
     ui.set_start_with_windows(settings.start_with_windows);
     ui.set_start_minimized(settings.start_minimized);
     let hub_model = Rc::new(VecModel::<DeviceCard>::default());
@@ -175,6 +179,7 @@ pub fn run(opts: &Options, paths: Paths) -> Result<()> {
         hub_model,
         editor_axes_model,
         last_hub_paths: Vec::new(),
+        tray: None,
     }));
     state.borrow().refresh_deps_ui();
     if !startup_problems.is_empty() {
@@ -221,10 +226,36 @@ pub fn run(opts: &Options, paths: Paths) -> Result<()> {
             }
         })
     });
-    if opts.screenshot.is_none() && (opts.minimized || state.borrow().settings.start_minimized) {
-        ui.window().set_minimized(true);
+    if opts.screenshot.is_none() {
+        match Tray::new(&tray_texts(&ui)) {
+            Ok(t) => state.borrow_mut().tray = Some(t),
+            Err(e) => tracing::warn!(error = %e, "tray icon unavailable"),
+        }
     }
-    ui.run()?;
+    {
+        let st = state.clone();
+        ui.window().on_close_requested(move || {
+            let action = st.try_borrow().map_or(CloseAction::Quit, |s| {
+                tray::close_action(!s.virtual_active.is_empty(), s.tray.is_some())
+            });
+            if action == CloseAction::Quit {
+                let _ = slint::quit_event_loop();
+            }
+            slint::CloseRequestResponse::HideWindow
+        });
+    }
+    let minimized =
+        opts.screenshot.is_none() && (opts.minimized || state.borrow().settings.start_minimized);
+    if !tray::start_hidden(minimized, state.borrow().tray.is_some()) {
+        ui.show()?;
+        if minimized {
+            ui.window().set_minimized(true);
+        }
+    }
+    // Not `ui.run()`: the app keeps running while its window is hidden in
+    // the tray, and quits explicitly (window close or tray menu).
+    slint::run_event_loop_until_quit()?;
+    let _ = ui.hide();
 
     // Shutdown: leave virtual mode cleanly so no pedal stays hidden.
     let mut s = state.borrow_mut();
@@ -240,6 +271,16 @@ pub fn run(opts: &Options, paths: Paths) -> Result<()> {
     Ok(())
 }
 
+/// Translated tray texts from the UI's string table.
+fn tray_texts(ui: &AppWindow) -> TrayTexts {
+    let s = ui.global::<Strings>();
+    TrayTexts {
+        tooltip: s.get_tray_tooltip().to_string(),
+        open: s.get_tray_open().to_string(),
+        quit: s.get_tray_quit().to_string(),
+    }
+}
+
 fn select_language(lang: Language) {
     let os = std::env::var("LANG").ok().or_else(sys_locale);
     let code = lang.resolve(os.as_deref()).code();
@@ -250,38 +291,30 @@ fn select_language(lang: Language) {
 
 /// OS UI language from the Windows registry (`HKCU\Control Panel\International`).
 fn sys_locale() -> Option<String> {
-    let hkcu = winreg_root();
-    hkcu?.get_value::<String, _>("LocaleName").ok()
+    reg_query(r"Control Panel\International", "LocaleName")
 }
 
-fn winreg_root() -> Option<winreg_lite::Key> {
-    winreg_lite::Key::open_current_user(r"Control Panel\International")
+/// Whether Windows apps use the dark theme
+/// (`AppsUseLightTheme` = 0 under `...\Themes\Personalize`).
+fn system_prefers_dark() -> Option<bool> {
+    let v = reg_query(
+        r"Software\Microsoft\Windows\CurrentVersion\Themes\Personalize",
+        "AppsUseLightTheme",
+    )?;
+    viewmodel::parse_reg_dword(&v).map(|light| light == 0)
 }
 
-/// Minimal read-only registry access for the locale (avoids pulling the
-/// whole Windows crate into the app).
-mod winreg_lite {
-    /// An open registry key.
-    pub struct Key(std::process::Output);
-    impl Key {
-        /// Reads `LocaleName` via `reg query` (no writes, no unsafe).
-        pub fn open_current_user(path: &str) -> Option<Self> {
-            let out = std::process::Command::new("reg")
-                .args(["query", &format!(r"HKCU\{path}"), "/v", "LocaleName"])
-                .output()
-                .ok()?;
-            out.status.success().then_some(Key(out))
-        }
-        /// Value of `name` (only `LocaleName` is queried).
-        pub fn get_value<T: From<String>, N: AsRef<str>>(&self, name: N) -> Result<T, ()> {
-            let text = String::from_utf8_lossy(&self.0.stdout);
-            text.lines()
-                .find(|l| l.contains(name.as_ref()))
-                .and_then(|l| l.split_whitespace().last())
-                .map(|v| T::from(v.to_owned()))
-                .ok_or(())
-        }
+/// Reads one `HKCU` value with `reg query` (read-only, no unsafe, no extra
+/// Windows crates in the app).
+fn reg_query(path: &str, name: &str) -> Option<String> {
+    let out = std::process::Command::new("reg")
+        .args(["query", &format!(r"HKCU\{path}"), "/v", name])
+        .output()
+        .ok()?;
+    if !out.status.success() {
+        return None;
     }
+    viewmodel::parse_reg_query(&String::from_utf8_lossy(&out.stdout), name)
 }
 
 fn make_coordinator(paths: &Paths, deps: &DependencyStatus) -> Option<Coordinator> {
@@ -419,11 +452,37 @@ impl State {
 
     // ---------------- periodic update ----------------
 
+    /// Applies pending tray menu and icon clicks.
+    fn handle_tray(&self, ui: &AppWindow) {
+        for action in self.tray.as_ref().map(Tray::poll).unwrap_or_default() {
+            match action {
+                TrayAction::Show => {
+                    if let Err(e) = ui.show() {
+                        tracing::warn!(error = %e, "window could not be shown");
+                    }
+                    ui.window().set_minimized(false);
+                    // Bring it in front of other windows (Slint has no
+                    // stable focus API yet).
+                    {
+                        use slint::winit_030::WinitWindowAccessor as _;
+                        ui.window().with_winit_window(
+                            slint::winit_030::winit::window::Window::focus_window,
+                        );
+                    }
+                }
+                TrayAction::Quit => {
+                    let _ = slint::quit_event_loop();
+                }
+            }
+        }
+    }
+
     fn tick(&mut self) {
         while let Ok(ev) = self.engine.events().try_recv() {
             self.on_event(ev);
         }
         let Some(ui) = self.ui() else { return };
+        self.handle_tray(&ui);
         let all = self.engine.telemetry();
         // Hub
         let cards: Vec<DeviceCard> = all
@@ -844,7 +903,7 @@ impl State {
     }
 
     fn set_points(&mut self, pts: Vec<[f32; 2]>) {
-        self.edit(|c| c.curve = ResponseCurve::Points { points: pts });
+        self.edit(|c| c.curve = curve_edit::curve_from_points(pts));
     }
 
     // ---------------- virtual output ----------------
@@ -1319,9 +1378,24 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         else {
             return;
         };
+        let name = s
+            .store
+            .list(&dev)
+            .ok()
+            .and_then(|l| l.into_iter().find(|e| e.slug == slug).map(|e| e.name))
+            .unwrap_or_else(|| slug.clone());
+        let question = s.ui().map_or_else(
+            || format!("Delete profile “{name}”?"),
+            |ui| {
+                ui.global::<Strings>()
+                    .invoke_confirm_delete(name.as_str().into())
+                    .to_string()
+            },
+        );
         let confirmed = rfd::MessageDialog::new()
             .set_title("OpenPedal")
-            .set_description(format!("Delete profile “{slug}”? This cannot be undone."))
+            .set_level(rfd::MessageLevel::Warning)
+            .set_description(question)
             .set_buttons(rfd::MessageButtons::YesNo)
             .show()
             == rfd::MessageDialogResult::Yes;
@@ -1369,9 +1443,18 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
             .add_filter("OpenPedal profile", &["toml"])
             .set_file_name(format!("{slug}.toml"))
             .save_file()
-            && let Err(e) = s.store.export(&dev, &slug, &dest)
         {
-            s.toast(&e.to_string(), true);
+            match s.store.export(&dev, &slug, &dest) {
+                Ok(()) => {
+                    let msg = s.ui().map_or_else(String::new, |ui| {
+                        ui.global::<Strings>()
+                            .invoke_exported(dest.display().to_string().into())
+                            .to_string()
+                    });
+                    s.toast(&msg, false);
+                }
+                Err(e) => s.toast(&e.to_string(), true),
+            }
         }
     });
     on!(on_profile_import, |s| {
@@ -1383,7 +1466,7 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
             match s.store.import(&src, &defs) {
                 Ok(_) => {
                     let msg = s.ui().map_or_else(String::new, |ui| {
-                        ui.global::<Strings>().get_saved().to_string()
+                        ui.global::<Strings>().get_imported().to_string()
                     });
                     s.toast(&msg, false);
                 }
@@ -1424,10 +1507,21 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         };
         select_language(s.settings.language);
         s.save_settings();
+        if let (Some(ui), Some(t)) = (s.ui(), s.tray.as_ref()) {
+            t.set_texts(&tray_texts(&ui));
+        }
+        // Texts built on the Rust side were formatted in the old language.
         s.refresh_deps_ui();
+        s.refresh_profiles();
+        s.refresh_editor();
     });
     on!(on_set_theme, |s, i| {
-        s.settings.theme = if i == 1 { Theme::Light } else { Theme::Dark };
+        s.settings.theme = viewmodel::theme_from_index(i);
+        if s.settings.theme == Theme::System
+            && let (Some(ui), Some(dark)) = (s.ui(), system_prefers_dark())
+        {
+            ui.set_system_dark(dark);
+        }
         s.save_settings();
     });
     on!(on_set_autostart, |s, on| {

@@ -74,6 +74,17 @@ pub fn remove_point(points: &[[f32; 2]], idx: usize) -> Option<Vec<[f32; 2]>> {
     Some(out)
 }
 
+/// Curve for a set of control points. Just the two anchors is a straight
+/// line, so it becomes [`ResponseCurve::Linear`]; removing the last
+/// interior point then compares equal to a saved linear curve.
+pub fn curve_from_points(points: Vec<[f32; 2]>) -> openpedal_core::ResponseCurve {
+    if points == [[0.0, 0.0], [1.0, 1.0]] {
+        openpedal_core::ResponseCurve::Linear
+    } else {
+        openpedal_core::ResponseCurve::Points { points }
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -152,5 +163,25 @@ mod tests {
         let tight = vec![[0.0, 0.0], [0.006, 0.5], [0.011, 0.6], [1.0, 1.0]];
         let m = move_point(&tight, 1, 0.5, 0.5);
         assert!(valid(&m), "{m:?}");
+    }
+
+    #[test]
+    fn anchors_only_become_linear() {
+        assert_eq!(
+            curve_from_points(vec![[0.0, 0.0], [1.0, 1.0]]),
+            ResponseCurve::Linear
+        );
+        let pts = vec![[0.0, 0.0], [0.5, 0.2], [1.0, 1.0]];
+        assert_eq!(
+            curve_from_points(pts.clone()),
+            ResponseCurve::Points { points: pts }
+        );
+    }
+
+    #[test]
+    fn removing_the_last_interior_point_gives_linear() {
+        let a = vec![[0.0, 0.0], [0.5, 0.2], [1.0, 1.0]];
+        let r = remove_point(&a, 1).unwrap();
+        assert_eq!(curve_from_points(r), ResponseCurve::Linear);
     }
 }

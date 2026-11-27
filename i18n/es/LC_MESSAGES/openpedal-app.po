@@ -291,8 +291,8 @@ msgid "Start minimized"
 msgstr "Iniciar minimizado"
 
 msgctxt "AppWindow"
-msgid "Copy diagnostics"
-msgstr "Generar diagnóstico"
+msgid "Save diagnostics"
+msgstr "Guardar diagnóstico"
 
 msgctxt "AppWindow"
 msgid "OpenPedal is free software (MIT OR Apache-2.0). Made with Slint."
@@ -405,6 +405,30 @@ msgstr "OpenPedal ya se está ejecutando."
 msgctxt "Strings"
 msgid "off"
 msgstr "desactivado"
+
+msgctxt "Strings"
+msgid "Profile imported"
+msgstr "Perfil importado"
+
+msgctxt "Strings"
+msgid "Open OpenPedal"
+msgstr "Abrir OpenPedal"
+
+msgctxt "Strings"
+msgid "Quit"
+msgstr "Salir"
+
+msgctxt "Strings"
+msgid "OpenPedal: pedal configuration"
+msgstr "OpenPedal: configuración de pedales"
+
+msgctxt "Strings"
+msgid "Profile exported to {}"
+msgstr "Perfil exportado a {}"
+
+msgctxt "Strings"
+msgid "Delete profile “{}”? This cannot be undone."
+msgstr "¿Eliminar el perfil «{}»? No se puede deshacer."
 
 msgctxt "Strings"
 msgid "Error: {}"

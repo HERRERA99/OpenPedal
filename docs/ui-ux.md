@@ -73,8 +73,9 @@ A modal, step-by-step flow:
 - Pedal hiding status, plus an emergency **"Unhide all pedals"** button.
 
 ### 6. Settings
-Language, theme, accent color, start with Windows, start minimized to the
-tray, update check (opt-in), log level, "Copy diagnostics".
+Language, theme (dark, light, or follow Windows), accent color, start with
+Windows, start minimized to the tray, update check (opt-in), log level, and
+"Save diagnostics" (writes a report file).
 
 ## First-run flow
 
@@ -96,14 +97,26 @@ flowchart TD
 The user can skip setup at any point and keep working in **Monitor only**
 mode.
 
-## Tray (planned for v0.2, not in v0.1)
+## Tray
 
-Closing the window minimizes the app to the tray while a virtual backend is
-active, and a one-time notification explains why. The tray menu offers: open,
-switch profile, pause output (passthrough), quit.
+Implemented in `crates/openpedal-app/src/tray.rs`. Closing the window hides
+the app to the tray while a virtual backend is active, so games keep
+receiving the tuned pedals. Otherwise closing quits. "Start minimized" starts
+hidden in the tray. A left click or double click on the icon opens the
+window, and the menu offers *Open OpenPedal* and *Quit*.
+
+Planned: a one-time notification explaining why the app stayed open, and
+menu entries to switch profile and pause output (passthrough).
 
 ## Assets to produce
 
-App icon (ICO multi-size: 16 to 256 px), logo (SVG), pedal glyphs for
-throttle/brake/clutch, empty-state illustration. All are original artwork. No
-Thrustmaster trademarks or product photos are used.
+- **Done:** app logo (`assets/logo.svg`) and icon (`assets/icons/`, ICO with
+  sizes 16 to 256 px). The motif is a white response curve with the
+  live-position marker on a teal rounded square. `tools/make_icons.py`
+  renders every size from one geometry definition, and CI checks that the
+  files are up to date.
+- **To do:** pedal glyphs for throttle/brake/clutch and an empty-state
+  illustration.
+
+All artwork is original. No Thrustmaster trademarks or product photos are
+used.

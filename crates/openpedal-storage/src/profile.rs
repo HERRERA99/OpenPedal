@@ -484,6 +484,12 @@ impl ProfileStore {
             .ok_or_else(|| StorageError::UnknownDevice(profile.device.clone()))?;
         profile.validate_for(def)?;
         profile.schema_version = CURRENT_PROFILE_VERSION;
+        let taken: Vec<String> = self
+            .list(&profile.device)?
+            .into_iter()
+            .map(|e| e.name)
+            .collect();
+        profile.name = unique_name(&profile.name, &taken);
         let slug = self.create(&profile)?;
         Ok((profile.device, slug))
     }
@@ -596,6 +602,20 @@ fn read_profile_file(path: &Path) -> Result<ReadProfile, StorageError> {
         migrated_from,
         original,
     })
+}
+
+/// `base`, or `base (2)`, `base (3)`… so that it differs (ignoring case)
+/// from every name in `taken`. Imported profiles get distinct display names.
+pub fn unique_name(base: &str, taken: &[String]) -> String {
+    let is_taken = |n: &str| taken.iter().any(|t| t.to_lowercase() == n.to_lowercase());
+    if !is_taken(base) {
+        return base.to_owned();
+    }
+    // Among len + 1 candidates at least one is free (pigeonhole).
+    (2..=taken.len() + 2)
+        .map(|i| format!("{base} ({i})"))
+        .find(|n| !is_taken(n))
+        .unwrap_or_else(|| base.to_owned())
 }
 
 #[cfg(test)]
@@ -943,13 +963,27 @@ hid_usage = 0x31
         let (dev, slug) = s.import(&file, &[def()]).unwrap();
         assert_eq!(dev, DEV);
         assert_eq!(slug, "share-me-2");
-        assert_eq!(s.load(DEV, &slug).unwrap().profile.axes, sample("x").axes);
+        let imported = s.load(DEV, &slug).unwrap().profile;
+        assert_eq!(imported.axes, sample("x").axes);
+        assert_eq!(imported.name, "Share me (2)");
         assert!(matches!(
             s.import(&file, &[]),
             Err(StorageError::UnknownDevice(_))
         ));
         fs::write(&file, "schema_version = 1\nname = \"\"").unwrap();
         assert!(s.import(&file, &[def()]).is_err());
+    }
+
+    #[test]
+    fn unique_name_appends_a_counter() {
+        let taken = vec!["Rain".to_owned(), "rain (2)".to_owned()];
+        assert_eq!(unique_name("Dry", &taken), "Dry");
+        assert_eq!(unique_name("Rain", &taken), "Rain (3)");
+        assert_eq!(unique_name("RAIN", &[]), "RAIN");
+        assert_eq!(
+            unique_name("Rain (2)", &["Rain (2)".to_owned()]),
+            "Rain (2) (2)"
+        );
     }
 
     #[test]

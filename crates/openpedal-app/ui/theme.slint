@@ -12,7 +12,8 @@ export global Theme {
     out property <color> accent: #1ec8b4;
     out property <color> accent-soft: dark ? #1ec8b433 : #1ec8b422;
     out property <color> danger: #ff5c6c;
-    out property <color> warning: #ffb547;
+    // Darker amber in light mode keeps warning text readable (WCAG AA).
+    out property <color> warning: dark ? #ffb547 : #9a5b00;
     out property <color> ok: #3ddc84;
 
     out property <color> throttle: #3ddc84;

@@ -10,7 +10,8 @@
 | [ui-ux.md](ui-ux.md) | Screens, flows, design language |
 | [roadmap.md](roadmap.md) | Milestones M0–M5 and beyond |
 | [open-questions.md](open-questions.md) | Unresolved items |
-| [development.md](development.md) | Build, test, run, translations, fixtures |
+| [development.md](development.md) | Build, test, run, translations, fixtures, icons |
+| [testing/manual-checklist.md](testing/manual-checklist.md) | Manual UI checks and their run log |
 | [plan/v0.1.0-plan.md](plan/v0.1.0-plan.md) | Implementation plan reviewed with Codex (Claudex Loop) |
 | [plan/v0.1.0-review-log.md](plan/v0.1.0-review-log.md) | Review rounds and dispositions |
 

@@ -19,6 +19,12 @@ export global Strings {
     out property <string> unsaved-discarded: @tr("Unsaved changes were discarded");
     out property <string> already-running: @tr("OpenPedal is already running.");
     out property <string> off: @tr("off");
+    out property <string> imported: @tr("Profile imported");
+    out property <string> tray-open: @tr("Open OpenPedal");
+    out property <string> tray-quit: @tr("Quit");
+    out property <string> tray-tooltip: @tr("OpenPedal: pedal configuration");
+    pure public function exported(path: string) -> string { return @tr("Profile exported to {}", path); }
+    pure public function confirm-delete(name: string) -> string { return @tr("Delete profile “{}”? This cannot be undone.", name); }
     pure public function error(msg: string) -> string { return @tr("Error: {}", msg); }
     pure public function custom-axis(n: int) -> string { return @tr("Axis {}", n); }
     pure public function diagnostics-written(path: string) -> string { return @tr("Diagnostics written to {}", path); }

@@ -1,9 +1,9 @@
 # Roadmap
 
-> **Status (v0.1.0, 2026-11-27):** M1, M2 and most of M3/M4 are implemented
-> and tested without hardware. Pending: M0 (real T3PM capture), real
-> vJoy/HidHide validation, tray icon, MSI installer, code signing. See
-> `CHANGELOG.md`.
+> **Status (2026-11-27):** M1, M2 and most of M3/M4 are implemented and
+> tested without hardware. The tray icon and the app icon/logo are done
+> (unreleased). Pending: M0 (real T3PM capture), real vJoy/HidHide
+> validation, the MSI installer and code signing. See `CHANGELOG.md`.
 
 | Milestone | Goal | Exit criteria |
 | --- | --- | --- |
