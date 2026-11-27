@@ -74,16 +74,25 @@ pub enum EngineEvent {
 /// Supplies the initial axis configuration of a device when its session
 /// starts (normally: the default profile resolved by `openpedal-storage`).
 pub trait ConfigProvider: Send + Sync {
-    /// Configurations for every axis of `def`.
-    fn configs_for(&self, def: &DeviceDefinition) -> BTreeMap<AxisId, AxisConfig>;
+    /// Configurations for every axis of `def`, for the physical device
+    /// `info` (whose serial selects per-unit calibration, review R42).
+    fn configs_for(
+        &self,
+        def: &DeviceDefinition,
+        info: &HidDeviceInfo,
+    ) -> BTreeMap<AxisId, AxisConfig>;
 }
 
 impl<F> ConfigProvider for F
 where
-    F: Fn(&DeviceDefinition) -> BTreeMap<AxisId, AxisConfig> + Send + Sync,
+    F: Fn(&DeviceDefinition, &HidDeviceInfo) -> BTreeMap<AxisId, AxisConfig> + Send + Sync,
 {
-    fn configs_for(&self, def: &DeviceDefinition) -> BTreeMap<AxisId, AxisConfig> {
-        self(def)
+    fn configs_for(
+        &self,
+        def: &DeviceDefinition,
+        info: &HidDeviceInfo,
+    ) -> BTreeMap<AxisId, AxisConfig> {
+        self(def, info)
     }
 }
 
@@ -437,9 +446,10 @@ impl Supervisor {
         let (ctx, crx) = bounded(64);
         let params = SessionParams {
             path: info.path.clone(),
+            unit: info.unit_key(&def.id),
             reader,
             driver,
-            configs: self.configs.configs_for(def),
+            configs: self.configs.configs_for(def, info),
             commands: crx,
             events: self.events.clone(),
             telemetry: telemetry.clone(),
@@ -487,6 +497,7 @@ fn failed_telemetry(info: &HidDeviceInfo, def: &DeviceDefinition, error: &str) -
     DeviceTelemetry {
         path: info.path.clone(),
         device_id: def.id.clone(),
+        unit: info.unit_key(&def.id),
         name: def.name.clone(),
         state: SessionState::Error(error.to_owned()),
         axes: Vec::new(),
@@ -542,7 +553,7 @@ mod tests {
     }
 
     fn no_configs() -> Arc<dyn ConfigProvider> {
-        Arc::new(|_: &DeviceDefinition| BTreeMap::new())
+        Arc::new(|_: &DeviceDefinition, _: &HidDeviceInfo| BTreeMap::new())
     }
 
     fn next_event(e: &Engine, pred: impl Fn(&EngineEvent) -> bool) -> EngineEvent {
@@ -587,6 +598,36 @@ mod tests {
             e.send("a", SessionCommand::Stop),
             Err(EngineError::NoSession("a".into()))
         );
+        e.shutdown();
+    }
+
+    #[test]
+    fn telemetry_and_provider_see_the_physical_unit() {
+        let m = MockHidBackend::new();
+        let mut info = sim_info("a");
+        info.serial_number = Some("SN-42".into());
+        m.add_device(info, simulated_descriptor());
+        m.add_device(sim_info("b"), simulated_descriptor());
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let seen2 = seen.clone();
+        let provider: Arc<dyn ConfigProvider> =
+            Arc::new(move |d: &DeviceDefinition, i: &HidDeviceInfo| {
+                seen2.lock().unwrap().push(i.unit_key(&d.id));
+                BTreeMap::new()
+            });
+        let e = Engine::start(
+            Arc::new(m.clone()),
+            DeviceRegistry::with_builtins(),
+            provider,
+            options(),
+        );
+        wait_for(|| e.telemetry().len() == 2);
+        let mut units: Vec<String> = e.telemetry().into_iter().map(|t| t.unit).collect();
+        units.sort();
+        assert_eq!(units, ["openpedal-simulator", "openpedal-simulator--sn42"]);
+        let mut provided = seen.lock().unwrap().clone();
+        provided.sort();
+        assert_eq!(provided, units);
         e.shutdown();
     }
 
@@ -677,18 +718,19 @@ mod tests {
     fn config_provider_is_used() {
         let m = MockHidBackend::new();
         m.add_device(sim_info("a"), simulated_descriptor());
-        let provider: Arc<dyn ConfigProvider> = Arc::new(|_: &DeviceDefinition| {
-            let mut c = BTreeMap::new();
-            c.insert(
-                AxisId::Throttle,
-                AxisConfig {
-                    invert: true,
-                    deadzone: openpedal_core::Deadzone::NONE,
-                    ..Default::default()
-                },
-            );
-            c
-        });
+        let provider: Arc<dyn ConfigProvider> =
+            Arc::new(|_: &DeviceDefinition, _: &HidDeviceInfo| {
+                let mut c = BTreeMap::new();
+                c.insert(
+                    AxisId::Throttle,
+                    AxisConfig {
+                        invert: true,
+                        deadzone: openpedal_core::Deadzone::NONE,
+                        ..Default::default()
+                    },
+                );
+                c
+            });
         let e = Engine::start(
             Arc::new(m.clone()),
             DeviceRegistry::with_builtins(),

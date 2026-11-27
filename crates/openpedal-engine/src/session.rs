@@ -80,6 +80,8 @@ impl std::fmt::Debug for SessionCommand {
 pub struct SessionParams {
     /// HID path (key).
     pub path: String,
+    /// Physical unit key.
+    pub unit: String,
     /// Open reader.
     pub reader: Box<dyn HidReader>,
     /// Decoder.
@@ -105,6 +107,7 @@ struct Axis {
 
 struct Session {
     path: String,
+    unit: String,
     reader: Box<dyn HidReader>,
     driver: Box<dyn DeviceDriver>,
     axes: Vec<Axis>,
@@ -125,6 +128,7 @@ struct Session {
 pub fn run(params: SessionParams) -> SessionState {
     let SessionParams {
         path,
+        unit,
         reader,
         driver,
         configs,
@@ -150,6 +154,7 @@ pub fn run(params: SessionParams) -> SessionState {
     let n = axes.len();
     let mut s = Session {
         path,
+        unit,
         reader,
         driver,
         axes,
@@ -340,6 +345,7 @@ impl Session {
         let t = DeviceTelemetry {
             path: self.path.clone(),
             device_id: desc.id.clone(),
+            unit: self.unit.clone(),
             name: desc.name.clone(),
             state: self.state.clone(),
             axes: self.axes.iter().map(|a| a.last).collect(),
@@ -419,6 +425,7 @@ mod tests {
         let telemetry = Arc::new(LatestSlot::new());
         let params = SessionParams {
             path: "dev".into(),
+            unit: "openpedal-simulator".into(),
             reader,
             driver,
             configs,

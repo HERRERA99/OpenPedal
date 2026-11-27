@@ -41,6 +41,11 @@ pub struct DeviceTelemetry {
     pub path: String,
     /// Device definition id.
     pub device_id: String,
+    /// Physical unit key ([`HidDeviceInfo::unit_key`]); equals `device_id`
+    /// when the device has no serial.
+    ///
+    /// [`HidDeviceInfo::unit_key`]: openpedal_devices::HidDeviceInfo::unit_key
+    pub unit: String,
     /// Display name.
     pub name: String,
     /// Session state.

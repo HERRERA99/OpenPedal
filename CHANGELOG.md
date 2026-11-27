@@ -54,9 +54,13 @@ All notable changes to this project are documented here. The format follows
     DLL is reported as such instead of "not installed" (R44).
   - Session retries keep their backoff unless the session ran for 30 s (R45).
 
-### Known limitations
-- Identity is per model: two identical pedal sets share profiles and
-  calibration (R42, documented in `docs/configuration.md`).
+- **Per-unit identity** (R42): the device-default calibration, editor and live
+  configuration are keyed by model + USB serial when the device reports
+  one, with a fallback to the model-wide calibration file. Profiles stay per
+  model.
+- **Tray**: profile submenu, *Pause virtual output*, and a one-time notice
+  when closing keeps the app running in the tray. The first pedal set that
+  arrives is selected automatically.
 
 ## [0.1.0] – 2026-11-27
 

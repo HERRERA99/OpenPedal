@@ -26,6 +26,35 @@ pub struct HidDeviceInfo {
 }
 
 impl HidDeviceInfo {
+    /// Key of this physical unit for per-unit state such as calibration
+    /// (review R42): `<device_id>--<serial>` when the device reports a
+    /// usable USB serial, otherwise just `device_id` (all units of the model
+    /// share it). The serial is lower-cased and reduced to `[a-z0-9]`, and
+    /// the key stays a valid device id (at most 64 characters).
+    pub fn unit_key(&self, device_id: &str) -> String {
+        let serial: String = self
+            .serial_number
+            .as_deref()
+            .unwrap_or("")
+            .chars()
+            .filter(char::is_ascii_alphanumeric)
+            .map(|c| c.to_ascii_lowercase())
+            .collect();
+        let room = 64usize.saturating_sub(device_id.len() + 2);
+        if serial.is_empty() || room == 0 {
+            return device_id.to_owned();
+        }
+        let tail: String = serial
+            .chars()
+            .rev()
+            .take(room)
+            .collect::<Vec<_>>()
+            .into_iter()
+            .rev()
+            .collect();
+        format!("{device_id}--{tail}")
+    }
+
     /// Human-readable name: product string, or `VID:PID` if missing.
     pub fn display_name(&self) -> String {
         match self.product.as_deref().map(str::trim) {
@@ -77,5 +106,25 @@ mod tests {
         i.usage_page = 0x0C;
         i.usage = 0x04;
         assert!(!i.is_game_controller());
+    }
+
+    #[test]
+    fn unit_key_uses_a_sanitized_serial() {
+        let mut i = HidDeviceInfo::default();
+        assert_eq!(i.unit_key("t3pm"), "t3pm");
+        i.serial_number = Some("  ".into());
+        assert_eq!(i.unit_key("t3pm"), "t3pm", "blank serial");
+        i.serial_number = Some("AB-12 cd/9".into());
+        assert_eq!(i.unit_key("t3pm"), "t3pm--ab12cd9");
+        assert!(crate::is_valid_device_id(&i.unit_key("t3pm")));
+        // Long serials keep their (more distinctive) end and fit in 64.
+        i.serial_number = Some("X".repeat(100) + "END1");
+        let k = i.unit_key("thrustmaster-t3pm");
+        assert_eq!(k.len(), 64);
+        assert!(k.ends_with("end1"));
+        assert!(crate::is_valid_device_id(&k));
+        // No room left for a serial.
+        let long_id = "a".repeat(63);
+        assert_eq!(i.unit_key(&long_id), long_id);
     }
 }

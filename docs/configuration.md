@@ -57,11 +57,18 @@ Rules:
   0.005 and never decrease in y. Floors and ceilings go in `output`.
 - Imports are validated against the target device's definition: same device
   id, only that device's axes, and valid resolved values.
-- **v0.1: identity is per model.** Profiles, device-default calibrations and
-  live configuration are keyed by the definition's device id, so two
-  identical pedal sets share them (calibrating one also changes the other).
-  Planned: a physical-device key of model plus USB serial when the device
-  reports one, falling back to the model (review R42).
+- **Physical units** are identified by a *unit key*: `<device id>--<serial>`
+  when the device reports a USB serial (lower-cased, letters and digits
+  only), otherwise the device id. The device-default calibration
+  (`calibration/<unit key>.toml`), the editor and the live configuration
+  are per unit, so two identical pedal sets with serials calibrate
+  independently. Until a unit has its own file, the model-wide
+  `calibration/<device id>.toml` is used, so older data keeps working.
+  Without a serial, every unit of the model shares one calibration.
+- **Profiles are per model**: identical pedal sets share the same profile
+  list (curves and dead zones are preferences, not properties of the
+  hardware). A profile-only calibration therefore applies to every unit
+  that uses that profile (review R42).
 
 ## Versioning and migrations
 

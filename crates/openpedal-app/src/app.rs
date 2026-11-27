@@ -14,7 +14,7 @@ use anyhow::Result;
 use openpedal_core::{
     AxisConfig, AxisId, BackendPreference, Calibration, CalibrationError, Preset, ResponseCurve,
 };
-use openpedal_devices::{DeviceDefinition, DeviceRegistry};
+use openpedal_devices::{DeviceDefinition, DeviceRegistry, HidDeviceInfo};
 use openpedal_engine::{
     ConfigProvider, DeviceTelemetry, Engine, EngineEvent, EngineOptions, HidHideControl,
     SessionCommand, SessionState, VirtualOutputCoordinator,
@@ -358,8 +358,10 @@ fn make_coordinator(paths: &Paths, deps: &DependencyStatus) -> Option<Coordinato
 /// profile (or the definition defaults) plus device calibrations.
 fn make_provider(paths: Paths, store: ProfileStore) -> Arc<dyn ConfigProvider> {
     Arc::new(
-        move |def: &DeviceDefinition| -> BTreeMap<AxisId, AxisConfig> {
-            let calibs = DeviceCalibrations::load(&paths, &def.id).unwrap_or_default();
+        move |def: &DeviceDefinition, info: &HidDeviceInfo| -> BTreeMap<AxisId, AxisConfig> {
+            let unit = info.unit_key(&def.id);
+            let calibs =
+                DeviceCalibrations::load_for_unit(&paths, &def.id, &unit).unwrap_or_default();
             let profile = store
                 .default_for(&def.id)
                 .ok()
@@ -466,6 +468,12 @@ impl State {
 
     fn selected_device_id(&self) -> Option<String> {
         self.selected_telemetry().map(|t| t.device_id)
+    }
+
+    /// Physical unit of the selected device: the key of its editor and of
+    /// its device-default calibration (review R42).
+    fn selected_unit(&self) -> Option<String> {
+        self.selected_telemetry().map(|t| t.unit)
     }
 
     // ---------------- periodic update ----------------
@@ -674,7 +682,11 @@ impl State {
                     self.select_device(path.clone());
                 }
                 // Re-apply unsaved edits after a reconnect.
-                if let Some(ed) = self.editors.get(&device_id) {
+                let unit = self
+                    .engine
+                    .device_info(&path)
+                    .map_or_else(|| device_id.clone(), |i| i.unit_key(&device_id));
+                if let Some(ed) = self.editors.get(&unit) {
                     let _ = self
                         .engine
                         .send(&path, SessionCommand::ApplyConfigs(ed.configs().clone()));
@@ -759,7 +771,8 @@ impl State {
         let Some(dev) = self.selected_device_id() else {
             return;
         };
-        if !self.editors.contains_key(&dev)
+        let unit = self.selected_unit().unwrap_or_else(|| dev.clone());
+        if !self.editors.contains_key(&unit)
             && let Some(def) = self.registry.get(&dev).cloned()
         {
             let slug = self.store.default_for(&dev).ok().flatten().or_else(|| {
@@ -777,14 +790,16 @@ impl State {
 
     #[allow(clippy::needless_pass_by_value)]
     fn load_editor(&mut self, def: &DeviceDefinition, slug: Option<String>) {
-        let calibs = DeviceCalibrations::load(&self.paths, &def.id).unwrap_or_default();
+        let unit = self.selected_unit().unwrap_or_else(|| def.id.clone());
+        let calibs =
+            DeviceCalibrations::load_for_unit(&self.paths, &def.id, &unit).unwrap_or_default();
         let loaded = match slug.as_ref().map(|s| self.store.load(&def.id, s)) {
             Some(Ok(l)) => Some(l),
             Some(Err(e)) => {
                 // E.g. a profile from a newer version this one cannot read:
                 // explain, and keep the active configuration (review R43).
                 self.toast(&e.to_string(), true);
-                if self.editors.contains_key(&def.id) {
+                if self.editors.contains_key(&unit) {
                     return;
                 }
                 None
@@ -801,27 +816,27 @@ impl State {
         };
         match DeviceEditor::new(def.clone(), calibs.clone(), slug, profile, ro) {
             Ok(ed) => {
-                self.editors.insert(def.id.clone(), ed);
+                self.editors.insert(unit.clone(), ed);
             }
             Err(e) => {
                 self.toast(&e.to_string(), true);
                 let fresh = Profile::new("Default", def.id.clone());
                 if let Ok(ed) = DeviceEditor::new(def.clone(), calibs, None, fresh, false) {
-                    self.editors.insert(def.id.clone(), ed);
+                    self.editors.insert(unit.clone(), ed);
                 }
             }
         }
-        self.push_configs(&def.id);
+        self.push_configs(&unit);
     }
 
     fn editor_mut(&mut self) -> Option<&mut DeviceEditor> {
-        let dev = self.selected_device_id()?;
-        self.editors.get_mut(&dev)
+        let unit = self.selected_unit()?;
+        self.editors.get_mut(&unit)
     }
 
     fn editor(&self) -> Option<&DeviceEditor> {
-        let dev = self.selected_device_id()?;
-        self.editors.get(&dev)
+        let unit = self.selected_unit()?;
+        self.editors.get(&unit)
     }
 
     fn selected_axis(&self) -> Option<AxisId> {
@@ -832,17 +847,13 @@ impl State {
             .copied()
     }
 
-    /// Sends the edited configuration to every session of the device.
-    fn push_configs(&self, device_id: &str) {
-        let Some(ed) = self.editors.get(device_id) else {
+    /// Sends the edited configuration to the sessions of one physical unit
+    /// (every unit of the model when it has no serial).
+    fn push_configs(&self, unit: &str) {
+        let Some(ed) = self.editors.get(unit) else {
             return;
         };
-        for t in self
-            .engine
-            .telemetry()
-            .iter()
-            .filter(|t| t.device_id == device_id)
-        {
+        for t in self.engine.telemetry().iter().filter(|t| t.unit == unit) {
             let _ = self
                 .engine
                 .send(&t.path, SessionCommand::ApplyConfigs(ed.configs().clone()));
@@ -853,12 +864,12 @@ impl State {
         let Some(axis) = self.selected_axis() else {
             return;
         };
-        let Some(dev) = self.selected_device_id() else {
+        let Some(unit) = self.selected_unit() else {
             return;
         };
         let result = self.editor_mut().map(|ed| ed.edit(axis, f));
         match result {
-            Some(Ok(true)) => self.push_configs(&dev),
+            Some(Ok(true)) => self.push_configs(&unit),
             Some(Err(e)) => self.toast(&e.to_string(), true),
             _ => {}
         }
@@ -961,10 +972,10 @@ impl State {
     }
 
     fn save(&mut self) {
-        let Some(dev) = self.selected_device_id() else {
+        let (Some(dev), Some(unit)) = (self.selected_device_id(), self.selected_unit()) else {
             return;
         };
-        let Some(ed) = self.editors.get(&dev) else {
+        let Some(ed) = self.editors.get(&unit) else {
             return;
         };
         let mut profile = ed.build_profile();
@@ -979,7 +990,7 @@ impl State {
         };
         match result {
             Ok(slug) => {
-                if let Some(ed) = self.editors.get_mut(&dev) {
+                if let Some(ed) = self.editors.get_mut(&unit) {
                     ed.mark_saved(slug, profile);
                 }
                 let msg = self.ui().map_or_else(String::new, |ui| {
@@ -1003,7 +1014,7 @@ impl State {
         let Some(def) = self.registry.get(&dev).cloned() else {
             return;
         };
-        if self.editors.get(&dev).is_some_and(DeviceEditor::is_dirty) {
+        if self.editor().is_some_and(DeviceEditor::is_dirty) {
             let msg = self.ui().map_or_else(String::new, |ui| {
                 ui.global::<Strings>().get_unsaved_discarded().to_string()
             });
@@ -1037,7 +1048,7 @@ impl State {
     fn save_calibration(&mut self, to_profile: bool) {
         let Some(c) = self.calib.take() else { return };
         let results = c.results.clone().unwrap_or_default();
-        let Some(dev) = self.selected_device_id() else {
+        let Some(unit) = self.selected_unit() else {
             return;
         };
         let measured: Vec<(AxisId, Calibration)> = results
@@ -1059,25 +1070,26 @@ impl State {
             return;
         }
         let saved = if to_profile {
-            if let Some(ed) = self.editors.get_mut(&dev) {
+            if let Some(ed) = self.editors.get_mut(&unit) {
                 for (axis, cal) in &measured {
                     ed.pin_calibration(*axis, *cal);
                 }
             }
             self.save();
-            self.editors.get(&dev).is_some_and(|ed| !ed.is_dirty())
+            self.editors.get(&unit).is_some_and(|ed| !ed.is_dirty())
         } else {
             let mut dc = self
                 .editors
-                .get(&dev)
+                .get(&unit)
                 .map(|ed| ed.device_calibrations().clone())
                 .unwrap_or_default();
             for (axis, cal) in &measured {
                 dc.axes.insert(*axis, *cal);
             }
-            match dc.save(&self.paths, &dev) {
+            // Saved under the unit key: other units of the model keep theirs.
+            match dc.save(&self.paths, &unit) {
                 Ok(()) => {
-                    if let Some(ed) = self.editors.get_mut(&dev) {
+                    if let Some(ed) = self.editors.get_mut(&unit) {
                         for (axis, cal) in &measured {
                             ed.set_device_calibration(*axis, *cal);
                         }
@@ -1090,7 +1102,7 @@ impl State {
                 }
             }
         };
-        self.push_configs(&dev);
+        self.push_configs(&unit);
         if saved {
             close(self);
             let msg = self
@@ -1448,7 +1460,7 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         }
     });
     on!(on_undo, |s| {
-        let dev = s.selected_device_id();
+        let dev = s.selected_unit();
         if s.editor_mut().is_some_and(DeviceEditor::undo)
             && let Some(d) = dev
         {
@@ -1457,7 +1469,7 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         s.refresh_editor();
     });
     on!(on_redo, |s| {
-        let dev = s.selected_device_id();
+        let dev = s.selected_unit();
         if s.editor_mut().is_some_and(DeviceEditor::redo)
             && let Some(d) = dev
         {
@@ -1466,7 +1478,7 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         s.refresh_editor();
     });
     on!(on_revert, |s| {
-        let dev = s.selected_device_id();
+        let dev = s.selected_unit();
         if let Some(ed) = s.editor_mut() {
             ed.revert();
         }
@@ -1568,8 +1580,7 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         };
         match s.store.rename(&dev, &slug, &name) {
             Ok(new_slug) => {
-                let editing_it =
-                    s.editors.get(&dev).and_then(DeviceEditor::slug) == Some(slug.as_str());
+                let editing_it = s.editor().and_then(DeviceEditor::slug) == Some(slug.as_str());
                 if editing_it && let Some(def) = s.registry.get(&dev).cloned() {
                     s.load_editor(&def, Some(new_slug));
                 }
@@ -1616,7 +1627,7 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         if let Err(e) = s.store.delete(&dev, &slug) {
             s.toast(&e.to_string(), true);
         }
-        if s.editors.get(&dev).and_then(DeviceEditor::slug) == Some(slug.as_str())
+        if s.editor().and_then(DeviceEditor::slug) == Some(slug.as_str())
             && let Some(def) = s.registry.get(&dev).cloned()
         {
             let next = s.store.default_for(&dev).ok().flatten();

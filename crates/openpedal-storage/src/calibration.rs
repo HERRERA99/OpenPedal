@@ -50,6 +50,17 @@ impl DeviceCalibrations {
         Self::load_file(&paths.calibration_file(device_id)?)
     }
 
+    /// Calibration of one physical unit (`unit` from
+    /// `HidDeviceInfo::unit_key`). Until that unit has its own file, the
+    /// model-wide file is used, so data saved before per-unit identity keeps
+    /// working (review R42). Save with `save(paths, unit)`.
+    pub fn load_for_unit(paths: &Paths, device_id: &str, unit: &str) -> Result<Self, StorageError> {
+        if unit != device_id && paths.calibration_file(unit)?.exists() {
+            return Self::load(paths, unit);
+        }
+        Self::load(paths, device_id)
+    }
+
     fn load_file(path: &Path) -> Result<Self, StorageError> {
         if !path.exists() {
             return Ok(Self::default());
@@ -268,5 +279,35 @@ deadzone = { lower = 0.03, upper = 0.03 }
         // Nothing anywhere: None (engine uses native range).
         let r = resolve(&def, None, &DeviceCalibrations::default()).unwrap();
         assert_eq!(r[&AxisId::Throttle].calibration, None);
+    }
+
+    #[test]
+    fn unit_calibration_falls_back_to_the_model_file() {
+        let d = tempfile::tempdir().unwrap();
+        let paths = Paths::at(d.path());
+        let mut model = DeviceCalibrations::default();
+        model
+            .axes
+            .insert(AxisId::Brake, Calibration { min: 1, max: 900 });
+        model.save(&paths, "t3pm").unwrap();
+        let got = DeviceCalibrations::load_for_unit(&paths, "t3pm", "t3pm--sn1").unwrap();
+        assert_eq!(got, model, "no unit file yet");
+        let mut unit = DeviceCalibrations::default();
+        unit.axes
+            .insert(AxisId::Brake, Calibration { min: 5, max: 800 });
+        unit.save(&paths, "t3pm--sn1").unwrap();
+        assert_eq!(
+            DeviceCalibrations::load_for_unit(&paths, "t3pm", "t3pm--sn1").unwrap(),
+            unit
+        );
+        assert_eq!(
+            DeviceCalibrations::load_for_unit(&paths, "t3pm", "t3pm--sn2").unwrap(),
+            model,
+            "other units are unaffected"
+        );
+        assert_eq!(
+            DeviceCalibrations::load_for_unit(&paths, "t3pm", "t3pm").unwrap(),
+            model
+        );
     }
 }
