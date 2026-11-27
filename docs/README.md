@@ -12,6 +12,7 @@
 | [open-questions.md](open-questions.md) | Unresolved items |
 | [development.md](development.md) | Build, test, run, translations, fixtures, icons |
 | [testing/manual-checklist.md](testing/manual-checklist.md) | Manual UI checks and their run log |
+| [release/code-signing.md](release/code-signing.md) | Code signing options for Smart App Control / SmartScreen (Q7) |
 | [plan/v0.1.0-plan.md](plan/v0.1.0-plan.md) | Implementation plan reviewed with Codex (Claudex Loop) |
 | [plan/v0.1.0-review-log.md](plan/v0.1.0-review-log.md) | Review rounds and dispositions |
 
@@ -30,6 +31,7 @@
 | [0009](adr/0009-licensing-and-i18n.md) | MIT/Apache-2.0, English code, ES/EN UI |
 | [0010](adr/0010-v01-driver-setup-via-official-pages.md) | v0.1 opens official driver pages instead of installing |
 | [0011](adr/0011-hardware-recovery-and-single-instance.md) | Hardware recovery ledger and single hardware owner |
+| [0012](adr/0012-per-user-msi-with-wix5.md) | Per-user MSI built with WiX v5 |
 
 New decisions use [adr/0000-template.md](adr/0000-template.md). ADRs are
 immutable once accepted. To change one, write a new ADR that supersedes it.

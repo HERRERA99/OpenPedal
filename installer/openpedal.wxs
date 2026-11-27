@@ -1,0 +1,66 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+  OpenPedal per-user MSI (ADR-0012). Built by tools/build_msi.py:
+    dotnet tool run wix build installer/openpedal.wxs -d Version=X.Y.Z -d BinDir=... -o ...
+  Per-user scope: installs to %LOCALAPPDATA%\Programs\OpenPedal without UAC.
+  vJoy and HidHide are NOT bundled (ADR-0008/0010); the app guides the user.
+-->
+<Wix xmlns="http://wixtoolset.org/schemas/v4/wxs">
+  <Package
+      Name="OpenPedal"
+      Manufacturer="OpenPedal contributors"
+      Version="$(var.Version)"
+      UpgradeCode="6F1D2C4B-8A0E-4B7E-9C51-2E7B3A9D4F10"
+      Scope="perUser"
+      Compressed="yes"
+      Language="1033">
+
+    <SummaryInformation Description="OpenPedal - configure sim-racing pedals" />
+    <MajorUpgrade DowngradeErrorMessage="A newer version of OpenPedal is already installed." />
+    <MediaTemplate EmbedCab="yes" />
+
+    <Icon Id="OpenPedalIcon" SourceFile="$(var.AssetsDir)\icons\openpedal.ico" />
+    <Property Id="ARPPRODUCTICON" Value="OpenPedalIcon" />
+    <Property Id="ARPURLINFOABOUT" Value="https://github.com/openpedal/openpedal" />
+    <Property Id="ARPNOREPAIR" Value="1" />
+
+    <StandardDirectory Id="LocalAppDataFolder">
+      <Directory Id="ProgramsDir" Name="Programs">
+        <Directory Id="INSTALLFOLDER" Name="OpenPedal" />
+      </Directory>
+    </StandardDirectory>
+    <StandardDirectory Id="ProgramMenuFolder" />
+
+    <ComponentGroup Id="AppFiles" Directory="INSTALLFOLDER">
+      <Component Id="AppExe" Guid="3B8E0F51-6C2D-4A9B-8E47-1D0C5F2A6B31">
+        <File Id="AppExeFile" Source="$(var.BinDir)\openpedal-app.exe" Name="OpenPedal.exe" />
+        <Shortcut Id="StartMenuShortcut"
+                  Directory="ProgramMenuFolder"
+                  Name="OpenPedal"
+                  Target="[#AppExeFile]"
+                  Description="Configure sim-racing pedals"
+                  WorkingDirectory="INSTALLFOLDER"
+                  Icon="OpenPedalIcon" />
+        <!-- Per-user components need a registry key path, hence fixed GUIDs
+             (never change them: Windows Installer tracks components by GUID). -->
+        <RegistryValue Root="HKCU" Key="Software\OpenPedal\Installer" Name="app" Type="integer" Value="1" KeyPath="yes" />
+        <RemoveFolder Id="RemoveInstallFolder" On="uninstall" />
+        <RemoveFolder Id="RemoveProgramsDir" Directory="ProgramsDir" On="uninstall" />
+      </Component>
+      <Component Id="CliExe" Guid="9C4A7D22-0E5B-4F18-A3C6-7B21E8D4F052">
+        <!-- Not "openpedal.exe": Windows names are case-insensitive and the app is OpenPedal.exe. -->
+        <File Id="CliExeFile" Source="$(var.BinDir)\openpedal.exe" Name="openpedal-cli.exe" />
+        <RegistryValue Root="HKCU" Key="Software\OpenPedal\Installer" Name="cli" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+      <Component Id="Licenses" Guid="E17F3A60-5D94-4C2B-B8E1-4A6C9F0D2E73">
+        <File Id="LicenseMit" Source="$(var.RootDir)\LICENSE-MIT" />
+        <File Id="LicenseApache" Source="$(var.RootDir)\LICENSE-APACHE" />
+        <RegistryValue Root="HKCU" Key="Software\OpenPedal\Installer" Name="licenses" Type="integer" Value="1" KeyPath="yes" />
+      </Component>
+    </ComponentGroup>
+
+    <Feature Id="Main" Title="OpenPedal" Level="1">
+      <ComponentGroupRef Id="AppFiles" />
+    </Feature>
+  </Package>
+</Wix>

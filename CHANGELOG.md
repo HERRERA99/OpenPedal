@@ -14,6 +14,18 @@ All notable changes to this project are documented here. The format follows
   the executable and shown in the window, taskbar and sidebar.
 - **"System" theme** that follows the Windows app theme.
 - Manual UI checklist with its first run: `docs/testing/manual-checklist.md`.
+- **Tray menu**: a profile submenu for the selected pedal set, *Pause virtual
+  output* (pedals visible to games again, preference unchanged), and a
+  one-time notice when closing keeps the app in the tray. The first pedal set
+  that arrives is selected automatically.
+- **Per-unit identity** (review R42): the device-default calibration, editor
+  and live configuration are keyed by model + USB serial when the device
+  reports one, with a fallback to the model-wide calibration file. Profiles
+  stay per model.
+- **MSI installer** (ADR-0012): per-user, no UAC, Start-menu shortcut.
+  Built with WiX v5 (`python -I tools/build_msi.py`) and by CI as an
+  artifact. The CLI is installed as `openpedal-cli.exe`.
+- Code signing study: `docs/release/code-signing.md` (Q7).
 
 ### Fixed
 - A saved light theme was ignored at start-up.
@@ -53,14 +65,6 @@ All notable changes to this project are documented here. The format follows
   - vJoy is loaded from its registered install folder, and an unloadable
     DLL is reported as such instead of "not installed" (R44).
   - Session retries keep their backoff unless the session ran for 30 s (R45).
-
-- **Per-unit identity** (R42): the device-default calibration, editor and live
-  configuration are keyed by model + USB serial when the device reports
-  one, with a fallback to the model-wide calibration file. Profiles stay per
-  model.
-- **Tray**: profile submenu, *Pause virtual output*, and a one-time notice
-  when closing keeps the app running in the tray. The first pedal set that
-  arrives is selected automatically.
 
 ## [0.1.0] – 2026-11-27
 

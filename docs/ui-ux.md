@@ -103,10 +103,11 @@ Implemented in `crates/openpedal-app/src/tray.rs`. Closing the window hides
 the app to the tray while a virtual backend is active, so games keep
 receiving the tuned pedals. Otherwise closing quits. "Start minimized" starts
 hidden in the tray. A left click or double click on the icon opens the
-window, and the menu offers *Open OpenPedal* and *Quit*.
-
-Planned: a one-time notification explaining why the app stayed open, and
-menu entries to switch profile and pause output (passthrough).
+window. The menu offers *Open OpenPedal*, a *Profile* submenu (profiles of
+the selected pedal set), *Pause virtual output* and *Quit*. Pausing un-hides
+the pedals so games see them directly, without changing the saved backend
+preference; choosing a backend in the editor ends the pause. The first time
+closing keeps the app in the tray, a dialog explains why.
 
 ## Assets to produce
 

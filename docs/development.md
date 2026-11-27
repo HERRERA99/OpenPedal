@@ -86,6 +86,22 @@ python -I tools/make_icons.py          # rewrites assets/logo.svg and assets/ico
 executable with `winresource`. If no resource compiler is found, the build
 prints a warning and continues; the window icon is still set from Slint.
 
+## Installer (MSI)
+
+Needs the .NET SDK (8 or newer). WiX v5 is pinned as a local tool in
+`dotnet-tools.json`, so nothing is installed globally:
+
+```powershell
+python -I tools/build_msi.py              # release build + target/wix/OpenPedal-<version>-x64.msi
+python -I tools/build_msi.py --no-cargo   # reuse existing release binaries
+```
+
+The MSI is per-user (`%LOCALAPPDATA%\Programs\OpenPedal`, no UAC). To try it
+without installing, extract it:
+`msiexec /a target\wix\OpenPedal-<version>-x64.msi /qn TARGETDIR=C:\temp\msi`.
+See [ADR-0012](adr/0012-per-user-msi-with-wix5.md) for why WiX v5 is used
+rather than cargo-wix or WiX v6/v7.
+
 ## Manual UI checks
 
 Before a release, run [testing/manual-checklist.md](testing/manual-checklist.md)
