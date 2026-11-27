@@ -85,7 +85,25 @@ A device PR must include:
 
 ## Device: Thrustmaster T3PM (v1 target)
 
-Facts to confirm in M0:
+### Measured in M0 (2026-11-27, Windows 11, USB)
+
+| Item | Value |
+| --- | --- |
+| USB id | `044F:B678`, manufacturer "Thrustmaster", product **"T-Pedals"**, reports a USB serial |
+| Top-level collection | Generic Desktop **Gamepad** (0x01:0x05), no report ids |
+| Axes | 3 × 16-bit, logical `0..=1023` (10-bit resolution) |
+| Mapping | **throttle = Rz (0x35)**, **brake = Z (0x32)**, **clutch = Slider (0x36)**. Confirmed by pressing each pedal alone |
+| Direction | Inverted: 1023 at rest, 0 fully pressed (the definition sets `invert = true`). The clutch rests at ~1005 |
+| Rate | Reports only while something moves, one every 20 ms (50 Hz) |
+| Other reports | 37 vendor input bytes (page 0xFF00) after the axes; a 32-byte vendor output report; one feature report (page 0xFFF0) declared as 63 bytes |
+| Feature report | Returns 8 constant bytes `f2 00 00 00 00 01 01 03` (read with `openpedal probe --features`, GET_FEATURE only). No calibration state is readable |
+
+Consequence: the T3PM uses the **virtual path** (vJoy + HidHide). On-device
+configuration is not pursued (ADR-0013). The capture used by the golden test
+is `tests/fixtures/t3pm-real.oprec`, anonymized by
+`tests/fixtures/make_t3pm_real.py`.
+
+Still open:
 - **Connection modes:** (a) directly to the PC with the T.RJ12 USB adapter, or
   (b) through a Thrustmaster wheel base over RJ12. In mode (b) the pedal axes
   belong to the *wheel's* HID device, which probably needs a custom driver that

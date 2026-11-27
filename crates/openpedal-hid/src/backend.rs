@@ -39,4 +39,16 @@ pub trait HidReader: Send {
 
     /// The device's HID report descriptor, if the OS can provide it.
     fn report_descriptor(&self) -> Result<Vec<u8>, HidError>;
+
+    /// Reads feature report `report_id` (`0` when the device uses no report
+    /// ids) and returns its payload, without the report-id byte. `len` is
+    /// the payload size from the descriptor.
+    ///
+    /// This is a GET_FEATURE request only. OpenPedal never sends SET_FEATURE
+    /// or output reports to a device (ADR-0004: on-device writes need M0
+    /// evidence and explicit user consent).
+    fn feature_report(&self, report_id: u8, len: usize) -> Result<Vec<u8>, HidError> {
+        let _ = (report_id, len);
+        Err(HidError::Unsupported("feature reports"))
+    }
 }

@@ -80,6 +80,17 @@ impl ReportLayout {
         self.fields.iter().filter(|f| f.kind == ReportKind::Input)
     }
 
+    /// Payload size in bytes of report `id` of `kind` (without the report-id
+    /// byte), from the furthest field end. `0` if the report has no fields.
+    pub fn report_len(&self, kind: ReportKind, id: u8) -> usize {
+        self.fields
+            .iter()
+            .filter(|f| f.kind == kind && f.report_id == id)
+            .map(|f| f.bit_offset + f.bit_size)
+            .max()
+            .map_or(0, |bits| bits.div_ceil(8))
+    }
+
     /// Distinct Feature report ids (useful when probing for on-device
     /// configuration support).
     pub fn feature_report_ids(&self) -> Vec<u8> {
@@ -603,5 +614,25 @@ mod tests {
             vec![(1, 0), (1, 0)]
         );
         assert_eq!(expand_usages(&Locals::default(), 0, 1).len(), 0);
+    }
+
+    #[test]
+    fn report_len_of_the_t3pm_descriptor() {
+        // Captured from a real T3PM ("T-Pedals", 044F:B678) on 2026-11-27.
+        let hex = concat!(
+            "05010905a101093209350936150026ff03350046ff037510950381020600ff0920",
+            "150026ff037508952581020921150026ff0375089520910206f0ff0940150026",
+            "ff0075089501b1020947150026ff007508953eb102c0"
+        );
+        let d: Vec<u8> = (0..hex.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&hex[i..i + 2], 16).unwrap())
+            .collect();
+        let l = parse(&d).unwrap();
+        assert_eq!(l.report_len(ReportKind::Input, 0), 6 + 37);
+        assert_eq!(l.report_len(ReportKind::Output, 0), 32);
+        assert_eq!(l.report_len(ReportKind::Feature, 0), 1 + 62);
+        assert_eq!(l.report_len(ReportKind::Feature, 9), 0);
+        assert_eq!(l.feature_report_ids(), vec![0]);
     }
 }

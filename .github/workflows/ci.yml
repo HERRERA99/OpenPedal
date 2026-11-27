@@ -16,7 +16,7 @@ jobs:
       - run: cargo fmt --all -- --check
       - run: python -I tools/check_translations.py
       - run: python -I tools/make_icons.py --check
-      - run: python -I -m doctest tools/build_msi.py
+      - run: python -I -m doctest tools/build_msi.py tests/fixtures/make_t3pm_real.py
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
   msrv:

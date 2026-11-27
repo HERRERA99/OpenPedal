@@ -22,6 +22,7 @@ pub enum ReadStep {
 struct State {
     devices: Vec<HidDeviceInfo>,
     descriptors: HashMap<String, Vec<u8>>,
+    features: HashMap<(String, u8), Vec<u8>>,
     scripts: HashMap<String, VecDeque<ReadStep>>,
     fail_enumerate: bool,
     fail_open: HashMap<String, HidError>,
@@ -66,6 +67,11 @@ impl MockHidBackend {
             .entry(path.to_owned())
             .or_default()
             .extend(steps);
+    }
+
+    /// Sets the payload returned for feature report `id` of `path`.
+    pub fn set_feature_report(&self, path: &str, id: u8, payload: Vec<u8>) {
+        self.lock().features.insert((path.to_owned(), id), payload);
     }
 
     /// Makes `enumerate` fail (or succeed again).
@@ -160,6 +166,17 @@ impl HidReader for MockReader {
             .get(&self.path)
             .cloned()
             .ok_or(HidError::Unsupported("no descriptor"))
+    }
+
+    fn feature_report(&self, report_id: u8, len: usize) -> Result<Vec<u8>, HidError> {
+        let s = self.backend.lock();
+        let mut p = s
+            .features
+            .get(&(self.path.clone(), report_id))
+            .cloned()
+            .ok_or(HidError::Unsupported("no feature report"))?;
+        p.truncate(len);
+        Ok(p)
     }
 }
 

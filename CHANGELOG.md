@@ -26,6 +26,13 @@ All notable changes to this project are documented here. The format follows
   Built with WiX v5 (`python -I tools/build_msi.py`) and by CI as an
   artifact. The CLI is installed as `openpedal-cli.exe`.
 - Code signing study: `docs/release/code-signing.md` (Q7).
+- **Real T3PM support (M0)**: the definition now holds values captured from
+  the hardware (`044F:B678` "T-Pedals", throttle = Rz, brake = Z,
+  clutch = Slider, inverted, 50 Hz) and is no longer a placeholder. The
+  synthetic fixture is replaced by an anonymized real capture with a golden
+  test.
+- `openpedal probe --features` reads feature reports (read-only), and
+  `probe` shows USB serial numbers.
 
 ### Fixed
 - A saved light theme was ignored at start-up.

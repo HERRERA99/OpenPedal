@@ -5,9 +5,9 @@ the relevant doc or ADR and strike it through.
 
 | # | Question | Impact | How to resolve |
 | --- | --- | --- | --- |
-| Q1 | How is the T3PM connected for testing: T.RJ12 USB adapter, through a wheel base, or both? | Decides whether a custom "via wheel base" driver is needed in v1 | Maintainer answer + M0 capture |
-| Q2 | Does the T3PM (or the T.RJ12 adapter) accept feature reports for calibration or settings stored on the device? | Decides whether `OnDeviceBackend` ships in v1 | M0: dump the report descriptor, inspect the feature reports read-only, compare with what Thrustmaster's tools do (USB capture with Wireshark + USBPcap) |
-| Q3 | What are the native resolution and polling rate of each axis? | Smoothing latency estimates | M0 recording |
+| Q1 | How is the T3PM connected for testing: T.RJ12 USB adapter, through a wheel base, or both? | Decides whether a custom "via wheel base" driver is needed in v1 | **Partly answered (M0):** on USB it enumerates as "T-Pedals" `044F:B678`. Still to confirm with the maintainer which cable/adapter that was, and whether the wheel-base mode is needed |
+| Q2 | Does the T3PM (or the T.RJ12 adapter) accept feature reports for calibration or settings stored on the device? | Decides whether `OnDeviceBackend` ships in v1 | **Answered for v1 (M0, ADR-0013):** the only feature report returns 8 constant bytes; nothing to read back or restore, so no on-device path. A USB capture of Thrustmaster's own tools could reopen it later |
+| Q3 | What are the native resolution and polling rate of each axis? | Smoothing latency estimates | **Answered (M0):** 10 bits (0–1023), reports every 20 ms while moving |
 | Q4 | Can we redistribute vJoy (BrunnerInnovation fork) and HidHide installers, or must we download them from upstream? | Installer design (ADR-0008) | Check both licenses. Default plan: download pinned versions from the official release pages and verify SHA-256 |
 | Q5 | Does OpenPedal coexist with Thrustmaster's official drivers and control panel? | Setup instructions, conflict detection | Manual test in M3 |
 | Q6 | Which games will be used for acceptance testing? | v1 success criteria | Maintainer answer |

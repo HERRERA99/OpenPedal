@@ -2,8 +2,9 @@
 
 > **Status (2026-11-27):** M1, M2 and most of M3/M4 are implemented and
 > tested without hardware. Unreleased: tray icon and menu, app icon/logo,
-> per-unit identity and a per-user MSI (ADR-0012). Pending: M0 (real T3PM
-> capture), real vJoy/HidHide validation, and code signing
+> per-unit identity and a per-user MSI (ADR-0012). **M0 done** for the USB
+> connection (ADR-0013). Pending: the wheel-base mode (Q1), real vJoy/HidHide
+> validation, and code signing
 > (`docs/release/code-signing.md`). See `CHANGELOG.md`.
 
 | Milestone | Goal | Exit criteria |

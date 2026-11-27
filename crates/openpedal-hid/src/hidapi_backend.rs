@@ -99,6 +99,28 @@ impl HidReader for HidApiReader {
         buf.truncate(n);
         Ok(buf)
     }
+
+    fn feature_report(&self, report_id: u8, len: usize) -> Result<Vec<u8>, HidError> {
+        // hidapi wants the report id in byte 0 and returns it there.
+        let mut buf = vec![0u8; len.saturating_add(1).min(4096)];
+        buf[0] = report_id;
+        let n = self
+            .device
+            .get_feature_report(&mut buf)
+            .map_err(|e| HidError::Backend(e.to_string()))?;
+        buf.truncate(n);
+        Ok(feature_payload(buf))
+    }
+}
+
+/// Strips the leading report-id byte that hidapi includes in feature
+/// reports (also for devices without report ids, where it is 0).
+fn feature_payload(mut buf: Vec<u8>) -> Vec<u8> {
+    if buf.is_empty() {
+        return buf;
+    }
+    buf.remove(0);
+    buf
 }
 
 #[cfg(test)]
@@ -136,5 +158,12 @@ mod tests {
             ..Default::default()
         };
         assert!(matches!(backend.open(&nul), Err(HidError::NotFound(_))));
+    }
+
+    #[test]
+    fn feature_payload_drops_the_report_id_byte() {
+        assert_eq!(feature_payload(vec![0, 1, 2]), vec![1, 2]);
+        assert_eq!(feature_payload(vec![7]), Vec::<u8>::new());
+        assert_eq!(feature_payload(Vec::new()), Vec::<u8>::new());
     }
 }

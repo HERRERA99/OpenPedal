@@ -32,6 +32,7 @@
 | [0010](adr/0010-v01-driver-setup-via-official-pages.md) | v0.1 opens official driver pages instead of installing |
 | [0011](adr/0011-hardware-recovery-and-single-instance.md) | Hardware recovery ledger and single hardware owner |
 | [0012](adr/0012-per-user-msi-with-wix5.md) | Per-user MSI built with WiX v5 |
+| [0013](adr/0013-t3pm-virtual-output-only.md) | T3PM: virtual output only (M0 findings) |
 
 New decisions use [adr/0000-template.md](adr/0000-template.md). ADRs are
 immutable once accepted. To change one, write a new ADR that supersedes it.

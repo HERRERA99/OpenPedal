@@ -1,10 +1,20 @@
 # Thrustmaster T3PM pedal set.
 #
-# !!! PLACEHOLDER VALUES !!!
-# The PID and the axis usages below have NOT been verified on hardware yet
-# (roadmap M0, open question Q1–Q3). Capture the real values with:
-#     openpedal probe --descriptor
-# then replace them and set `placeholder = false`.
+# Verified on real hardware on 2026-11-27 (roadmap M0), Windows 11, USB.
+# The set enumerates as "T-Pedals" (044F:B678), a Generic Desktop *gamepad*
+# with three 16-bit axes, logical range 0..=1023, no report ids:
+#
+#     05 01 09 05 a1 01  09 32 09 35 09 36  15 00 26 ff 03  ...  75 10 95 03 81 02
+#     + 37 vendor input bytes, 32 vendor output bytes,
+#       one feature report (page 0xFFF0, declared 63 bytes)
+#
+# Pedal → usage, confirmed by pressing each pedal on its own:
+#   throttle = Rz, brake = Z, clutch = Slider (0x36).
+# Every axis reads 1023 at rest and 0 fully pressed, so the defaults invert
+# them. Reports are sent only while something changes, every 20 ms (50 Hz).
+# The feature report returns 8 constant bytes (f2 00 00 00 00 01 01 03): no
+# readable on-device calibration (Q2, ADR-0004). Fixture:
+# tests/fixtures/t3pm-real.oprec.
 
 schema_version = 1
 
@@ -13,35 +23,41 @@ id = "thrustmaster-t3pm"
 name = "Thrustmaster T3PM"
 vendor = "Thrustmaster"
 driver = "generic-hid"
-placeholder = true
+placeholder = false
 
-# Connected to the PC through the T.RJ12 USB adapter.
 [[device.match]]
-via = "t.rj12-usb-adapter"
-vid = 0x044F        # Thrustmaster (verified vendor id)
-pid = 0x0000        # TODO(M0): capture the real product id
+via = "usb"
+vid = 0x044F        # Thrustmaster
+pid = 0xB678        # "T-Pedals"
 usage_page = 0x01   # Generic Desktop
-usage = 0x04        # Joystick
+usage = 0x05        # Gamepad
 
 [[axes]]
 id = "throttle"
-hid_usage = 0x32    # Z   TODO(M0): verify
+hid_usage = 0x35    # Rz
 [[axes]]
 id = "brake"
-hid_usage = 0x35    # Rz  TODO(M0): verify
+hid_usage = 0x32    # Z
 [[axes]]
 id = "clutch"
-hid_usage = 0x31    # Y   TODO(M0): verify
+hid_usage = 0x36    # Slider
 
 [capabilities]
-on_device_calibration = "unknown"
+# No calibration state can be read back, and the vendor output/feature
+# reports are undocumented: OpenPedal never writes to the device.
+on_device_calibration = "no"
+polling_rate_hz = 50
 
 [defaults.throttle]
+invert = true
 deadzone = { lower = 0.02, upper = 0.02 }
 
 [defaults.brake]
+invert = true
 deadzone = { lower = 0.03, upper = 0.03 }
 curve = { kind = "preset", name = "brake-soft-start" }
 
 [defaults.clutch]
+# The clutch rests at ~1005, not 1023: the 3 % lower dead zone absorbs it.
+invert = true
 deadzone = { lower = 0.03, upper = 0.03 }

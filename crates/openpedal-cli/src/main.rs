@@ -4,18 +4,27 @@ use std::time::Duration;
 
 use anyhow::{Context, Result};
 use clap::Parser;
-use openpedal_cli::{Cli, Command, format_rows, probe, record, replay_files};
+use openpedal_cli::{Cli, Command, ProbeOptions, format_rows, probe, record, replay_files};
 use openpedal_devices::DeviceRegistry;
 use openpedal_hid::HidApiBackend;
 
 fn main() -> Result<()> {
     let cli = Cli::parse();
     match cli.command {
-        Command::Probe { descriptor, all } => {
+        Command::Probe {
+            descriptor,
+            all,
+            features,
+        } => {
             let backend = HidApiBackend::new()?;
+            let opts = ProbeOptions {
+                descriptor,
+                all,
+                features,
+            };
             print!(
                 "{}",
-                probe(&backend, &DeviceRegistry::with_builtins(), descriptor, all)?
+                probe(&backend, &DeviceRegistry::with_builtins(), opts)?
             );
         }
         Command::Record {

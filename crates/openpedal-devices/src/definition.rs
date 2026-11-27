@@ -360,8 +360,20 @@ hid_usage = 0x32
                 .unwrap();
         assert_eq!(d.id, "thrustmaster-t3pm");
         assert_eq!(d.axes.len(), 3);
-        assert!(d.placeholder, "values are unverified until M0");
-        assert!(d.defaults.contains_key(&AxisId::Brake));
+        assert!(!d.placeholder, "verified on hardware in M0");
+        // Captured on a real T3PM ("T-Pedals"): throttle = Rz, brake = Z,
+        // clutch = Slider, every axis inverted (1023 at rest).
+        assert_eq!((d.matches[0].vid, d.matches[0].pid), (0x044F, 0xB678));
+        assert_eq!(d.matches[0].usage, Some(0x05));
+        let usage = |id| d.axes.iter().find(|a| a.id == id).unwrap().hid_usage;
+        assert_eq!(usage(AxisId::Throttle), Some(0x35));
+        assert_eq!(usage(AxisId::Brake), Some(0x32));
+        assert_eq!(usage(AxisId::Clutch), Some(0x36));
+        for axis in [AxisId::Throttle, AxisId::Brake, AxisId::Clutch] {
+            assert!(d.default_config(axis).invert, "{axis:?}");
+        }
+        assert_eq!(d.capabilities.on_device_calibration, OnDeviceSupport::No);
+        assert_eq!(d.capabilities.polling_rate_hz, Some(50));
     }
 
     #[test]

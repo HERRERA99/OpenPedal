@@ -1,6 +1,6 @@
 # ADR-0004: Hybrid output strategy (on-device when possible, virtual device otherwise)
 
-- **Status:** Accepted (to be re-validated after M0)
+- **Status:** Accepted. M0 outcome for the T3PM: ADR-0013
 - **Date:** 2026-11-27
 
 ## Context
