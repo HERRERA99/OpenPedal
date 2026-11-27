@@ -41,9 +41,15 @@ fn main() -> Result<()> {
         return Ok(());
     };
 
-    let paths = match &opts.data_dir {
-        Some(dir) => openpedal_storage::Paths::at(dir),
-        None => openpedal_storage::Paths::resolve()?,
+    // Simulation never shares storage with the real app (review R38).
+    // Real-hardware runs always keep recovery state canonical, even with a
+    // custom data directory (review R36).
+    let paths = match (&opts.data_dir, opts.simulate) {
+        (Some(dir), true) => openpedal_storage::Paths::at(dir),
+        (Some(dir), false) => openpedal_storage::Paths::at(dir)
+            .with_state_dir(openpedal_storage::Paths::canonical_state_dir()?),
+        (None, true) => openpedal_storage::Paths::simulator()?,
+        (None, false) => openpedal_storage::Paths::resolve()?,
     };
     let _log_guard = init_logging(&paths);
     tracing::info!(

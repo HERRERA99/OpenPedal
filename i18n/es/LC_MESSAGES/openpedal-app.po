@@ -411,6 +411,14 @@ msgid "Profile imported"
 msgstr "Perfil importado"
 
 msgctxt "Strings"
+msgid "Virtual output is not available in simulation mode"
+msgstr "La salida virtual no está disponible en modo simulación"
+
+msgctxt "Strings"
+msgid "Only one pedal set can use the virtual output at a time"
+msgstr "Solo un juego de pedales puede usar la salida virtual a la vez"
+
+msgctxt "Strings"
 msgid "Open OpenPedal"
 msgstr "Abrir OpenPedal"
 

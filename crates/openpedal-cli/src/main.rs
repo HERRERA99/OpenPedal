@@ -42,9 +42,19 @@ fn main() -> Result<()> {
             recording,
             device,
             profile,
+            data_dir,
+            no_saved_calibration,
             limit,
         } => {
-            let rows = replay_files(&recording, &device, profile.as_deref())?;
+            let root = if no_saved_calibration {
+                None
+            } else {
+                Some(match data_dir {
+                    Some(dir) => openpedal_storage::Paths::at(dir),
+                    None => openpedal_storage::Paths::resolve()?,
+                })
+            };
+            let rows = replay_files(&recording, &device, profile.as_deref(), root.as_ref())?;
             print!("{}", format_rows(&rows, limit));
         }
     }

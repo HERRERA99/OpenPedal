@@ -255,9 +255,13 @@ impl<H: HidHideControl, L: LedgerStore> VirtualOutputCoordinator<H, L> {
         self.release_cloaking_if_unused()
     }
 
+    /// Turns OpenPedal-owned cloaking off once no virtual session needs it.
+    /// Every ledger entry is an active session, including ones whose device
+    /// was blacklisted before OpenPedal (`pre_existing`): those still rely on
+    /// cloaking to stay invisible to games (review R35).
     fn release_cloaking_if_unused(&mut self) -> Result<(), String> {
-        let still_hiding = self.ledger.entries().iter().any(|e| !e.pre_existing);
-        if self.ledger.cloaking().is_some() && !still_hiding {
+        let still_needed = !self.ledger.entries().is_empty();
+        if self.ledger.cloaking().is_some() && !still_needed {
             self.hidhide
                 .set_cloaking(false)
                 .map_err(|e| format!("disabling cloaking: {e}"))?;
@@ -281,17 +285,29 @@ impl<H: HidHideControl, L: LedgerStore> VirtualOutputCoordinator<H, L> {
         problems
     }
 
-    /// Emergency: un-hides every listed device that is currently
-    /// blacklisted, whatever the ledger says, and clears their entries.
-    /// Used by "Unhide all pedals" (covers recovery state that this user's
-    /// ledger cannot see, review R22).
-    pub fn unhide_all(&mut self, candidates: &[String]) -> Vec<String> {
+    /// Emergency: un-hides every candidate that is currently blacklisted,
+    /// whatever the ledger says, and clears their entries. Used by "Unhide
+    /// all pedals" (covers recovery state that this user's ledger cannot see,
+    /// review R22).
+    ///
+    /// Candidates are the given ids plus every blacklisted device for which
+    /// `supported` returns true, so disconnected pedals and pedals hidden by
+    /// another OpenPedal copy are found too (review R37).
+    pub fn unhide_all(
+        &mut self,
+        candidates: &[String],
+        supported: &dyn Fn(&str) -> bool,
+    ) -> Vec<String> {
         let mut problems = Vec::new();
         let hidden = match self.hidhide.hidden_devices() {
             Ok(h) => h.into_iter().map(|d| norm(&d)).collect::<Vec<_>>(),
             Err(e) => return vec![e],
         };
-        for c in candidates.iter().map(|c| norm(c)) {
+        let mut all: Vec<String> = candidates.iter().map(|c| norm(c)).collect();
+        all.extend(hidden.iter().filter(|d| supported(d)).cloned());
+        all.sort();
+        all.dedup();
+        for c in all {
             if hidden.contains(&c)
                 && let Err(e) = self.hidhide.unhide(&c)
             {
@@ -648,14 +664,48 @@ mod tests {
         let (hh, mut c) = coord();
         hh.s().hidden.insert(DEV.into());
         hh.s().hidden.insert(r"HID\UNRELATED\1".into());
-        assert!(c.unhide_all(&[DEV.to_lowercase()]).is_empty());
+        assert!(c.unhide_all(&[DEV.to_lowercase()], &|_| false).is_empty());
         assert!(!hh.s().hidden.contains(DEV));
         assert!(
             hh.s().hidden.contains(r"HID\UNRELATED\1"),
             "only candidates"
         );
         hh.fail("list", true);
-        assert_eq!(c.unhide_all(&[DEV.into()]).len(), 1);
+        assert_eq!(c.unhide_all(&[DEV.into()], &|_| false).len(), 1);
+    }
+
+    #[test]
+    fn unhide_all_finds_supported_devices_in_the_blacklist() {
+        let (hh, mut c) = coord();
+        // Hidden by a crashed copy elsewhere: not connected, not in our ledger.
+        hh.s().hidden.insert(r"HID\VID_044F&PID_B10A\7&1".into());
+        hh.s().hidden.insert(r"HID\VID_1234&PID_0001\1".into());
+        let problems = c.unhide_all(&[], &|id| id.contains("VID_044F&PID_B10A"));
+        assert!(problems.is_empty());
+        assert!(!hh.s().hidden.contains(r"HID\VID_044F&PID_B10A\7&1"));
+        assert!(
+            hh.s().hidden.contains(r"HID\VID_1234&PID_0001\1"),
+            "unsupported devices are left alone"
+        );
+    }
+
+    #[test]
+    fn cloaking_stays_while_a_pre_existing_session_is_active() {
+        let (hh, mut c) = coord();
+        let q = r"HID\VID_0001&PID_0002\9";
+        // P was blacklisted by the user; cloaking was off.
+        hh.s().hidden.insert(DEV.into());
+        let mut bp = RecordingBackend::new();
+        c.activate(DEV, &mut bp, &layout()).unwrap();
+        assert!(c.ledger().get(DEV).unwrap().pre_existing);
+        assert!(hh.s().cloaking, "turned on for P");
+        let mut bq = RecordingBackend::new();
+        c.activate(q, &mut bq, &layout()).unwrap();
+        c.release(q).unwrap();
+        assert!(hh.s().cloaking, "P still needs cloaking (R35)");
+        c.release(DEV).unwrap();
+        assert!(!hh.s().cloaking, "off once no session needs it");
+        assert!(hh.s().hidden.contains(DEV), "P stays as the user had it");
     }
 
     #[test]

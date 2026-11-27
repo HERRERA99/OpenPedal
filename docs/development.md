@@ -36,8 +36,8 @@ App options:
 
 | Option | Effect |
 | --- | --- |
-| `--simulate` | Uses a virtual pedal set that moves on its own (`devices/openpedal-simulator.toml`). Real devices and HidHide are never touched. |
-| `--data-dir DIR` | Keeps all data in `DIR` (`DIR/data`, `DIR/local`), never in `%APPDATA%`. |
+| `--simulate` | Uses a virtual pedal set that moves on its own (`devices/openpedal-simulator.toml`). Real devices, vJoy and HidHide are never touched, and data goes to separate folders (`%APPDATA%\OpenPedal\simulator`, `%LOCALAPPDATA%\OpenPedal\simulator`), so it can run next to the real app. |
+| `--data-dir DIR` | Keeps profiles, settings and logs in `DIR` (`DIR/data`, `DIR/local`). With real hardware the recovery ledger stays in `%LOCALAPPDATA%\OpenPedal\state`, so a later normal launch can still restore hidden pedals (ADR-0011). |
 | `--screenshot DIR` | Renders every page to PNG files in `DIR` and quits. This is how `docs/images` is produced. |
 | `--minimized` | Starts minimized (used by the autostart entry). |
 

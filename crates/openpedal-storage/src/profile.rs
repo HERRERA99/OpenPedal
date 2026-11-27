@@ -442,7 +442,13 @@ impl ProfileStore {
     /// not be inside the profile store and may not be an existing file
     /// written by a newer version (review R23).
     pub fn export(&self, device: &str, slug: &str, dest: &Path) -> Result<(), StorageError> {
-        let loaded = self.load(device, slug)?;
+        // A profile from a newer version that this one cannot even parse is
+        // exported byte for byte (review R43).
+        let loaded = match self.load(device, slug) {
+            Ok(l) => Some(l),
+            Err(StorageError::ReadOnly { .. }) => None,
+            Err(e) => return Err(e),
+        };
         let root = self.paths.profiles_root();
         let dest_abs = std::path::absolute(dest).unwrap_or_else(|_| dest.to_owned());
         let root_abs = std::path::absolute(&root).unwrap_or(root);
@@ -452,10 +458,14 @@ impl ProfileStore {
             ));
         }
         refuse_newer(dest, CURRENT_PROFILE_VERSION)?;
-        if loaded.read_only {
-            write_atomic(dest, loaded.original.as_bytes())
-        } else {
-            write_atomic(dest, loaded.profile.to_toml()?.as_bytes())
+        match loaded {
+            Some(l) if !l.read_only => write_atomic(dest, l.profile.to_toml()?.as_bytes()),
+            Some(l) => write_atomic(dest, l.original.as_bytes()),
+            None => {
+                let src = self.file(device, slug)?;
+                let bytes = fs::read(&src).map_err(|e| StorageError::io(&src, e))?;
+                write_atomic(dest, &bytes)
+            }
         }
     }
 
@@ -972,6 +982,23 @@ hid_usage = 0x31
         ));
         fs::write(&file, "schema_version = 1\nname = \"\"").unwrap();
         assert!(s.import(&file, &[def()]).is_err());
+    }
+
+    #[test]
+    fn unparseable_future_profile_exports_byte_for_byte() {
+        let (d, s) = store();
+        let dir = s.paths.profiles_dir(DEV).unwrap();
+        fs::create_dir_all(&dir).unwrap();
+        let text = "schema_version = 99\nname = \"Future\"\ndevice = \"acme\"\n\
+                    [axes.brake]\ncurve = { type = \"neural\", layers = 3 }\n";
+        fs::write(dir.join("future.toml"), text).unwrap();
+        assert!(matches!(
+            s.load(DEV, "future"),
+            Err(StorageError::ReadOnly { .. })
+        ));
+        let out = d.path().join("out/future.toml");
+        s.export(DEV, "future", &out).unwrap();
+        assert_eq!(fs::read_to_string(&out).unwrap(), text);
     }
 
     #[test]

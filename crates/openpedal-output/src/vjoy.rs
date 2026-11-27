@@ -190,14 +190,28 @@ impl std::fmt::Debug for DllApi {
 impl DllApi {
     /// Loads the first DLL found in [`dll_candidates`].
     pub fn load() -> Result<Self, OutputError> {
-        for path in dll_candidates() {
-            if path.exists()
-                && let Ok(api) = Self::load_from(&path)
-            {
-                return Ok(api);
+        Self::load_preferring(None)
+    }
+
+    /// Loads `preferred` (e.g. the DLL found by dependency detection) first,
+    /// then the default candidates. A DLL that exists but fails to load is
+    /// reported as [`OutputError::Driver`], not as missing (review R44).
+    pub fn load_preferring(preferred: Option<&Path>) -> Result<Self, OutputError> {
+        let mut last_error = None;
+        let candidates = preferred
+            .map(Path::to_path_buf)
+            .into_iter()
+            .chain(dll_candidates());
+        for path in candidates {
+            if !path.exists() {
+                continue;
+            }
+            match Self::load_from(&path) {
+                Ok(api) => return Ok(api),
+                Err(e) => last_error = Some(e),
             }
         }
-        Err(OutputError::DriverMissing("vJoy"))
+        Err(last_error.unwrap_or(OutputError::DriverMissing("vJoy")))
     }
 
     /// Loads a specific DLL.
@@ -290,8 +304,13 @@ impl std::fmt::Debug for VJoyBackend {
 impl VJoyBackend {
     /// A backend for vJoy device `device_id` (1..=16) using the real DLL.
     pub fn new(device_id: u32, mapping: AxisMapping) -> Self {
-        Self::with_loader(device_id, mapping, || {
-            DllApi::load().map(|a| Box::new(a) as Box<dyn VjoyApiLike>)
+        Self::with_dll(device_id, mapping, None)
+    }
+
+    /// Like [`new`](Self::new), trying the given DLL path first.
+    pub fn with_dll(device_id: u32, mapping: AxisMapping, dll: Option<PathBuf>) -> Self {
+        Self::with_loader(device_id, mapping, move || {
+            DllApi::load_preferring(dll.as_deref()).map(|a| Box::new(a) as Box<dyn VjoyApiLike>)
         })
     }
 
@@ -338,13 +357,14 @@ impl OutputBackend for VJoyBackend {
         }
         let id = self.device_id;
         match api.status(id) {
-            VjdStatus::Own => {}
             VjdStatus::Free => {
                 if !api.acquire(id) {
                     return Err(OutputError::DeviceBusy(id));
                 }
             }
-            VjdStatus::Busy => return Err(OutputError::DeviceBusy(id)),
+            // `Own` means another backend instance in this process holds it;
+            // sharing would mix two pedal sets (review R33).
+            VjdStatus::Own | VjdStatus::Busy => return Err(OutputError::DeviceBusy(id)),
             VjdStatus::Missing | VjdStatus::Unknown => return Err(OutputError::DeviceMissing(id)),
         }
         if let Some(&(axis, _)) = usages.iter().find(|(_, u)| !api.axis_exists(id, *u)) {
@@ -531,12 +551,39 @@ mod tests {
     }
 
     #[test]
-    fn already_owned_is_fine() {
+    fn owned_by_another_backend_in_this_process_is_busy() {
         let f = Fake::ready();
         f.0.lock().unwrap().status = Some(VjdStatus::Own);
         let mut b = backend(&f);
-        b.open(&layout()).unwrap();
+        assert_eq!(b.open(&layout()), Err(OutputError::DeviceBusy(1)));
         assert!(!f.calls().contains(&"acquire 1".to_owned()));
+        assert!(!f.calls().contains(&"relinquish 1".to_owned()));
+    }
+
+    #[test]
+    fn missing_preferred_dll_falls_back_to_missing_driver() {
+        let r = DllApi::load_preferring(Some(Path::new(r"Z:\nope\vJoyInterface.dll")));
+        // On a machine without vJoy this is DriverMissing; with vJoy it loads.
+        if let Err(e) = r {
+            assert!(matches!(
+                e,
+                OutputError::DriverMissing("vJoy") | OutputError::Driver(_)
+            ));
+        }
+    }
+
+    #[test]
+    fn unloadable_dll_is_reported_as_driver_error() {
+        let dir = std::env::temp_dir().join(format!("openpedal-vjoy-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let fake = dir.join("vJoyInterface.dll");
+        std::fs::write(&fake, b"not a dll").unwrap();
+        let r = DllApi::load_preferring(Some(&fake));
+        let _ = std::fs::remove_dir_all(&dir);
+        // A real vJoy install would be tried after the fake and could load.
+        if let Err(e) = r {
+            assert!(matches!(e, OutputError::Driver(_)), "{e:?}");
+        }
     }
 
     #[test]

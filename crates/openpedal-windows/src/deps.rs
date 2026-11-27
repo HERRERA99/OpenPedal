@@ -79,12 +79,16 @@ pub struct DependencyStatus {
     pub hidhide: DepState,
     /// Path to `HidHideCLI.exe`, if found.
     pub hidhide_cli: Option<PathBuf>,
+    /// Path to `vJoyInterface.dll`, if found. Shared with the vJoy backend so
+    /// detection and loading agree on custom install locations (review R44).
+    pub vjoy_dll: Option<PathBuf>,
 }
 
 impl DependencyStatus {
     /// Whether everything the virtual backend needs is present.
     pub fn virtual_ready(&self) -> bool {
         matches!(self.vjoy, DepState::Installed { .. })
+            && self.vjoy_dll.is_some()
             && matches!(self.hidhide, DepState::Installed { .. })
             && self.hidhide_cli.is_some()
     }
@@ -92,6 +96,7 @@ impl DependencyStatus {
 
 const DEFAULT_HIDHIDE_CLI: &str =
     r"C:\Program Files\Nefarius Software Solutions\HidHide\x64\HidHideCLI.exe";
+const DEFAULT_VJOY_DLL: &str = r"C:\Program Files\vJoy\x64\vJoyInterface.dll";
 
 fn find<'a>(entries: &'a [UninstallEntry], needle: &str) -> Option<&'a UninstallEntry> {
     entries
@@ -117,10 +122,18 @@ pub fn detect(source: &dyn UninstallSource, exists: &dyn Fn(&Path) -> bool) -> D
         cli_candidates.push(loc.join("HidHideCLI.exe"));
     }
     cli_candidates.push(PathBuf::from(DEFAULT_HIDHIDE_CLI));
+    let vj = find(&entries, "vjoy");
+    let mut dll_candidates: Vec<PathBuf> = Vec::new();
+    if let Some(loc) = vj.and_then(|e| e.location.as_ref()) {
+        dll_candidates.push(loc.join("x64").join("vJoyInterface.dll"));
+        dll_candidates.push(loc.join("vJoyInterface.dll"));
+    }
+    dll_candidates.push(PathBuf::from(DEFAULT_VJOY_DLL));
     DependencyStatus {
-        vjoy: state(find(&entries, "vjoy")),
+        vjoy: state(vj),
         hidhide: state(hh),
         hidhide_cli: cli_candidates.into_iter().find(|p| exists(p)),
+        vjoy_dll: dll_candidates.into_iter().find(|p| exists(p)),
     }
 }
 
@@ -164,7 +177,7 @@ mod tests {
             entry("Nefarius HidHide", Some("1.5.230"), Some(r"D:\HH")),
         ];
         let s = detect(&Fake(entries), &|p| {
-            p == Path::new(r"D:\HH\x64\HidHideCLI.exe")
+            p == Path::new(r"D:\HH\x64\HidHideCLI.exe") || p == Path::new(DEFAULT_VJOY_DLL)
         });
         assert_eq!(
             s.vjoy,
@@ -182,12 +195,39 @@ mod tests {
     #[test]
     fn cli_falls_back_to_default_path() {
         let entries = vec![entry("HidHide", None, None), entry("VJOY", None, None)];
-        let s = detect(&Fake(entries), &|p| p == Path::new(DEFAULT_HIDHIDE_CLI));
+        let s = detect(&Fake(entries), &|p| {
+            p == Path::new(DEFAULT_HIDHIDE_CLI) || p == Path::new(DEFAULT_VJOY_DLL)
+        });
         assert_eq!(
             s.hidhide_cli.as_deref(),
             Some(Path::new(DEFAULT_HIDHIDE_CLI))
         );
         assert!(s.virtual_ready());
+    }
+
+    #[test]
+    fn vjoy_dll_found_in_custom_install_location() {
+        let entries = vec![
+            entry("vJoy Device Driver", Some("2.2.2.0"), Some(r"D:\vJoy")),
+            entry("HidHide", None, None),
+        ];
+        let s = detect(&Fake(entries), &|p| {
+            p == Path::new(r"D:\vJoy\x64\vJoyInterface.dll") || p == Path::new(DEFAULT_HIDHIDE_CLI)
+        });
+        assert_eq!(
+            s.vjoy_dll.as_deref(),
+            Some(Path::new(r"D:\vJoy\x64\vJoyInterface.dll"))
+        );
+        assert!(s.virtual_ready());
+    }
+
+    #[test]
+    fn vjoy_registered_but_dll_missing_is_not_ready() {
+        let entries = vec![entry("vJoy", None, None), entry("HidHide", None, None)];
+        let s = detect(&Fake(entries), &|p| p == Path::new(DEFAULT_HIDHIDE_CLI));
+        assert!(matches!(s.vjoy, DepState::Installed { .. }));
+        assert_eq!(s.vjoy_dll, None);
+        assert!(!s.virtual_ready());
     }
 
     #[test]

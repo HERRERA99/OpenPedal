@@ -47,6 +47,9 @@ pub enum WindowsError {
     /// A required tool is not installed.
     #[error("{0} is not installed")]
     NotInstalled(&'static str),
+    /// The system is configured in a way OpenPedal cannot work with.
+    #[error("{0}")]
+    Unsupported(String),
     /// A URL was refused (only https is allowed).
     #[error("refusing to open non-https URL: {0}")]
     BadUrl(String),

@@ -603,7 +603,20 @@ impl State {
                     self.calib = None;
                 }
             }
-            EngineEvent::SessionFailed { error, .. } | EngineEvent::BackendFailed { error, .. } => {
+            EngineEvent::SessionFailed { path, error }
+            | EngineEvent::BackendFailed { path, error } => {
+                // The session no longer publishes to vJoy (it fell back to
+                // monitor-only or stopped): give the pedal back to games
+                // and clear ownership, so virtual mode can be re-enabled
+                // (review R32).
+                if self.virtual_active.contains(&path) {
+                    self.deactivate_virtual(&path);
+                    if self.selected.as_deref() == Some(path.as_str())
+                        && let Some(ui) = self.ui()
+                    {
+                        ui.set_backend_index(0);
+                    }
+                }
                 let msg = self.ui().map_or_else(
                     || error.clone(),
                     |ui| {
@@ -672,7 +685,19 @@ impl State {
     #[allow(clippy::needless_pass_by_value)]
     fn load_editor(&mut self, def: &DeviceDefinition, slug: Option<String>) {
         let calibs = DeviceCalibrations::load(&self.paths, &def.id).unwrap_or_default();
-        let loaded = slug.as_ref().and_then(|s| self.store.load(&def.id, s).ok());
+        let loaded = match slug.as_ref().map(|s| self.store.load(&def.id, s)) {
+            Some(Ok(l)) => Some(l),
+            Some(Err(e)) => {
+                // E.g. a profile from a newer version this one cannot read:
+                // explain, and keep the active configuration (review R43).
+                self.toast(&e.to_string(), true);
+                if self.editors.contains_key(&def.id) {
+                    return;
+                }
+                None
+            }
+            None => None,
+        };
         let new_name = self.ui().map_or_else(
             || "Default".into(),
             |ui| ui.global::<Strings>().get_new_profile().to_string(),
@@ -906,16 +931,118 @@ impl State {
         self.edit(|c| c.curve = curve_edit::curve_from_points(pts));
     }
 
+    // ---------------- calibration ----------------
+
+    /// Persists the wizard's results where the user chose, and reports
+    /// success only once they are on disk (review R39). On failure the
+    /// wizard stays open with its results, so the user can retry.
+    fn save_calibration(&mut self, to_profile: bool) {
+        let Some(c) = self.calib.take() else { return };
+        let results = c.results.clone().unwrap_or_default();
+        let Some(dev) = self.selected_device_id() else {
+            return;
+        };
+        let measured: Vec<(AxisId, Calibration)> = results
+            .iter()
+            .filter_map(|(a, r)| r.as_ref().ok().map(|cal| (*a, *cal)))
+            .collect();
+        let close = |s: &mut Self| {
+            if let Some(ui) = s.ui() {
+                ui.set_calib_open(false);
+            }
+        };
+        if measured.is_empty() {
+            close(self);
+            let msg = self
+                .ui()
+                .map(|ui| ui.global::<Strings>().get_calib_failed())
+                .unwrap_or_default();
+            self.toast(&msg, true);
+            return;
+        }
+        let saved = if to_profile {
+            if let Some(ed) = self.editors.get_mut(&dev) {
+                for (axis, cal) in &measured {
+                    ed.pin_calibration(*axis, *cal);
+                }
+            }
+            self.save();
+            self.editors.get(&dev).is_some_and(|ed| !ed.is_dirty())
+        } else {
+            let mut dc = self
+                .editors
+                .get(&dev)
+                .map(|ed| ed.device_calibrations().clone())
+                .unwrap_or_default();
+            for (axis, cal) in &measured {
+                dc.axes.insert(*axis, *cal);
+            }
+            match dc.save(&self.paths, &dev) {
+                Ok(()) => {
+                    if let Some(ed) = self.editors.get_mut(&dev) {
+                        for (axis, cal) in &measured {
+                            ed.set_device_calibration(*axis, *cal);
+                        }
+                    }
+                    true
+                }
+                Err(e) => {
+                    self.toast(&e.to_string(), true);
+                    false
+                }
+            }
+        };
+        self.push_configs(&dev);
+        if saved {
+            close(self);
+            let msg = self
+                .ui()
+                .map(|ui| ui.global::<Strings>().get_calib_saved())
+                .unwrap_or_default();
+            self.toast(&msg, false);
+        } else {
+            self.calib = Some(c);
+        }
+        self.refresh_editor();
+    }
+
     // ---------------- virtual output ----------------
 
     fn activate_virtual(&mut self, path: &str, device_id: &str) {
+        let refuse = |s: &mut Self, msg: SharedString| {
+            s.toast(&msg, true);
+            if let Some(ui) = s.ui() {
+                ui.set_backend_index(0);
+            }
+        };
+        // The simulator does not own the hardware mutex, so it must not
+        // touch the real virtual device (review R38).
+        if self.simulated {
+            let msg = self
+                .ui()
+                .map(|ui| ui.global::<Strings>().get_sim_no_virtual())
+                .unwrap_or_default();
+            return refuse(self, msg);
+        }
+        // One vJoy device: one pedal set at a time (review R33).
+        if self.virtual_active.iter().any(|p| p != path) {
+            let msg = self
+                .ui()
+                .map(|ui| ui.global::<Strings>().get_one_virtual())
+                .unwrap_or_default();
+            return refuse(self, msg);
+        }
         let axes: Vec<AxisId> = self
             .registry
             .get(device_id)
             .map(|d| d.axes.iter().map(|a| a.id).collect())
             .unwrap_or_default();
         let layout = OutputLayout { axes };
-        let mut backend = VJoyBackend::new(VJOY_DEVICE, AxisMapping::default());
+        let mut backend = VJoyBackend::with_dll(
+            VJOY_DEVICE,
+            AxisMapping::default(),
+            self.deps.vjoy_dll.clone(),
+        );
         let result = match (instance_id_from_path(path), self.coordinator.as_mut()) {
             // Real device: the coordinator opens the backend, then hides the pedal.
             (Some(id), Some(c)) => c
@@ -925,20 +1052,34 @@ impl State {
             (Some(_), None) => Err(self.ui().map_or_else(String::new, |ui| {
                 ui.global::<Strings>().get_needs_setup().to_string()
             })),
-            // Simulated device: nothing to hide.
-            (None, _) => openpedal_output::OutputBackend::open(&mut backend, &layout)
-                .map_err(|e| e.to_string()),
+            // Not a Windows HID path: nothing could be hidden safely.
+            (None, _) => Err(format!("cannot hide device {path}")),
         };
         match result {
             Ok(()) => {
-                let _ = self.engine.send(
+                let sent = self.engine.send(
                     path,
                     SessionCommand::SetBackend {
                         backend: Box::new(backend),
                         already_open: true,
                     },
                 );
-                self.virtual_active.insert(path.to_owned());
+                match sent {
+                    Ok(()) => {
+                        self.virtual_active.insert(path.to_owned());
+                    }
+                    Err(e) => {
+                        // The session is gone and dropped the backend: undo
+                        // the hiding so the pedal is not orphaned (R32).
+                        if let (Some(id), Some(c)) =
+                            (instance_id_from_path(path), self.coordinator.as_mut())
+                            && let Err(re) = c.release(&id)
+                        {
+                            self.toast(&re, true);
+                        }
+                        refuse(self, e.to_string().into());
+                    }
+                }
             }
             Err(e) => {
                 self.toast(&e, true);
@@ -1043,7 +1184,14 @@ impl State {
             return;
         };
         candidates.extend(c.ledger().entries.iter().map(|e| e.instance_path.clone()));
-        let problems = c.unhide_all(&candidates);
+        let defs = self.registry.definitions().to_vec();
+        let supported = move |id: &str| {
+            openpedal_windows::hidhide::vid_pid_from_instance_id(id).is_some_and(|(v, p)| {
+                defs.iter()
+                    .any(|d| d.matches.iter().any(|m| m.vid == v && m.pid == p))
+            })
+        };
+        let problems = c.unhide_all(&candidates, &supported);
         self.virtual_active.clear();
         for t in self.engine.telemetry() {
             let _ = self.engine.send(
@@ -1274,44 +1422,7 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         }
     });
     on!(on_calib_save, |s, to_profile| {
-        let Some(c) = s.calib.take() else { return };
-        let results = c.results.unwrap_or_default();
-        let Some(dev) = s.selected_device_id() else {
-            return;
-        };
-        let mut any_ok = false;
-        let mut device_calibs = None;
-        if let Some(ed) = s.editors.get_mut(&dev) {
-            for (axis, r) in &results {
-                let Ok(cal) = r else { continue };
-                any_ok = true;
-                if to_profile {
-                    let _ = ed.edit(*axis, |cfg| cfg.calibration = Some(*cal));
-                } else {
-                    ed.set_device_calibration(*axis, *cal);
-                }
-            }
-            if !to_profile {
-                device_calibs = Some(ed.device_calibrations().clone());
-            }
-        }
-        if let Some(dc) = device_calibs
-            && let Err(e) = dc.save(&s.paths, &dev)
-        {
-            s.toast(&e.to_string(), true);
-        }
-        s.push_configs(&dev);
-        if let Some(ui) = s.ui() {
-            ui.set_calib_open(false);
-            let st = ui.global::<Strings>();
-            let msg = if any_ok {
-                st.get_calib_saved()
-            } else {
-                st.get_calib_failed()
-            };
-            s.toast(&msg, !any_ok);
-        }
-        s.refresh_editor();
+        s.save_calibration(to_profile);
     });
 
     // profiles

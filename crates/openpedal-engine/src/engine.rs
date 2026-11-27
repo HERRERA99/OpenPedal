@@ -98,6 +98,10 @@ pub struct EngineOptions {
     pub retry_initial: Duration,
     /// Maximum retry delay.
     pub retry_max: Duration,
+    /// A session that ran at least this long counts as healthy: if it then
+    /// fails, retries start again from `retry_initial`. Shorter runs keep
+    /// the growing backoff (review R45).
+    pub healthy_after: Duration,
 }
 
 impl Default for EngineOptions {
@@ -107,6 +111,7 @@ impl Default for EngineOptions {
             publish_interval: Duration::from_millis(16),
             retry_initial: Duration::from_secs(1),
             retry_max: Duration::from_secs(10),
+            healthy_after: Duration::from_secs(30),
         }
     }
 }
@@ -244,6 +249,17 @@ impl Drop for Engine {
 struct Running {
     handle: JoinHandle<SessionState>,
     commands: Sender<SessionCommand>,
+    started: Instant,
+    next_backoff: Duration,
+}
+
+/// Delay before restarting a session that ended after running `ran_for`.
+fn backoff_after_exit(ran_for: Duration, next_backoff: Duration, opts: &EngineOptions) -> Duration {
+    if ran_for >= opts.healthy_after {
+        opts.retry_initial
+    } else {
+        next_backoff
+    }
 }
 
 struct Failed {
@@ -332,7 +348,8 @@ impl Supervisor {
             if self.present.contains(&path)
                 && let Some(info) = self.device_info(&path)
             {
-                self.schedule_retry(info, self.options.retry_initial);
+                let delay = backoff_after_exit(r.started.elapsed(), r.next_backoff, &self.options);
+                self.schedule_retry(info, delay);
             }
         }
         let now = Instant::now();
@@ -445,6 +462,8 @@ impl Supervisor {
             Running {
                 handle,
                 commands: ctx,
+                started: Instant::now(),
+                next_backoff,
             },
         );
         let _ = self.events.send(EngineEvent::DeviceArrived {
@@ -493,7 +512,22 @@ mod tests {
             publish_interval: Duration::from_millis(1),
             retry_initial: Duration::from_millis(20),
             retry_max: Duration::from_millis(80),
+            healthy_after: Duration::from_secs(30),
         }
+    }
+
+    #[test]
+    fn backoff_resets_only_after_a_healthy_run() {
+        let o = options();
+        let grown = Duration::from_millis(80);
+        assert_eq!(
+            backoff_after_exit(Duration::from_millis(5), grown, &o),
+            grown
+        );
+        assert_eq!(
+            backoff_after_exit(Duration::from_secs(31), grown, &o),
+            o.retry_initial
+        );
     }
 
     fn sim_info(path: &str) -> HidDeviceInfo {

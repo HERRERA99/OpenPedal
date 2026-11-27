@@ -27,6 +27,36 @@ All notable changes to this project are documented here. The format follows
 - Warning texts had poor contrast in the light theme.
 - The diagnostics button is now labelled "Save diagnostics" in both
   languages, matching what it does.
+- Fixes from Codex review round 4 (`docs/plan/v0.1.0-review-log.md`):
+  - When the virtual output fails or the session stops, the pedal is
+    un-hidden and virtual mode can be re-enabled (R32). A failed hand-over to
+    the session rolls the hiding back.
+  - Only one pedal set can use the virtual device at a time, and a vJoy
+    device already owned in this process counts as busy (R33).
+  - HidHide's inverted application list is detected and refused instead of
+    blinding OpenPedal (R34).
+  - Cloaking stays on while any virtual session needs it, including for
+    pedals the user had hidden before (R35).
+  - `--data-dir` no longer moves the recovery ledger for real hardware (R36).
+  - "Unhide all pedals" also finds supported pedals in HidHide's list that
+    are disconnected or were hidden by another copy (R37).
+  - Simulation mode uses its own data folders and never opens vJoy (R38).
+  - The calibration wizard really saves "Only this profile" (pinned as an
+    explicit override) and only reports success once the file is written;
+    on failure the wizard keeps its results (R39).
+  - `openpedal replay` uses the saved device calibration (`--data-dir`,
+    `--no-saved-calibration`) (R40).
+  - Undo/redo keeps calibration inheritance after the device default
+    changes (R41).
+  - A profile from a newer version that cannot be read no longer replaces
+    the active configuration, and it exports byte for byte (R43).
+  - vJoy is loaded from its registered install folder, and an unloadable
+    DLL is reported as such instead of "not installed" (R44).
+  - Session retries keep their backoff unless the session ran for 30 s (R45).
+
+### Known limitations
+- Identity is per model: two identical pedal sets share profiles and
+  calibration (R42, documented in `docs/configuration.md`).
 
 ## [0.1.0] – 2026-11-27
 

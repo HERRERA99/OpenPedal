@@ -63,6 +63,13 @@ pub enum Command {
         /// Optional profile TOML applied on top of the definition defaults.
         #[arg(long)]
         profile: Option<PathBuf>,
+        /// OpenPedal data root to read the device-default calibration from
+        /// (the app's `--data-dir`). Defaults to the standard location.
+        #[arg(long)]
+        data_dir: Option<PathBuf>,
+        /// Ignore the saved device-default calibration (use native ranges).
+        #[arg(long)]
+        no_saved_calibration: bool,
         /// Print at most this many rows.
         #[arg(long, default_value_t = 50)]
         limit: usize,
@@ -223,10 +230,15 @@ pub fn format_rows(rows: &[ReplayRow], limit: usize) -> String {
 }
 
 /// Loads a definition, recording and optional profile, then replays.
+///
+/// `calibration_root` is where the app stores device-default calibrations;
+/// with `None` the native ranges are used. Passing the app's root makes the
+/// replay resolve exactly like the app (review R40).
 pub fn replay_files(
     recording: &Path,
     device: &Path,
     profile: Option<&Path>,
+    calibration_root: Option<&openpedal_storage::Paths>,
 ) -> Result<Vec<ReplayRow>> {
     let def_text =
         std::fs::read_to_string(device).with_context(|| format!("reading {}", device.display()))?;
@@ -242,7 +254,12 @@ pub fn replay_files(
         }
         None => None,
     };
-    let configs = resolve(&def, profile.as_ref(), &DeviceCalibrations::default())?;
+    let calibrations = match calibration_root {
+        Some(paths) => DeviceCalibrations::load(paths, &def.id)
+            .with_context(|| format!("reading the saved calibration of {}", def.id))?,
+        None => DeviceCalibrations::default(),
+    };
+    let configs = resolve(&def, profile.as_ref(), &calibrations)?;
     replay(&rec, &def, &configs)
 }
 
@@ -383,7 +400,7 @@ mod tests {
 
     #[test]
     fn replay_synthetic_t3pm_fixture() {
-        let rows = replay_files(&fixture(), &t3pm_def(), None).unwrap();
+        let rows = replay_files(&fixture(), &t3pm_def(), None, None).unwrap();
         assert!(rows.len() >= 100, "{}", rows.len());
         // The fixture sweeps the brake from rest to full and back.
         let brake: Vec<f32> = rows
@@ -398,6 +415,35 @@ mod tests {
     }
 
     #[test]
+    fn replay_uses_saved_device_calibration() {
+        let d = tempfile::tempdir().unwrap();
+        let paths = openpedal_storage::Paths::at(d.path());
+        let plain = replay_files(&fixture(), &t3pm_def(), None, Some(&paths)).unwrap();
+        let native = replay_files(&fixture(), &t3pm_def(), None, None).unwrap();
+        assert_eq!(plain.len(), native.len(), "no saved file: same as native");
+        let mut dc = DeviceCalibrations::default();
+        // A narrow brake range saturates much earlier than the native one.
+        dc.axes.insert(
+            AxisId::Brake,
+            openpedal_core::Calibration { min: 0, max: 1000 },
+        );
+        dc.save(&paths, "thrustmaster-t3pm").unwrap();
+        let calibrated = replay_files(&fixture(), &t3pm_def(), None, Some(&paths)).unwrap();
+        let max_brake = |rows: &[ReplayRow]| {
+            rows.iter()
+                .filter_map(|r| r.axes.iter().find(|a| a.0 == AxisId::Brake).map(|a| a.2))
+                .fold(0.0f32, f32::max)
+        };
+        let saturated = |rows: &[ReplayRow]| {
+            rows.iter()
+                .filter(|r| r.axes.iter().any(|a| a.0 == AxisId::Brake && a.2 >= 1.0))
+                .count()
+        };
+        assert!(max_brake(&calibrated) >= 1.0);
+        assert!(saturated(&calibrated) > saturated(&native));
+    }
+
+    #[test]
     fn replay_with_profile_override() {
         let d = tempfile::tempdir().unwrap();
         let p = d.path().join("p.toml");
@@ -408,7 +454,7 @@ mod tests {
              [axes.throttle]\ninvert = true\ndeadzone = { lower = 0.0, upper = 0.0 }\n",
         )
         .unwrap();
-        let rows = replay_files(&fixture(), &t3pm_def(), Some(&p)).unwrap();
+        let rows = replay_files(&fixture(), &t3pm_def(), Some(&p), None).unwrap();
         let first = rows[0]
             .axes
             .iter()
@@ -417,7 +463,7 @@ mod tests {
         assert_eq!(first.2, 1.0, "throttle at rest reads 100 % when inverted");
         std::fs::write(&p, "schema_version = 1\nname = \"x\"\ndevice = \"other\"\ncreated = \"2026-01-01T00:00:00Z\"\nmodified = \"2026-01-01T00:00:00Z\"\n").unwrap();
         assert!(
-            replay_files(&fixture(), &t3pm_def(), Some(&p)).is_err(),
+            replay_files(&fixture(), &t3pm_def(), Some(&p), None).is_err(),
             "wrong device rejected"
         );
     }

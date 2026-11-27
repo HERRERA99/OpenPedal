@@ -47,6 +47,14 @@ impl<T: Clone + PartialEq> UndoStack<T> {
         Some(next)
     }
 
+    /// Applies `f` to every stored snapshot (undo and redo sides). Used to
+    /// rebase history when something outside the edits changes, such as an
+    /// inherited device calibration (review R41).
+    pub fn for_each_snapshot(&mut self, mut f: impl FnMut(&mut T)) {
+        self.past.iter_mut().for_each(&mut f);
+        self.future.iter_mut().for_each(&mut f);
+    }
+
     /// Whether undo is possible.
     pub fn can_undo(&self) -> bool {
         !self.past.is_empty()
@@ -101,5 +109,18 @@ mod tests {
         let mut z = UndoStack::new(0);
         z.record(1);
         assert!(z.can_undo(), "capacity is at least 1");
+    }
+
+    #[test]
+    fn for_each_snapshot_touches_both_sides() {
+        let mut u = UndoStack::new(10);
+        u.record(1);
+        u.record(2);
+        let cur = u.undo(3).unwrap(); // past [1], future [3]
+        assert_eq!(cur, 2);
+        u.for_each_snapshot(|v| *v *= 10);
+        assert_eq!(u.redo(2), Some(30));
+        assert_eq!(u.undo(30), Some(2));
+        assert_eq!(u.undo(2), Some(10));
     }
 }

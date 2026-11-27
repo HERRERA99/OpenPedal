@@ -64,6 +64,38 @@ impl Paths {
         }
     }
 
+    /// The canonical recovery-state directory
+    /// (`%LOCALAPPDATA%\OpenPedal\state`, review R22/R36).
+    pub fn canonical_state_dir() -> Result<PathBuf, StorageError> {
+        let (_, local) = base_dirs()?;
+        Ok(local.join(APP_DIR).join("state"))
+    }
+
+    /// Same layout with recovery state in `state_dir`. Real-hardware runs
+    /// with a custom data directory use the canonical state directory, so a
+    /// pedal hidden by that run is still restored by a normal launch
+    /// (review R36).
+    #[must_use]
+    pub fn with_state_dir(mut self, state_dir: impl AsRef<Path>) -> Self {
+        self.state = state_dir.as_ref().to_path_buf();
+        self
+    }
+
+    /// Separate per-user locations for simulation mode
+    /// (`%APPDATA%\OpenPedal\simulator`, `%LOCALAPPDATA%\OpenPedal\simulator`),
+    /// so a simulator running next to the real app never shares settings,
+    /// profiles or recovery state with it (review R38).
+    pub fn simulator() -> Result<Self, StorageError> {
+        let (roaming, local) = base_dirs()?;
+        let local = local.join(APP_DIR).join("simulator");
+        Ok(Self {
+            data: roaming.join(APP_DIR).join("simulator"),
+            state: local.join("state"),
+            local,
+            portable: false,
+        })
+    }
+
     /// Resolves the standard locations: portable if [`PORTABLE_FLAG`] exists
     /// next to the running executable, otherwise per-user directories.
     pub fn resolve() -> Result<Self, StorageError> {
@@ -214,6 +246,31 @@ mod tests {
         assert_eq!(
             p.profiles_dir("x").unwrap(),
             appdata.join("OpenPedal").join("profiles").join("x")
+        );
+    }
+
+    #[test]
+    fn custom_root_can_keep_canonical_state() {
+        let p = Paths::at(r"C:\x").with_state_dir(r"C:\canon\state");
+        assert_eq!(p.data_dir(), Path::new(r"C:\x\data"));
+        assert_eq!(
+            p.ledger_file(),
+            Path::new(r"C:\canon\state\hidden-devices.toml")
+        );
+    }
+
+    #[test]
+    fn simulator_paths_are_separate_from_the_real_app() {
+        let real = Paths::resolve().unwrap();
+        let sim = Paths::simulator().unwrap();
+        assert_ne!(real.settings_file(), sim.settings_file());
+        assert_ne!(real.ledger_file(), sim.ledger_file());
+        assert!(sim.data_dir().ends_with(r"OpenPedal\simulator"));
+        assert_eq!(
+            Paths::canonical_state_dir()
+                .unwrap()
+                .join("hidden-devices.toml"),
+            real.ledger_file()
         );
     }
 }

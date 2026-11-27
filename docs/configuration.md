@@ -57,8 +57,11 @@ Rules:
   0.005 and never decrease in y. Floors and ceilings go in `output`.
 - Imports are validated against the target device's definition: same device
   id, only that device's axes, and valid resolved values.
-- Each physical unit is identified by its USB serial when one exists. When it
-  does not, the profile applies to every unit of that model.
+- **v0.1: identity is per model.** Profiles, device-default calibrations and
+  live configuration are keyed by the definition's device id, so two
+  identical pedal sets share them (calibrating one also changes the other).
+  Planned: a physical-device key of model plus USB serial when the device
+  reports one, falling back to the model (review R42).
 
 ## Versioning and migrations
 

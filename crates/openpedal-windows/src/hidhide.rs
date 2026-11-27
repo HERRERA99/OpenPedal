@@ -1,7 +1,7 @@
 //! HidHide control through `HidHideCLI.exe`.
 //!
 //! The CLI flags used here (`--cloak-on/off/state`, `--dev-hide/unhide/list`,
-//! `--app-reg/list`) follow the HidHide documentation but have **not been
+//! `--app-reg/list`, `--inv-state`) follow the HidHide documentation but have **not been
 //! verified against a real installation yet** (open question; see
 //! `docs/open-questions.md`). They are isolated in [`Command`] so a fix is a
 //! one-line change, and output parsing is lenient.
@@ -29,6 +29,8 @@ pub enum Command {
     AppReg(PathBuf),
     /// List allowed applications.
     AppList,
+    /// Query whether the application list is inverted.
+    InvState,
 }
 
 impl Command {
@@ -44,6 +46,7 @@ impl Command {
             Command::DevList => vec!["--dev-list".into()],
             Command::AppReg(p) => vec!["--app-reg".into(), p.to_string_lossy().into_owned()],
             Command::AppList => vec!["--app-list".into()],
+            Command::InvState => vec!["--inv-state".into()],
         }
     }
 }
@@ -69,6 +72,18 @@ pub fn instance_id_from_path(path: &str) -> Option<String> {
     }
 }
 
+/// USB vendor and product id from a HidHide instance id
+/// (`HID\VID_044F&PID_B10A\...`). Case-insensitive.
+pub fn vid_pid_from_instance_id(id: &str) -> Option<(u16, u16)> {
+    let up = id.to_ascii_uppercase();
+    let hex_after = |tag: &str| -> Option<u16> {
+        let start = up.find(tag)? + tag.len();
+        let digits = up.get(start..start + 4)?;
+        u16::from_str_radix(digits, 16).ok()
+    };
+    Some((hex_after("VID_")?, hex_after("PID_")?))
+}
+
 /// Extracts values from CLI list output.
 ///
 /// Accepts lines that are bare values, quoted values, or re-entrant
@@ -89,10 +104,19 @@ pub fn parse_list(output: &str) -> Vec<String> {
 
 /// Parses `--cloak-state` output. Returns `None` if not recognizable.
 pub fn parse_cloak_state(output: &str) -> Option<bool> {
+    parse_on_off(output, "--cloak-on", "--cloak-off")
+}
+
+/// Parses `--inv-state` output. Returns `None` if not recognizable.
+pub fn parse_inv_state(output: &str) -> Option<bool> {
+    parse_on_off(output, "--inv-on", "--inv-off")
+}
+
+fn parse_on_off(output: &str, on_flag: &str, off_flag: &str) -> Option<bool> {
     let o = output.to_ascii_lowercase();
-    if o.contains("--cloak-on") || o.contains("enabled") || o.trim() == "on" {
+    if o.contains(on_flag) || o.contains("enabled") || o.trim() == "on" {
         Some(true)
-    } else if o.contains("--cloak-off") || o.contains("disabled") || o.trim() == "off" {
+    } else if o.contains(off_flag) || o.contains("disabled") || o.trim() == "off" {
         Some(false)
     } else {
         None
@@ -203,7 +227,31 @@ impl<R: Runner> HidHide<R> {
     }
 
     /// Ensures `exe` is on the allow-list (no-op if already listed).
+    ///
+    /// Refuses when HidHide's application list is *inverted*: then the list
+    /// names the applications that may **not** see hidden devices, so
+    /// registering OpenPedal would blind it while games keep access (review
+    /// R34). If the state cannot be read (older CLI), registration proceeds
+    /// and a warning is logged.
     pub fn ensure_app_allowed(&self, exe: &Path) -> Result<(), WindowsError> {
+        match self
+            .runner
+            .run(&Command::InvState)
+            .map(|o| parse_inv_state(&o))
+        {
+            Ok(Some(true)) => {
+                return Err(WindowsError::Unsupported(
+                    "HidHide's application list is inverted (\"inverse application \
+                     list\" in the HidHide configuration). Turn that option off to use \
+                     OpenPedal's virtual output."
+                        .into(),
+                ));
+            }
+            Ok(Some(false)) => {}
+            Ok(None) | Err(_) => {
+                tracing::warn!("HidHide inverse-list state unknown; assuming normal mode");
+            }
+        }
         let wanted = exe.to_string_lossy().to_ascii_lowercase();
         let listed = parse_list(&self.runner.run(&Command::AppList)?);
         if listed.iter().any(|a| a.to_ascii_lowercase() == wanted) {
@@ -251,6 +299,60 @@ mod tests {
                 None => Ok(String::new()),
             }
         }
+    }
+
+    #[test]
+    fn parses_vid_pid_from_instance_ids() {
+        assert_eq!(
+            vid_pid_from_instance_id(r"HID\VID_044F&PID_B10A\7&2D1B&0&0000"),
+            Some((0x044F, 0xB10A))
+        );
+        assert_eq!(
+            vid_pid_from_instance_id(r"hid\vid_1209&pid_0001&col01\1"),
+            Some((0x1209, 0x0001))
+        );
+        assert_eq!(vid_pid_from_instance_id(r"HID\VID_04\1"), None);
+        assert_eq!(vid_pid_from_instance_id(r"USB\ROOT_HUB30\4"), None);
+        assert_eq!(vid_pid_from_instance_id(r"HID\VID_ZZZZ&PID_0001\1"), None);
+    }
+
+    #[test]
+    fn parses_inv_state() {
+        assert_eq!(parse_inv_state("--inv-on"), Some(true));
+        assert_eq!(parse_inv_state("--inv-off\r\n"), Some(false));
+        assert_eq!(
+            parse_inv_state("Inverse application list: disabled"),
+            Some(false)
+        );
+        assert_eq!(parse_inv_state("???"), None);
+    }
+
+    #[test]
+    fn inverted_application_list_is_refused() {
+        let r = FakeRunner::default().respond(Command::InvState, Ok("--inv-on"));
+        let hh = HidHide::new(r);
+        let err = hh.ensure_app_allowed(Path::new(r"C:\op.exe")).unwrap_err();
+        assert!(matches!(err, WindowsError::Unsupported(_)));
+        assert!(
+            !hh.runner
+                .log()
+                .iter()
+                .any(|c| matches!(c, Command::AppReg(_))),
+            "must not register in inverse mode"
+        );
+    }
+
+    #[test]
+    fn unknown_inverse_state_still_registers() {
+        let r = FakeRunner::default().respond(Command::InvState, Err("unknown option"));
+        let hh = HidHide::new(r);
+        hh.ensure_app_allowed(Path::new(r"C:\op.exe")).unwrap();
+        assert!(
+            hh.runner
+                .log()
+                .iter()
+                .any(|c| matches!(c, Command::AppReg(_)))
+        );
     }
 
     #[test]

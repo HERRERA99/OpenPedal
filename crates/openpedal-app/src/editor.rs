@@ -190,25 +190,50 @@ impl DeviceEditor {
         self.saved = self.current.clone();
     }
 
-    /// Replaces the device-default calibration of `axis`. Axes whose
-    /// calibration is inherited (no profile override) follow immediately.
+    /// Replaces the device-default calibration of `axis`. Wherever the axis
+    /// inherits its calibration (no profile override) the new default is
+    /// used immediately, including in the undo/redo history, so undoing an
+    /// unrelated edit cannot resurrect the old default as an override
+    /// (review R41).
     pub fn set_device_calibration(&mut self, axis: AxisId, cal: Calibration) {
-        let inherited = self
+        let old_base = self.base(axis).calibration;
+        let pinned = self
             .profile
             .axes
             .get(&axis)
             .and_then(|o| o.calibration)
-            .is_none()
-            && self.current.get(&axis).and_then(|c| c.calibration) == self.base(axis).calibration;
+            .is_some();
         self.device_calibs.axes.insert(axis, cal);
-        if inherited {
-            if let Some(c) = self.current.get_mut(&axis) {
-                c.calibration = Some(cal);
-            }
-            if let Some(c) = self.saved.get_mut(&axis) {
-                c.calibration = Some(cal);
-            }
+        if pinned {
+            return;
         }
+        let rebase = |m: &mut BTreeMap<AxisId, AxisConfig>| {
+            if let Some(c) = m.get_mut(&axis)
+                && c.calibration == old_base
+            {
+                c.calibration = Some(cal);
+            }
+        };
+        rebase(&mut self.current);
+        rebase(&mut self.saved);
+        self.undo.for_each_snapshot(rebase);
+    }
+
+    /// Sets a profile-only calibration for `axis` that stays an explicit
+    /// override when saved, even if it equals the device default (the user
+    /// chose "only this profile", review R39). Returns whether the axis exists.
+    pub fn pin_calibration(&mut self, axis: AxisId, cal: Calibration) -> bool {
+        let Some(cfg) = self.current.get(&axis) else {
+            return false;
+        };
+        let mut new = cfg.clone();
+        new.calibration = Some(cal);
+        if new != *cfg {
+            self.undo.record(self.current.clone());
+            self.current.insert(axis, new);
+        }
+        self.profile.axes.entry(axis).or_default().calibration = Some(cal);
+        true
     }
 }
 
@@ -388,5 +413,48 @@ deadzone = { lower = 0.03, upper = 0.03 }
         assert!(!e.is_read_only());
         assert_eq!(e.configs().len(), 2);
         assert_eq!(e.base(AxisId::Brake).deadzone.lower, 0.03);
+    }
+
+    #[test]
+    fn undo_after_device_calibration_change_keeps_inheritance() {
+        // Review R41: edit while inheriting C1, change the device default to
+        // C2, undo the edit: calibration must be C2 and still inherited.
+        let c1 = Calibration { min: 100, max: 900 };
+        let c2 = Calibration { min: 50, max: 1000 };
+        let mut dc = DeviceCalibrations::default();
+        dc.axes.insert(AxisId::Brake, c1);
+        let mut ed = DeviceEditor::new(def(), dc, None, Profile::new("p", "acme"), false).unwrap();
+        ed.edit(AxisId::Brake, |c| c.invert = true).unwrap();
+        ed.set_device_calibration(AxisId::Brake, c2);
+        assert!(ed.undo());
+        assert_eq!(ed.config(AxisId::Brake).unwrap().calibration, Some(c2));
+        let p = ed.build_profile();
+        assert!(
+            p.axes
+                .get(&AxisId::Brake)
+                .and_then(|o| o.calibration)
+                .is_none(),
+            "still inherited"
+        );
+        assert!(ed.redo());
+        assert_eq!(ed.config(AxisId::Brake).unwrap().calibration, Some(c2));
+    }
+
+    #[test]
+    fn pinned_calibration_is_saved_even_when_equal_to_default() {
+        let c1 = Calibration { min: 100, max: 900 };
+        let mut dc = DeviceCalibrations::default();
+        dc.axes.insert(AxisId::Brake, c1);
+        let mut ed = DeviceEditor::new(def(), dc, None, Profile::new("p", "acme"), false).unwrap();
+        assert!(ed.pin_calibration(AxisId::Brake, c1));
+        let p = ed.build_profile();
+        assert_eq!(
+            p.axes.get(&AxisId::Brake).and_then(|o| o.calibration),
+            Some(c1)
+        );
+        // A later device default no longer applies to the pinned axis.
+        ed.set_device_calibration(AxisId::Brake, Calibration { min: 0, max: 1023 });
+        assert_eq!(ed.config(AxisId::Brake).unwrap().calibration, Some(c1));
+        assert!(!ed.pin_calibration(AxisId::Clutch, c1) || ed.config(AxisId::Clutch).is_some());
     }
 }
