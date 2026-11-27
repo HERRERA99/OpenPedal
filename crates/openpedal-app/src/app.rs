@@ -37,6 +37,7 @@ use crate::editor::DeviceEditor;
 use crate::options::Options;
 use crate::tray::{self, CloseAction, Tray, TrayAction, TrayTexts};
 use crate::viewmodel;
+use crate::wizard::{self, Step};
 use crate::{AppWindow, AxisLive, CalibRow, CurvePoint, DeviceCard, ProfileRow, Strings};
 
 const TICK: Duration = Duration::from_millis(16);
@@ -107,6 +108,10 @@ struct State {
     tray_pause_shown: Option<(bool, bool)>,
     /// Driver installation running in the background, if any.
     install: Option<InstallJob>,
+    /// Current step of the first-run wizard, when it is open.
+    wizard: Option<Step>,
+    /// A calibration was saved while the wizard was open.
+    wizard_calibrated: bool,
 }
 
 /// Messages from the installation thread.
@@ -205,6 +210,8 @@ pub fn run(opts: &Options, paths: Paths) -> Result<()> {
         paused: BTreeSet::new(),
         tray_pause_shown: None,
         install: None,
+        wizard: None,
+        wizard_calibrated: false,
     }));
     state.borrow().refresh_deps_ui();
     if !startup_problems.is_empty() {
@@ -278,6 +285,12 @@ pub fn run(opts: &Options, paths: Paths) -> Result<()> {
             }
             slint::CloseRequestResponse::HideWindow
         });
+    }
+    if wizard::show_on_start(
+        state.borrow().settings.first_run_done,
+        opts.screenshot.is_some(),
+    ) {
+        state.borrow_mut().open_wizard();
     }
     let minimized =
         opts.screenshot.is_none() && (opts.minimized || state.borrow().settings.start_minimized);
@@ -496,6 +509,143 @@ impl State {
     }
 
     // ---------------- periodic update ----------------
+
+    // ---------------- first-run wizard ----------------
+
+    fn wizard_facts(&self) -> wizard::Facts {
+        wizard::Facts {
+            device_found: self.hub_model.row_count() > 0,
+            drivers_ready: self.simulated || self.deps.virtual_ready(),
+            installing: self.install.is_some(),
+            calibrating: self.calib.is_some(),
+        }
+    }
+
+    /// Opens the wizard at its first step.
+    fn open_wizard(&mut self) {
+        self.wizard = Some(Step::Welcome);
+        self.wizard_calibrated = false;
+        if let Some(ui) = self.ui() {
+            ui.set_wizard_open(true);
+            self.refresh_wizard(&ui);
+        }
+    }
+
+    /// Pushes the wizard state to the UI (called every tick while open).
+    fn refresh_wizard(&self, ui: &AppWindow) {
+        let Some(step) = self.wizard else { return };
+        let f = self.wizard_facts();
+        ui.set_wizard_step(step.index());
+        ui.set_wizard_can_next(wizard::can_advance(step, f));
+        ui.set_wizard_device_found(f.device_found);
+        ui.set_wizard_drivers_ready(f.drivers_ready);
+        ui.set_wizard_calibrated(self.wizard_calibrated);
+        // Show the selected pedal set, or the first one found.
+        let card = self
+            .selected
+            .as_ref()
+            .and_then(|p| self.hub_model.iter().find(|c| c.path.as_str() == p))
+            .or_else(|| self.hub_model.row_data(0));
+        if step == Step::Pedals {
+            if let Some(c) = card {
+                ui.set_wizard_device_name(c.name.clone());
+                ui.set_wizard_axes(c.axes.clone());
+            } else {
+                ui.set_wizard_axes(ModelRc::default());
+            }
+        }
+    }
+
+    fn wizard_next(&mut self) {
+        let Some(step) = self.wizard else { return };
+        let f = self.wizard_facts();
+        match wizard::next(step, f) {
+            Some(n) => {
+                if n != step
+                    && n == Step::Output
+                    && let Some(ui) = self.ui()
+                {
+                    ui.set_wizard_use_virtual(wizard::default_virtual(f));
+                }
+                // Leaving the pedals step: edit the pedal set that was found.
+                if step == Step::Pedals
+                    && self.selected.is_none()
+                    && let Some(c) = self.hub_model.row_data(0)
+                {
+                    self.select_device(c.path.to_string());
+                }
+                self.wizard = Some(n);
+            }
+            None => self.finish_wizard(),
+        }
+        if let Some(ui) = self.ui() {
+            self.refresh_wizard(&ui);
+        }
+    }
+
+    fn wizard_back(&mut self) {
+        if let Some(step) = self.wizard {
+            self.wizard = Some(wizard::back(step, self.wizard_facts()));
+            if let Some(ui) = self.ui() {
+                self.refresh_wizard(&ui);
+            }
+        }
+    }
+
+    /// Completes the wizard: applies the output choice and never shows it
+    /// again at start-up.
+    fn finish_wizard(&mut self) {
+        let use_virtual = self.ui().is_some_and(|ui| ui.get_wizard_use_virtual());
+        if use_virtual && self.wizard_facts().drivers_ready && !self.simulated {
+            if self.selected.is_none()
+                && let Some(c) = self.hub_model.row_data(0)
+            {
+                self.select_device(c.path.to_string());
+            }
+            if let Some(ui) = self.ui() {
+                ui.set_backend_index(1);
+            }
+            self.set_backend(1);
+        }
+        self.close_wizard();
+    }
+
+    fn close_wizard(&mut self) {
+        self.wizard = None;
+        if !self.settings.first_run_done {
+            self.settings.first_run_done = true;
+            self.save_settings();
+        }
+        if let Some(ui) = self.ui() {
+            ui.set_wizard_open(false);
+        }
+    }
+
+    /// Starts the calibration dialog for the selected pedal set.
+    fn start_calibration(&mut self) {
+        if self.selected.is_none()
+            && let Some(c) = self.hub_model.row_data(0)
+        {
+            self.select_device(c.path.to_string());
+        }
+        if let Some(path) = self.selected.clone()
+            && self
+                .engine
+                .send(&path, SessionCommand::StartCalibration(Vec::new()))
+                .is_ok()
+        {
+            self.calib = Some(Calib {
+                path,
+                results: None,
+            });
+            if let Some(ui) = self.ui() {
+                ui.set_calib_step(0);
+                ui.set_calib_rows(ModelRc::default());
+                ui.set_calib_can_finish(false);
+                ui.set_calib_open(true);
+            }
+        }
+    }
 
     // ---------------- driver installation ----------------
 
@@ -729,6 +879,7 @@ impl State {
         let Some(ui) = self.ui() else { return };
         self.handle_tray(&ui);
         self.poll_install(&ui);
+        self.refresh_wizard(&ui);
         let all = self.engine.telemetry();
         // Hub
         let cards: Vec<DeviceCard> = all
@@ -1256,6 +1407,7 @@ impl State {
         };
         self.push_configs(&unit);
         if saved {
+            self.wizard_calibrated |= self.wizard.is_some();
             close(self);
             let msg = self
                 .ui()
@@ -1653,22 +1805,22 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
 
     // calibration
     on!(on_calib_start, |s| {
-        if let Some(path) = s.selected.clone()
-            && s.engine
-                .send(&path, SessionCommand::StartCalibration(Vec::new()))
-                .is_ok()
-        {
-            s.calib = Some(Calib {
-                path,
-                results: None,
-            });
-            if let Some(ui) = s.ui() {
-                ui.set_calib_step(0);
-                ui.set_calib_rows(ModelRc::default());
-                ui.set_calib_can_finish(false);
-                ui.set_calib_open(true);
-            }
-        }
+        s.start_calibration();
+    });
+    on!(on_wizard_next, |s| {
+        s.wizard_next();
+    });
+    on!(on_wizard_back, |s| {
+        s.wizard_back();
+    });
+    on!(on_wizard_skip, |s| {
+        s.close_wizard();
+    });
+    on!(on_wizard_calibrate, |s| {
+        s.start_calibration();
+    });
+    on!(on_open_wizard, |s| {
+        s.open_wizard();
     });
     on!(on_calib_finish, |s| {
         if let Some(c) = &s.calib {

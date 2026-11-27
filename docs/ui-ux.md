@@ -81,23 +81,26 @@ Windows, start minimized to the tray, update check (opt-in), log level, and
 
 ## First-run flow
 
+Implemented as a five-step modal wizard (`crates/openpedal-app/src/wizard.rs`
+for the step logic). It opens on the first launch
+(`settings.first_run_done`) and again from *Settings → Run the setup wizard*:
+
 ```mermaid
-flowchart TD
-    A[Launch] --> B{Pedals detected?}
-    B -- no --> C[Device Hub empty state]
-    C --> B
-    B -- yes --> D[Welcome: 'T3PM found']
-    D --> E[Calibration wizard]
-    E --> F{Output backend ready?}
-    F -- on-device supported --> G[Write to pedal, with confirmation]
-    F -- virtual needed --> H[Setup: explain + install vJoy/HidHide with consent]
-    H --> I[Hide physical pedal, create virtual device]
-    G --> J[Pedal Editor with default profile]
-    I --> J
+flowchart LR
+    W[1 Welcome] --> P[2 Pedals: wait for a supported set, live bars]
+    P --> D[3 Drivers: vJoy + HidHide, one-click install]
+    D --> C[4 Calibrate: opens the calibration dialog]
+    C --> O[5 Output: virtual on if the drivers are ready]
+    O --> E[Editor / Device Hub]
 ```
 
-The user can skip setup at any point and keep working in **Monitor only**
-mode.
+- *Next* waits on the pedals step until a supported set is connected, and
+  is disabled while an install or calibration runs.
+- The drivers step reuses the in-app installer (ADR-0014), with progress.
+- *Finish* with "Use the virtual output" activates it for the selected pedal
+  set and saves that preference.
+- *Skip setup* is always available. The user then keeps working in
+  **Monitor only** mode, and the wizard does not open again at start-up.
 
 ## Tray
 

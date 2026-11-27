@@ -317,7 +317,8 @@ impl Supervisor {
                 self.present.insert(info.path.clone());
                 if let Some(def) = self.registry.find(&info).cloned() {
                     self.start_session(&info, &def, self.options.retry_initial);
-                } else if info.is_game_controller() {
+                } else if info.is_game_controller() && !info.is_vjoy() {
+                    // vJoy is our own output, not an unsupported pedal.
                     lock(&self.shared).unsupported.push(info);
                 }
             }

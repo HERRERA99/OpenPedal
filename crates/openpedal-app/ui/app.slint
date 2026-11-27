@@ -150,6 +150,22 @@ export component AppWindow inherits Window {
     callback set-start-minimized(bool);
     callback copy-diagnostics();
 
+    // ---------- first-run wizard ----------
+    in-out property <bool> wizard-open;
+    in property <int> wizard-step;
+    in property <bool> wizard-can-next: true;
+    in property <bool> wizard-device-found;
+    in property <string> wizard-device-name;
+    in property <[AxisLive]> wizard-axes;
+    in property <bool> wizard-drivers-ready;
+    in property <bool> wizard-calibrated;
+    in-out property <bool> wizard-use-virtual;
+    callback wizard-next();
+    callback wizard-back();
+    callback wizard-skip();
+    callback wizard-calibrate();
+    callback open-wizard();
+
     // Theme index: 0 = dark, 1 = light, 2 = follow Windows.
     function apply-theme() {
         Theme.dark = root.theme-index == 0 || (root.theme-index == 2 && root.system-dark);
@@ -541,7 +557,7 @@ export component AppWindow inherits Window {
                 alignment: start;
                 Title { text: @tr("Settings"); }
                 Card {
-                    height: 280px;
+                    height: 330px;
                     VerticalLayout {
                         padding: 20px;
                         spacing: 14px;
@@ -565,6 +581,7 @@ export component AppWindow inherits Window {
                         }
                         Switch { text: @tr("Start with Windows"); checked <=> root.start-with-windows; toggled => { root.set-autostart(self.checked); } }
                         Switch { text: @tr("Start minimized"); checked <=> root.start-minimized; toggled => { root.set-start-minimized(self.checked); } }
+                        Button { text: @tr("Run the setup wizard"); clicked => { root.open-wizard(); } }
                         Button { text: @tr("Save diagnostics"); clicked => { root.copy-diagnostics(); } }
                     }
                 }
@@ -582,6 +599,144 @@ export component AppWindow inherits Window {
                 border-width: 1px;
                 border-color: Theme.border;
                 toast-text := Text { text: root.toast; color: root.toast-error ? #ffffff : Theme.text; horizontal-alignment: center; vertical-alignment: center; }
+            }
+
+            // ---- first-run setup wizard (drawn under the calibration dialog) ----
+            if root.wizard-open: Rectangle {
+                background: #000000aa;
+                TouchArea { }
+                Card {
+                    width: min(parent.width - 40px, 640px);
+                    height: min(parent.height - 40px, 500px);
+                    VerticalLayout {
+                        padding: 26px;
+                        spacing: 14px;
+                        HorizontalLayout {
+                            Title { text: @tr("Set up OpenPedal"); horizontal-stretch: 1; }
+                            Muted { text: @tr("Step {0} of {1}", root.wizard-step + 1, 5); vertical-alignment: center; }
+                        }
+                        HorizontalLayout {
+                            spacing: 6px;
+                            for i in 5: Rectangle {
+                                height: 4px;
+                                border-radius: 2px;
+                                background: i <= root.wizard-step ? Theme.accent : Theme.surface-alt;
+                            }
+                        }
+
+                        // 0. welcome
+                        if root.wizard-step == 0: VerticalLayout {
+                            spacing: 10px;
+                            Body { text: @tr("OpenPedal lets you calibrate your pedals and shape their response, and makes games see the result."); wrap: word-wrap; }
+                            Body { text: @tr("In four short steps we will: find your pedals, install the two drivers games need (vJoy and HidHide), calibrate, and turn the output on."); wrap: word-wrap; }
+                            Muted { text: @tr("You can skip any step and come back later from Settings."); }
+                        }
+
+                        // 1. pedals
+                        if root.wizard-step == 1: VerticalLayout {
+                            spacing: 10px;
+                            if !root.wizard-device-found: VerticalLayout {
+                                spacing: 8px;
+                                Body { text: @tr("Waiting for your pedals… Plug them in (for the T3PM, through the T.RJ12 USB adapter)."); wrap: word-wrap; }
+                                Muted { text: @tr("Supported pedals appear here automatically."); }
+                            }
+                            if root.wizard-device-found: VerticalLayout {
+                                spacing: 8px;
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    alignment: start;
+                                    Text { text: "●"; color: Theme.ok; vertical-alignment: center; }
+                                    Body { text: @tr("Found: {}", root.wizard-device-name); font-weight: 600; }
+                                }
+                                Muted { text: @tr("Press each pedal: its bar should move."); }
+                                for a in root.wizard-axes: HorizontalLayout {
+                                    spacing: 12px;
+                                    Text { text: a.name; color: a.color; width: 90px; font-weight: 600; vertical-alignment: center; }
+                                    LiveBar { value: a.output; fill: a.color; horizontal-stretch: 1; y: 4px; }
+                                    Text { text: a.output-text; color: Theme.text; width: 54px; horizontal-alignment: right; vertical-alignment: center; }
+                                }
+                            }
+                        }
+
+                        // 2. drivers
+                        if root.wizard-step == 2: VerticalLayout {
+                            spacing: 10px;
+                            Body { text: @tr("Games read a virtual joystick (vJoy) with your tuned pedals, while HidHide hides the physical ones so they are not read twice."); wrap: word-wrap; }
+                            for row in [
+                                { name: "vJoy", status: root.vjoy-status, ok: root.vjoy-ok, which: 0 },
+                                { name: "HidHide", status: root.hidhide-status, ok: root.hidhide-ok, which: 1 },
+                            ]: HorizontalLayout {
+                                spacing: 10px;
+                                height: 40px;
+                                Text { text: "●"; color: row.ok ? Theme.ok : Theme.danger; vertical-alignment: center; }
+                                Body { text: row.name + " — " + row.status; vertical-alignment: center; horizontal-stretch: 1; }
+                                if !row.ok: Button {
+                                    text: @tr("Install…");
+                                    primary: true;
+                                    enabled: !root.install-busy;
+                                    clicked => { root.install-driver(row.which); }
+                                }
+                            }
+                            if root.install-busy: VerticalLayout {
+                                spacing: 6px;
+                                Body { text: root.install-text; }
+                                if root.install-progress >= 0: LiveBar { value: root.install-progress; fill: Theme.accent; }
+                            }
+                            Muted { text: @tr("Without them OpenPedal still works in “Monitor only” mode: you see and tune the pedals, but games read them unprocessed."); wrap: word-wrap; }
+                        }
+
+                        // 3. calibration
+                        if root.wizard-step == 3: VerticalLayout {
+                            spacing: 10px;
+                            Body { text: @tr("Calibration measures the real travel of each pedal, so 0 % and 100 % match your feet. It takes about 20 seconds."); wrap: word-wrap; }
+                            HorizontalLayout {
+                                alignment: start;
+                                Button {
+                                    text: @tr("Calibrate now");
+                                    primary: !root.wizard-calibrated;
+                                    enabled: root.wizard-device-found;
+                                    clicked => { root.wizard-calibrate(); }
+                                }
+                            }
+                            if root.wizard-calibrated: HorizontalLayout {
+                                spacing: 8px;
+                                alignment: start;
+                                Text { text: "●"; color: Theme.ok; vertical-alignment: center; }
+                                Body { text: @tr("Calibration saved."); }
+                            }
+                            if !root.wizard-device-found: Muted { text: @tr("Connect your pedals to calibrate them."); }
+                        }
+
+                        // 4. output
+                        if root.wizard-step == 4: VerticalLayout {
+                            spacing: 10px;
+                            if root.wizard-drivers-ready: VerticalLayout {
+                                spacing: 10px;
+                                Body { text: @tr("Everything is ready. Turn on the virtual output so games see your tuned pedals."); wrap: word-wrap; }
+                                Switch { text: @tr("Use the virtual output"); checked <=> root.wizard-use-virtual; }
+                                Muted { text: @tr("In the game, assign the axes of “vJoy Device”, not of the pedals."); wrap: word-wrap; }
+                            }
+                            if !root.wizard-drivers-ready: VerticalLayout {
+                                spacing: 10px;
+                                Body { text: @tr("OpenPedal will start in “Monitor only” mode. Install the drivers from “Setup & drivers” whenever you want games to see your tuned pedals."); wrap: word-wrap; }
+                            }
+                        }
+
+                        Rectangle { vertical-stretch: 1; }
+                        HorizontalLayout {
+                            spacing: 8px;
+                            Button { text: @tr("Skip setup"); clicked => { root.wizard-skip(); } }
+                            Rectangle { horizontal-stretch: 1; }
+                            if root.wizard-step > 0: Button { text: @tr("Back"); enabled: !root.install-busy; clicked => { root.wizard-back(); } }
+                            Button {
+                                text: root.wizard-step == 4 ? @tr("Finish") : @tr("Next");
+                                primary: true;
+                                enabled: root.wizard-can-next;
+                                clicked => { root.wizard-next(); }
+                            }
+                        }
+                    }
+                }
             }
 
             // ---- calibration wizard ----

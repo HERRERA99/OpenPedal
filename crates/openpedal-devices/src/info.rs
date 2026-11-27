@@ -68,6 +68,12 @@ impl HidDeviceInfo {
     pub fn is_game_controller(&self) -> bool {
         self.usage_page == 0x01 && matches!(self.usage, 0x04 | 0x05 | 0x08)
     }
+
+    /// Whether this is the vJoy virtual joystick (`1234:BEAD`), i.e.
+    /// OpenPedal's own output, which must not be listed as a pedal.
+    pub fn is_vjoy(&self) -> bool {
+        self.vendor_id == 0x1234 && self.product_id == 0xBEAD
+    }
 }
 
 #[cfg(test)]
@@ -126,5 +132,19 @@ mod tests {
         // No room left for a serial.
         let long_id = "a".repeat(63);
         assert_eq!(i.unit_key(&long_id), long_id);
+    }
+
+    #[test]
+    fn recognizes_vjoy() {
+        let mut i = HidDeviceInfo {
+            vendor_id: 0x1234,
+            product_id: 0xBEAD,
+            usage_page: 1,
+            usage: 4,
+            ..Default::default()
+        };
+        assert!(i.is_vjoy() && i.is_game_controller());
+        i.product_id = 0xBEAE;
+        assert!(!i.is_vjoy());
     }
 }

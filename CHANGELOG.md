@@ -31,6 +31,9 @@ All notable changes to this project are documented here. The format follows
   clutch = Slider, inverted, 50 Hz) and is no longer a placeholder. The
   synthetic fixture is replaced by an anonymized real capture with a golden
   test.
+- **First-run setup wizard**: welcome → pedals (live bars) → drivers
+  (one-click install) → calibration → output. It opens on the first launch
+  and from Settings, and can be skipped.
 - **One-click driver install** (ADR-0014): "Install…" on the Setup page
   downloads the pinned official vJoy 2.2.2.0 / HidHide 1.5.230 installer,
   checks its size, SHA-256 and Authenticode signer, then opens the official
@@ -40,6 +43,7 @@ All notable changes to this project are documented here. The format follows
   `probe` shows USB serial numbers.
 
 ### Fixed
+- vJoy (OpenPedal's own output) was listed as an unsupported game controller.
 - A saved light theme was ignored at start-up.
 - After a language switch, texts formatted in Rust stayed in the old language.
 - The profile delete confirmation was English-only and showed the file name

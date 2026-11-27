@@ -53,9 +53,25 @@ note below still needs a human check.
 the first click on an item. Check with a real mouse. If it reproduces, it is
 upstream in Slint.
 
+### 2026-11-27 · real T3PM + vJoy 2.2.2.0 + HidHide 1.5.230 · first-run wizard
+
+| # | Check | Result |
+| --- | --- | --- |
+| W1 | Wizard opens on first launch (fresh data folder) | ✔ |
+| W2 | Pedals step finds "Thrustmaster T3PM" with live bars | ✔ (layout of the "Found" line fixed afterwards) |
+| W3 | Drivers step shows vJoy 2.2.2.0 and HidHide 1.5.230 as installed | ✔ |
+| W4 | "Calibrate now" opens the calibration dialog on top; *Next* disabled meanwhile | ✔ |
+| W5 | Output step defaults to virtual; *Finish* activates it ("Virtual device active (vJoy)") | ✔ |
+| V1 | HidHide after activation: cloaking on, T3PM blacklisted, OpenPedal on the allow-list, ledger `hidden` | ✔ |
+| V2 | Other programs (the CLI) no longer see the T3PM, only vJoy | ✔ |
+| V3 | vJoy reflects the pedals: Z (throttle) and Rz (brake) 1 → 32768 | ✔ (Y/clutch not exercised) |
+| V4 | Forced close (`taskkill /F`) leaves the pedal hidden; the next start recovers it (cloaking off, list and ledger empty) and then re-activates the saved virtual preference | ✔ |
+| V5 | Switching to "Monitor only" un-hides the pedal and turns cloaking off | ✔ |
+| V6 | vJoy listed as an "unsupported controller" on the hub | ✖ → fixed (`HidDeviceInfo::is_vjoy`) |
+
 ## Still to cover with hardware
 
-- Virtual output on → play → off, forced close → recovery at start-up
-  (ADR-0011).
 - Close-to-tray while virtual output is active (item 25).
-- The real T3PM through the calibration wizard.
+- The clutch through vJoy (Y axis).
+- A full calibration of the real T3PM through the wizard.
+- An actual game session with the vJoy axes bound.

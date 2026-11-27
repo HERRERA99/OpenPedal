@@ -291,12 +291,108 @@ msgid "Start minimized"
 msgstr "Iniciar minimizado"
 
 msgctxt "AppWindow"
+msgid "Run the setup wizard"
+msgstr "Abrir el asistente de configuración"
+
+msgctxt "AppWindow"
 msgid "Save diagnostics"
 msgstr "Guardar diagnóstico"
 
 msgctxt "AppWindow"
 msgid "OpenPedal is free software (MIT OR Apache-2.0). Made with Slint."
 msgstr "OpenPedal es software libre (MIT OR Apache-2.0). Hecho con Slint."
+
+msgctxt "AppWindow"
+msgid "Set up OpenPedal"
+msgstr "Configurar OpenPedal"
+
+msgctxt "AppWindow"
+msgid "Step {0} of {1}"
+msgstr "Paso {0} de {1}"
+
+msgctxt "AppWindow"
+msgid "OpenPedal lets you calibrate your pedals and shape their response, and makes games see the result."
+msgstr "OpenPedal te permite calibrar tus pedales y ajustar su respuesta, y hace que los juegos vean el resultado."
+
+msgctxt "AppWindow"
+msgid "In four short steps we will: find your pedals, install the two drivers games need (vJoy and HidHide), calibrate, and turn the output on."
+msgstr "En cuatro pasos cortos: detectaremos tus pedales, instalaremos los dos drivers que necesitan los juegos (vJoy y HidHide), calibraremos y activaremos la salida."
+
+msgctxt "AppWindow"
+msgid "You can skip any step and come back later from Settings."
+msgstr "Puedes saltarte cualquier paso y volver más tarde desde Ajustes."
+
+msgctxt "AppWindow"
+msgid "Waiting for your pedals… Plug them in (for the T3PM, through the T.RJ12 USB adapter)."
+msgstr "Esperando a tus pedales… Conéctalos (el T3PM, mediante el adaptador T.RJ12 USB)."
+
+msgctxt "AppWindow"
+msgid "Supported pedals appear here automatically."
+msgstr "Los pedales compatibles aparecen aquí automáticamente."
+
+msgctxt "AppWindow"
+msgid "Found: {}"
+msgstr "Encontrado: {}"
+
+msgctxt "AppWindow"
+msgid "Press each pedal: its bar should move."
+msgstr "Pisa cada pedal: su barra debería moverse."
+
+msgctxt "AppWindow"
+msgid "Games read a virtual joystick (vJoy) with your tuned pedals, while HidHide hides the physical ones so they are not read twice."
+msgstr "Los juegos leen un joystick virtual (vJoy) con tus pedales ajustados, y HidHide oculta los físicos para que no se lean dos veces."
+
+msgctxt "AppWindow"
+msgid "Without them OpenPedal still works in “Monitor only” mode: you see and tune the pedals, but games read them unprocessed."
+msgstr "Sin ellos OpenPedal funciona en modo «Solo monitorizar»: ves y ajustas los pedales, pero los juegos los leen sin procesar."
+
+msgctxt "AppWindow"
+msgid "Calibration measures the real travel of each pedal, so 0 % and 100 % match your feet. It takes about 20 seconds."
+msgstr "La calibración mide el recorrido real de cada pedal para que el 0 % y el 100 % coincidan con tus pies. Tarda unos 20 segundos."
+
+msgctxt "AppWindow"
+msgid "Calibrate now"
+msgstr "Calibrar ahora"
+
+msgctxt "AppWindow"
+msgid "Calibration saved."
+msgstr "Calibración guardada."
+
+msgctxt "AppWindow"
+msgid "Connect your pedals to calibrate them."
+msgstr "Conecta tus pedales para calibrarlos."
+
+msgctxt "AppWindow"
+msgid "Everything is ready. Turn on the virtual output so games see your tuned pedals."
+msgstr "Todo listo. Activa la salida virtual para que los juegos vean tus pedales ajustados."
+
+msgctxt "AppWindow"
+msgid "Use the virtual output"
+msgstr "Usar la salida virtual"
+
+msgctxt "AppWindow"
+msgid "In the game, assign the axes of “vJoy Device”, not of the pedals."
+msgstr "En el juego, asigna los ejes de «vJoy Device», no los de los pedales."
+
+msgctxt "AppWindow"
+msgid "OpenPedal will start in “Monitor only” mode. Install the drivers from “Setup & drivers” whenever you want games to see your tuned pedals."
+msgstr "OpenPedal empezará en modo «Solo monitorizar». Instala los drivers desde «Instalación y drivers» cuando quieras que los juegos vean tus pedales ajustados."
+
+msgctxt "AppWindow"
+msgid "Skip setup"
+msgstr "Omitir configuración"
+
+msgctxt "AppWindow"
+msgid "Back"
+msgstr "Atrás"
+
+msgctxt "AppWindow"
+msgid "Finish"
+msgstr "Terminar"
+
+msgctxt "AppWindow"
+msgid "Next"
+msgstr "Siguiente"
 
 msgctxt "AppWindow"
 msgid "Calibration"
@@ -313,10 +409,6 @@ msgstr "Calibración medida. ¿Dónde quieres guardarla?"
 msgctxt "AppWindow"
 msgid "Cancel"
 msgstr "Cancelar"
-
-msgctxt "AppWindow"
-msgid "Finish"
-msgstr "Terminar"
 
 msgctxt "AppWindow"
 msgid "Discard"

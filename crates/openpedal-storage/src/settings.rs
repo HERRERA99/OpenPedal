@@ -81,6 +81,8 @@ pub struct Settings {
     pub log_level: String,
     /// Whether the one-time "still running in the tray" notice was shown.
     pub tray_notice_shown: bool,
+    /// Whether the first-run setup wizard was completed or skipped.
+    pub first_run_done: bool,
     /// Set when the file was written by a newer version; such settings are
     /// used but never saved back (review R24).
     #[serde(skip)]
@@ -99,6 +101,7 @@ impl Default for Settings {
             backends: BTreeMap::new(),
             log_level: "info".into(),
             tray_notice_shown: false,
+            first_run_done: false,
             read_only: false,
         }
     }

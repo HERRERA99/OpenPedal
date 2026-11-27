@@ -13,6 +13,7 @@ mod screenshot;
 mod tray;
 mod undo;
 mod viewmodel;
+mod wizard;
 
 use anyhow::{Context, Result};
 
