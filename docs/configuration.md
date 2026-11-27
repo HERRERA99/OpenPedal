@@ -6,13 +6,17 @@
 | --- | --- |
 | Profiles | `%APPDATA%\OpenPedal\profiles\<device-id>\<profile-slug>.toml` |
 | App settings | `%APPDATA%\OpenPedal\settings.toml` |
-| Hidden-device ledger | `%APPDATA%\OpenPedal\state\hidden-devices.toml` |
+| Device-default calibrations | `%APPDATA%\OpenPedal\calibration\<device-id>.toml` |
+| User device definitions | `%APPDATA%\OpenPedal\devices\*.toml` |
+| Hidden-device ledger | `%LOCALAPPDATA%\OpenPedal\state\hidden-devices.toml` (also in portable mode, ADR-0011) |
 | Logs | `%LOCALAPPDATA%\OpenPedal\logs\` |
 | Backups (before migrations or firmware writes) | `%APPDATA%\OpenPedal\backups\` |
 
-The directories are resolved with the `directories` crate. A **portable mode**
-is also available: if `portable.flag` sits next to the exe, everything is stored
-next to the exe instead.
+The base folders come from `directories::BaseDirs`. A **portable mode** is
+also available: if `portable.flag` sits next to the exe, data is stored in
+`<exe dir>\OpenPedalData`. The recovery ledger stays in `%LOCALAPPDATA%`, so
+every copy of OpenPedal run by the same user shares it. Device ids are
+validated before they are used in any path.
 
 ## Profile format
 
@@ -23,34 +27,36 @@ TOML, chosen because it is human-readable and editable and diff-friendly
 schema_version = 1
 name = "ACC - GT3"
 device = "thrustmaster-t3pm"
-created = 2026-11-27T15:00:00Z
-modified = 2026-11-27T15:00:00Z
+created = "2026-11-27T15:00:00Z"
+modified = "2026-11-27T15:00:00Z"
 notes = "Soft brake start for trail braking"
 
+# Every axis section and every field is optional: only what the user changed
+# is stored ("overrides"). The rest is inherited.
 [axes.throttle]
-calibration = { min = 812, max = 64210 }
-invert = false
 deadzone = { lower = 0.02, upper = 0.01 }
-curve = { kind = "linear" }
-output = { min = 0.0, max = 1.0 }
-smoothing = { kind = "none" }
 
 [axes.brake]
-calibration = { min = 1033, max = 61877 }
+calibration = { min = 1033, max = 61877 }   # profile-specific calibration
 deadzone = { lower = 0.03, upper = 0.04 }
 curve = { kind = "points", points = [[0.0,0.0],[0.3,0.15],[0.7,0.6],[1.0,1.0]] }
 output = { min = 0.0, max = 0.92 }
-
-[axes.clutch]
-calibration = { min = 900, max = 63000 }
+smoothing = { kind = "ema", alpha = 0.5 }
 ```
 
 Rules:
-- Missing fields fall back to the defaults from the device definition, then to
-  core defaults.
-- Calibration is stored **per profile** but can be shared. Settings can mark one
-  calibration as "device default", and other profiles inherit it unless they
-  override it. This saves users from recalibrating once per profile.
+- Each field resolves to the profile override, then the device definition's
+  default for that axis, then the core default (`storage::resolve`).
+- Calibration resolves to the profile override, then the **device-default
+  calibration** (`calibration/<device-id>.toml`, written by the wizard's
+  "Device default" button), then the native range. Users calibrate once and
+  every profile inherits it.
+- The editor saves only what changed (`AxisOverride::from_edit`), so later
+  changes to device defaults still reach untouched fields.
+- Curve points must start at (0,0), end at (1,1), increase in x by at least
+  0.005 and never decrease in y. Floors and ceilings go in `output`.
+- Imports are validated against the target device's definition: same device
+  id, only that device's axes, and valid resolved values.
 - Each physical unit is identified by its USB serial when one exists. When it
   does not, the profile applies to every unit of that model.
 

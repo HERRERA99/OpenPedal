@@ -14,6 +14,7 @@ jobs:
           components: rustfmt, clippy
       - uses: Swatinem/rust-cache@v2
       - run: cargo fmt --all -- --check
+      - run: python -I tools/check_translations.py
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
   msrv:

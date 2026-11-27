@@ -43,10 +43,12 @@ bits = 16
 
 [capabilities]
 on_device_calibration = "unknown"  # yes | no | unknown → decided in M0
-polling_rate_hz = "unknown"
+# polling_rate_hz = 500            # integer, omit while unknown
 
+# Defaults per axis: any AxisConfig field except `calibration`
+# (calibration belongs to the physical unit, not the model).
 [defaults.brake]
-curve = { preset = "brake-soft-start" }
+curve = { kind = "preset", name = "brake-soft-start" }
 deadzone = { lower = 0.03, upper = 0.03 }
 ```
 

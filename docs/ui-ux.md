@@ -68,8 +68,8 @@ A modal, step-by-step flow:
 ### 5. Setup & drivers
 - A checklist of required components (vJoy, HidHide), each showing ✔
   installed / ✖ missing / ⚠ outdated. Each item has a "why do I need this?"
-  explanation and an **Install** button that runs the official installer
-  through a UAC prompt.
+  explanation and a **Download…** button that opens the official release page
+  (v0.1; an installer flow with consent is planned for 1.0, see ADR-0010).
 - Pedal hiding status, plus an emergency **"Unhide all pedals"** button.
 
 ### 6. Settings
@@ -96,7 +96,7 @@ flowchart TD
 The user can skip setup at any point and keep working in **Monitor only**
 mode.
 
-## Tray
+## Tray (planned for v0.2, not in v0.1)
 
 Closing the window minimizes the app to the tray while a virtual backend is
 active, and a one-time notification explains why. The tray menu offers: open,

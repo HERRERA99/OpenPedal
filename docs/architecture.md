@@ -26,7 +26,7 @@ flowchart LR
         CORE[openpedal-core<br/>pipeline, curves, profiles]
     end
     ENG[openpedal-engine<br/>real-time loop, hotplug]
-    UI[openpedal-app<br/>Slint UI, tray, i18n]
+    UI[openpedal-app<br/>Slint UI, i18n]
     GAME[Games]
 
     P -- HID reports --> HID --> ENG
@@ -152,7 +152,7 @@ sequenceDiagram
     HP->>IO: DeviceArrived(info) → spawn session
     loop every input report
         IO->>IO: read() → decode() → pipeline.process() → backend.write()
-        IO-->>UI: telemetry (latest-value triple buffer, ~60 Hz sampling)
+        IO-->>UI: telemetry (LatestSlot, ~60 Hz)
     end
     UI->>IO: Command::ApplyProfile / StartCalibration / SetBackend (crossbeam channel)
     HP->>IO: DeviceRemoved → graceful stop
@@ -163,19 +163,25 @@ sequenceDiagram
   normal" priority.
 - **Commands** from the UI go over a bounded `crossbeam-channel` and are checked
   between reports, so the thread never blocks.
-- **Telemetry** goes back to the UI through a lock-free *latest-value* slot
-  (triple buffer). The UI samples it at its frame rate, so the real-time thread
-  is never back-pressured.
-- **Hotplug** comes from `RegisterDeviceNotification` (Win32) and triggers
-  re-enumeration through the registry.
+- **Telemetry** goes back to the UI through a *latest-value* slot
+  (`LatestSlot`). The real-time thread publishes with `try_lock`, so it never
+  blocks; if the UI happens to be reading, that update is skipped. The UI
+  samples the slot at its frame rate.
+- **Hotplug** works by **polling** enumeration every second (`HotplugWatcher`),
+  instead of `RegisterDeviceNotification`, so it is fully testable through the
+  `HidBackend` trait. Because a fast replug can be missed between polls, the
+  supervisor also **retries** sessions that ended in error while their device
+  is still present, with backoff from 1 s up to 10 s (review R07).
 - **No async runtime** on the hot path. Plain threads keep latency predictable.
   If async is needed later, it is limited to non-real-time work such as update
   checks.
 
 ### Device session state machine
 
-`Detected → Initializing → Running(backend) ⇄ Calibrating → Stopped`, with
-`Error(reason)` reachable from any state and recovery on replug.
+`Running ⇄ Calibrating → Stopped`, with `Error(reason)` reachable from any
+state. The supervisor restarts errored sessions while the device is still
+present. Output-backend failures do not end a session: it falls back to
+monitor-only and emits `BackendFailed`.
 
 ## 7. Persistence (`openpedal-storage`)
 
@@ -187,15 +193,19 @@ migrated on load. See [configuration.md](configuration.md) and
 
 - Detects vJoy and HidHide: installed or not, which version, and whether the
   driver service is running.
-- Guided installation, always after explicit consent. It shows what will be
-  installed and why, then runs the official signed installers elevated
-  through a UAC prompt. See [ADR-0008](adr/0008-dependency-installation.md).
+- **v0.1:** the Setup page opens the official download pages and installs
+  nothing itself ([ADR-0010](adr/0010-v01-driver-setup-via-official-pages.md)).
+  Consent-based installation ([ADR-0008](adr/0008-dependency-installation.md))
+  is the 1.0 target.
 - Configures HidHide: hides the physical pedal and whitelists the OpenPedal
   executable.
 - **Fail-safe:** on clean exit, crash recovery or uninstall, OpenPedal
   un-hides the pedals it hid, so a pedal is never left "invisible". A
-  persistent "hidden devices" ledger in storage makes this possible.
-- Launch at startup (registry `Run` key) and single-instance guard.
+  persistent ledger and the `VirtualOutputCoordinator` in `openpedal-engine`
+  make this possible, including ownership of HidHide's global cloaking flag
+  ([ADR-0011](adr/0011-hardware-recovery-and-single-instance.md)).
+- Launch at startup (registry `Run` key) and a machine-wide single-instance
+  mutex (`Global\OpenPedal.HardwareOwner`).
 
 ## 9. UI (`openpedal-app`)
 

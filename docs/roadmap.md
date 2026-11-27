@@ -1,5 +1,10 @@
 # Roadmap
 
+> **Status (v0.1.0, 2026-11-27):** M1, M2 and most of M3/M4 are implemented
+> and tested without hardware. Pending: M0 (real T3PM capture), real
+> vJoy/HidHide validation, tray icon, MSI installer, code signing. See
+> `CHANGELOG.md`.
+
 | Milestone | Goal | Exit criteria |
 | --- | --- | --- |
 | **M0 – Discovery spike** | Understand the T3PM on the wire | `openpedal-cli probe/record` working. VID/PID, report descriptor, axis mapping and polling rate captured for each connection mode. Feature reports analyzed. ADR-0004 confirmed or amended |
