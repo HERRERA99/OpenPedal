@@ -9,6 +9,7 @@ mod app;
 mod curve_edit;
 mod editor;
 mod options;
+mod pedal_setup;
 mod screenshot;
 mod tray;
 #[cfg(test)]
@@ -26,7 +27,8 @@ mod ui {
 }
 pub use ui::{
     AppWindow, AxisLive, CalibRow, CalibState, CurvePoint, DeviceCard, EditorState, HubState,
-    PrefsState, ProfileRow, ProfilesState, SetupState, Strings, UpdateState, WizardState,
+    OtherDevice, PedalSetupState, PrefsState, ProfileRow, ProfilesState, SetupRow, SetupState,
+    Strings, UpdateState, WizardState,
 };
 
 fn main() -> Result<()> {

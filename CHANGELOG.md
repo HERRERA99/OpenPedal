@@ -5,7 +5,22 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] – 2026-11-28
+
+Use OpenPedal with any USB pedal set, and a website to download it.
+
 ### Added
+- **Pedal setup: use any USB pedal set.** Devices without a definition are
+  listed on the Devices page under "Other controllers", with a **Set up as
+  pedals…** button. The dialog asks you to press the throttle, brake and
+  clutch in turn, finds the axis each one moves (and whether it rests high),
+  and saves an unverified definition in your data folder. The engine uses
+  it at once, without a restart. **Set up again** on the device's card
+  replaces it. Nothing is written to the device.
+- **Catalogue of 23 known USB pedal sets** (`devices/catalog.toml`, from the
+  community simracing hwdb): Fanatec CSL / CSL Elite, Heusinkveld Sprint /
+  Ultimate, Asetek Invicta / Forte, Cammus, Simsonn, Leo Bodnar pedal
+  controllers, Thrustmaster T-LCM and more appear by name.
 - **Website** at <https://herrera99.github.io/OpenPedal/> (`site/`, deployed
   to GitHub Pages). It has an interactive pedal and response-curve demo
   that uses the app's own curve maths, live download links for the latest

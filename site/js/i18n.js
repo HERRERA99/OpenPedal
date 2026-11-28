@@ -72,8 +72,8 @@ export const ES = {
   'f.upd.d': 'Actualización automática opcional desde GitHub Releases. Cada manifiesto va firmado con Ed25519 y se comprueba.',
   'f.tray.t': 'Vive en la bandeja',
   'f.tray.d': 'Cambia de perfil o pausa la salida virtual sin abrir la ventana. Se inicia con Windows si quieres.',
-  'f.dev.t': 'Tus pedales, los siguientes',
-  'f.dev.d': 'El Thrustmaster T3PM está verificado con hardware real. Los pedales nuevos se describen en un archivo TOML corto, y la CLI los graba y reproduce para que cualquiera pueda añadir soporte.',
+  'f.dev.t': 'Cualquier pedal USB',
+  'f.dev.d': 'El Thrustmaster T3PM está verificado con hardware real. Para cualquier otro juego de pedales USB, la configuración de pedales te pide pisar cada pedal y aprende qué eje es cada uno. Reconoce 23 modelos populares por su nombre, y también funcionan pedales caseros.',
 
   'how.eyebrow': 'Cómo funciona',
   'how.title': 'Una señal limpia desde tu pie hasta el juego.',
@@ -116,7 +116,7 @@ export const ES = {
   'dl.f1t': 'Windows 10 u 11 de 64 bits',
   'dl.f1d': 'Se instala solo para tu usuario, sin permisos de administrador.',
   'dl.f2t': 'Pedales compatibles',
-  'dl.f2d': 'Thrustmaster T3PM (con su adaptador USB T.RJ12). Más mediante TOML.',
+  'dl.f2d': 'Thrustmaster T3PM (verificado) y cualquier juego de pedales USB mediante la configuración de pedales de la app: Fanatec, Heusinkveld, Asetek, Cammus, Simsonn, Leo Bodnar y más.',
   'dl.f3t': 'Sobre el aviso de Windows',
   'dl.f3d': 'Las versiones aún no están firmadas, así que SmartScreen puede avisarte. Elige “Más información → Ejecutar de todas formas”, o compara antes el archivo con SHA256SUMS.',
 
@@ -130,8 +130,8 @@ export const ES = {
   'faq.a3': 'El procesado tarda bastante menos de un milisegundo (p99) en un hilo de tiempo real propio. Solo el suavizado opcional añade latencia, y la app te dice cuánta.',
   'faq.q4': '¿Por qué Windows avisa del instalador?',
   'faq.a4': 'Porque las versiones aún no están firmadas. El instalador y el ZIP los compila GitHub Actions a partir del código público, y cada versión publica sus hashes SHA-256.',
-  'faq.q5': 'Mis pedales no son compatibles. ¿Puedo añadirlos?',
-  'faq.a5': 'Sí. Un juego de pedales se describe en un archivo TOML corto, y openpedal-cli puede sondearlo, grabarlo y reproducirlo. Consulta CONTRIBUTING.md en GitHub.',
+  'faq.q5': '¿Funcionarán mis pedales?',
+  'faq.a5': 'Si se conectan al PC por USB, lo más probable es que sí. Abre «Configurar como pedales…» en la página Dispositivos y pisa cada pedal una vez: OpenPedal aprende los ejes y guarda el resultado. Los pedales que se conectan a una base de volante aún no son compatibles. Para que los tuyos sean compatibles oficialmente, consulta CONTRIBUTING.md en GitHub.',
   'faq.q6': '¿Qué pasa con los pedales si OpenPedal se cierra de golpe?',
   'faq.a6': 'Vuelven. Los pedales ocultos se restauran al salir de la app, en el siguiente arranque tras un fallo o con “Mostrar todos los pedales” en Instalación y drivers.',
 

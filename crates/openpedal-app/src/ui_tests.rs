@@ -358,3 +358,155 @@ fn controls_expose_accessibility_actions_and_hit_areas() {
         }
     }
 }
+
+/// Clicks every `Button` and returns the callbacks that fired, in order.
+fn clicked_callbacks(
+    ui: &AppWindow,
+    log: &std::rc::Rc<std::cell::RefCell<Vec<String>>>,
+) -> Vec<String> {
+    log.borrow_mut().clear();
+    for b in ElementHandle::find_by_element_type_name(ui, "Button") {
+        b.mock_single_click(slint::platform::PointerEventButton::Left);
+    }
+    log.borrow().clone()
+}
+
+fn record(log: &std::rc::Rc<std::cell::RefCell<Vec<String>>>, name: &str) -> impl Fn() + 'static {
+    let log = log.clone();
+    let name = name.to_owned();
+    move || log.borrow_mut().push(name.clone())
+}
+
+/// Devices page: every other controller offers the pedal setup, and only
+/// cards of devices set up that way offer to run it again.
+#[test]
+fn other_controllers_offer_the_pedal_setup() {
+    i_slint_backend_testing::init_no_event_loop();
+    let ui = AppWindow::new().expect("AppWindow");
+    ui.window()
+        .set_size(slint::LogicalSize::new(1280.0, 1400.0));
+    ui.set_page(0);
+    let log = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let l = log.clone();
+    ui.global::<crate::HubState>()
+        .on_setup_pedals(move |p| l.borrow_mut().push(format!("setup {p}")));
+    let l = log.clone();
+    ui.global::<crate::HubState>()
+        .on_open_device(move |p| l.borrow_mut().push(format!("open {p}")));
+    let others = vec![
+        crate::OtherDevice {
+            path: "csl".into(),
+            name: "Fanatec CSL Pedals".into(),
+            ids: "0EB7:6205".into(),
+            known: true,
+        },
+        crate::OtherDevice {
+            path: "pad".into(),
+            name: "Gamepad".into(),
+            ids: "045E:028E".into(),
+            known: false,
+        },
+    ];
+    ui.set_other_devices(ModelRc::from(std::rc::Rc::new(VecModel::from(others))));
+    let card = |path: &str, learned: bool| crate::DeviceCard {
+        path: path.into(),
+        name: path.into(),
+        status: "Running".into(),
+        healthy: true,
+        backend: String::new().into(),
+        placeholder: learned,
+        learned,
+        axes: ModelRc::default(),
+    };
+    ui.set_devices(ModelRc::from(std::rc::Rc::new(VecModel::from(vec![
+        card("t3pm", false),
+        card("diy", true),
+    ]))));
+    let mut fired = clicked_callbacks(&ui, &log);
+    fired.sort();
+    assert_eq!(
+        fired,
+        [
+            "open diy",
+            "open t3pm",
+            "setup csl",
+            "setup diy",
+            "setup pad"
+        ]
+    );
+}
+
+fn open_setup(
+    step: i32,
+    can_next: bool,
+    can_skip: bool,
+    detected: &str,
+) -> (AppWindow, std::rc::Rc<std::cell::RefCell<Vec<String>>>) {
+    let ui = AppWindow::new().expect("AppWindow");
+    ui.window().set_size(slint::LogicalSize::new(1024.0, 680.0));
+    let log = std::rc::Rc::new(std::cell::RefCell::new(Vec::new()));
+    let st = ui.global::<crate::PedalSetupState>();
+    st.on_next(record(&log, "next"));
+    st.on_back(record(&log, "back"));
+    st.on_skip(record(&log, "skip"));
+    st.on_redo(record(&log, "redo"));
+    st.on_cancel(record(&log, "cancel"));
+    st.on_save(record(&log, "save"));
+    st.set_device_name("Fanatec CSL Pedals".into());
+    st.set_step(step);
+    st.set_can_next(can_next);
+    st.set_can_skip(can_skip);
+    st.set_detected(detected.into());
+    st.set_open(true);
+    (ui, log)
+}
+
+/// The pedal setup dialog shows the right actions for each step, disables
+/// "Next" until the pedal is detected and keeps its footer on screen at the
+/// minimum window size.
+#[test]
+fn pedal_setup_dialog_actions_follow_the_step() {
+    i_slint_backend_testing::init_no_event_loop();
+    let (ui, log) = open_setup(0, true, false, "");
+    assert_eq!(clicked_callbacks(&ui, &log), ["cancel", "next"]);
+    assert!(
+        lowest_button(&ui) <= 680.0,
+        "footer: {}",
+        lowest_button(&ui)
+    );
+
+    let (ui, log) = open_setup(2, false, true, "");
+    assert_eq!(
+        clicked_callbacks(&ui, &log),
+        ["cancel", "back", "skip"],
+        "Next is disabled while waiting"
+    );
+
+    let (ui, log) = open_setup(2, true, true, "Rz");
+    assert_eq!(
+        clicked_callbacks(&ui, &log),
+        ["cancel", "back", "redo", "skip", "next"]
+    );
+
+    let (ui, log) = open_setup(4, true, false, "");
+    let rows = vec![crate::SetupRow {
+        name: "Brake".into(),
+        color: slint::Color::from_rgb_u8(255, 59, 59),
+        axis: "Z".into(),
+        inverted: true,
+    }];
+    ui.global::<crate::PedalSetupState>()
+        .set_rows(ModelRc::from(std::rc::Rc::new(VecModel::from(rows))));
+    assert_eq!(clicked_callbacks(&ui, &log), ["cancel", "back", "save"]);
+    assert!(
+        lowest_button(&ui) <= 680.0,
+        "footer: {}",
+        lowest_button(&ui)
+    );
+
+    // A read error leaves only Cancel.
+    let (ui, log) = open_setup(2, false, true, "");
+    ui.global::<crate::PedalSetupState>()
+        .set_error("device disconnected".into());
+    assert_eq!(clicked_callbacks(&ui, &log), ["cancel"]);
+}

@@ -14,7 +14,27 @@ export struct DeviceCard {
     healthy: bool,
     backend: string,
     placeholder: bool,
+    // Definition written by the pedal setup: offer "Set up again".
+    learned: bool,
     axes: [AxisLive],
+}
+
+// A connected controller without a device definition.
+export struct OtherDevice {
+    path: string,
+    name: string,
+    // "VID:PID"
+    ids: string,
+    // In the catalogue of known pedal sets (devices/catalog.toml).
+    known: bool,
+}
+
+// One learned pedal on the pedal setup summary.
+export struct SetupRow {
+    name: string,
+    color: color,
+    axis: string,
+    inverted: bool,
 }
 
 export struct CalibRow {
@@ -51,8 +71,10 @@ export global ShellState {
 
 export global HubState {
     in-out property <[DeviceCard]> devices;
-    in-out property <[string]> other-devices;
+    in-out property <[OtherDevice]> other-devices;
     callback open-device(string);
+    // Opens the pedal setup for a device path.
+    callback setup-pedals(string);
 }
 
 export global EditorState {
@@ -191,4 +213,28 @@ export global WizardState {
     callback wizard-skip();
     callback wizard-calibrate();
     callback open-wizard();
+}
+
+// Pedal setup (docs/device-support.md): learn which axis is which pedal on
+// a device that has no definition. Steps: 0 intro, 1 throttle, 2 brake,
+// 3 clutch, 4 summary.
+export global PedalSetupState {
+    in-out property <bool> open;
+    in-out property <int> step;
+    in-out property <string> device-name;
+    in-out property <bool> known;
+    // Live movement of the pedal asked for (0..1).
+    in-out property <float> level;
+    // Axis detected in this step ("Rz"), empty while waiting.
+    in-out property <string> detected;
+    in-out property <bool> can-next;
+    in-out property <bool> can-skip;
+    in-out property <[SetupRow]> rows;
+    in-out property <string> error;
+    callback next();
+    callback back();
+    callback skip();
+    callback redo();
+    callback cancel();
+    callback save();
 }

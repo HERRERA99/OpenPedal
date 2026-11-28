@@ -14,6 +14,8 @@ use anyhow::Result;
 use openpedal_core::{
     AxisConfig, AxisId, BackendPreference, Calibration, CalibrationError, Preset, ResponseCurve,
 };
+use openpedal_devices::catalog::PedalCatalog;
+use openpedal_devices::learn::is_learned_id;
 use openpedal_devices::{DeviceDefinition, DeviceRegistry, HidDeviceInfo};
 use openpedal_engine::{
     ConfigProvider, DeviceTelemetry, Engine, EngineEvent, EngineOptions, HidHideControl,
@@ -36,12 +38,14 @@ use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 use crate::curve_edit;
 use crate::editor::DeviceEditor;
 use crate::options::Options;
+use crate::pedal_setup::{PedalSetup, SetupView};
 use crate::tray::{self, CloseAction, Tray, TrayAction, TrayTexts};
 use crate::viewmodel;
 use crate::wizard::{self, Step};
 use crate::{
     AppWindow, AxisLive, CalibRow, CalibState, CurvePoint, DeviceCard, EditorState, HubState,
-    PrefsState, ProfileRow, ProfilesState, SetupState, Strings, UpdateState, WizardState,
+    OtherDevice, PedalSetupState, PrefsState, ProfileRow, ProfilesState, SetupRow, SetupState,
+    Strings, UpdateState, WizardState,
 };
 
 const TICK: Duration = Duration::from_millis(16);
@@ -87,7 +91,13 @@ struct Calib {
 struct State {
     ui: slint::Weak<AppWindow>,
     engine: Engine,
+    /// HID backend shared with the engine (the pedal setup opens devices).
+    hid: Arc<dyn HidBackend>,
     registry: DeviceRegistry,
+    /// Known pedal sets, to name devices without a definition.
+    catalog: PedalCatalog,
+    /// Open pedal setup dialog, if any.
+    pedal_setup: Option<PedalSetup>,
     paths: Paths,
     store: ProfileStore,
     settings: Settings,
@@ -184,7 +194,12 @@ pub fn run(opts: &Options, paths: Paths) -> Result<()> {
     } else {
         Arc::new(HidApiBackend::new()?)
     };
-    let engine = Engine::start(hid, registry.clone(), provider, EngineOptions::default());
+    let engine = Engine::start(
+        hid.clone(),
+        registry.clone(),
+        provider,
+        EngineOptions::default(),
+    );
 
     let ui = AppWindow::new()?;
     select_language(settings.language);
@@ -209,7 +224,10 @@ pub fn run(opts: &Options, paths: Paths) -> Result<()> {
     let state = Rc::new(RefCell::new(State {
         ui: ui.as_weak(),
         engine,
+        hid,
         registry,
+        catalog: PedalCatalog::builtin(),
+        pedal_setup: None,
         paths,
         store,
         settings,
@@ -515,6 +533,103 @@ fn sync_model<T: Clone + 'static>(model: &VecModel<T>, rows: Vec<T>) {
 impl State {
     fn ui(&self) -> Option<AppWindow> {
         self.ui.upgrade()
+    }
+
+    /// Opens the pedal setup for a device without a definition, or one set
+    /// up before (docs/device-support.md).
+    fn open_pedal_setup(&mut self, path: &str) {
+        let info = self
+            .engine
+            .unsupported_devices()
+            .into_iter()
+            .find(|d| d.path == path)
+            .or_else(|| self.engine.device_info(path));
+        let Some(info) = info else { return };
+        match PedalSetup::start(self.hid.as_ref(), &info, &self.catalog) {
+            Ok(setup) => {
+                if let Some(ui) = self.ui() {
+                    let st = ui.global::<PedalSetupState>();
+                    st.set_device_name(setup.name.clone().into());
+                    st.set_known(setup.known);
+                    st.set_error(SharedString::new());
+                    st.set_open(true);
+                }
+                self.pedal_setup = Some(setup);
+                if let Some(ui) = self.ui() {
+                    self.tick_pedal_setup(&ui);
+                }
+            }
+            Err(e) => {
+                let msg = self.ui().map_or_else(
+                    || e.to_string(),
+                    |ui| {
+                        ui.global::<Strings>()
+                            .invoke_setup_failed(e.to_string().into())
+                            .to_string()
+                    },
+                );
+                self.toast(&msg, true);
+            }
+        }
+    }
+
+    fn tick_pedal_setup(&mut self, ui: &AppWindow) {
+        let Some(setup) = self.pedal_setup.as_mut() else {
+            return;
+        };
+        let view = setup.tick();
+        push_setup_view(ui, &view);
+    }
+
+    fn close_pedal_setup(&mut self) {
+        self.pedal_setup = None;
+        if let Some(ui) = self.ui() {
+            ui.global::<PedalSetupState>().set_open(false);
+        }
+    }
+
+    /// Writes the learned definition to the user's devices folder and hands
+    /// it to the engine, which starts using it at once.
+    fn save_pedal_setup(&mut self) {
+        let Some(setup) = self.pedal_setup.as_ref() else {
+            return;
+        };
+        let name = setup.name.clone();
+        let saved = setup
+            .build()
+            .map_err(|e| e.to_string())
+            .and_then(|(id, text)| {
+                let def = DeviceDefinition::from_toml(&text).map_err(|e| e.to_string())?;
+                let file = self.paths.user_devices_dir().join(format!("{id}.toml"));
+                openpedal_storage::atomic::write_atomic(&file, text.as_bytes())
+                    .map_err(|e| e.to_string())?;
+                tracing::info!(file = %file.display(), "pedal setup saved");
+                Ok(def)
+            });
+        match saved {
+            Ok(def) => {
+                self.registry.add(def.clone());
+                self.engine.add_definition(def);
+                self.close_pedal_setup();
+                let msg = self.ui().map_or_else(String::new, |ui| {
+                    ui.global::<Strings>()
+                        .invoke_pedals_saved(name.into())
+                        .to_string()
+                });
+                self.toast(&msg, false);
+            }
+            Err(e) => {
+                let msg = self.ui().map_or_else(
+                    || e.clone(),
+                    |ui| {
+                        ui.global::<Strings>()
+                            .invoke_error(e.clone().into())
+                            .to_string()
+                    },
+                );
+                self.toast(&msg, true);
+            }
+        }
     }
 
     fn toast(&mut self, msg: &str, error: bool) {
@@ -1128,6 +1243,36 @@ impl State {
             .show();
     }
 
+    /// "Other controllers" on the Devices page: devices without a
+    /// definition, named from the catalogue when known.
+    fn refresh_other_devices(&self, ui: &AppWindow) {
+        let others: Vec<OtherDevice> = self
+            .engine
+            .unsupported_devices()
+            .iter()
+            .map(|d| {
+                let known = self.catalog.find(d);
+                OtherDevice {
+                    path: d.path.clone().into(),
+                    name: known
+                        .map_or_else(|| d.display_name(), |k| k.name.clone())
+                        .into(),
+                    ids: format!("{:04X}:{:04X}", d.vendor_id, d.product_id).into(),
+                    known: known.is_some(),
+                }
+            })
+            .collect();
+        let current = ui.get_other_devices();
+        if current.row_count() != others.len()
+            || others
+                .iter()
+                .enumerate()
+                .any(|(i, o)| current.row_data(i).is_none_or(|c| c.path != o.path))
+        {
+            ui.set_other_devices(ModelRc::new(VecModel::from(others)));
+        }
+    }
+
     fn tick(&mut self) {
         while let Ok(ev) = self.engine.events().try_recv() {
             self.on_event(ev);
@@ -1145,6 +1290,7 @@ impl State {
                 healthy: !matches!(t.state, SessionState::Error(_)),
                 backend: backend_text(&ui, t.backend),
                 placeholder: t.placeholder,
+                learned: is_learned_id(&t.device_id),
                 axes: ModelRc::new(VecModel::from(live_axes(&ui, t))),
             })
             .collect();
@@ -1157,23 +1303,8 @@ impl State {
             self.hub_model.set_vec(cards);
             self.last_hub_paths = paths;
         }
-        let others: Vec<SharedString> = self
-            .engine
-            .unsupported_devices()
-            .iter()
-            .map(|d| {
-                format!(
-                    "{} ({:04X}:{:04X})",
-                    d.display_name(),
-                    d.vendor_id,
-                    d.product_id
-                )
-                .into()
-            })
-            .collect();
-        if ui.get_other_devices().row_count() != others.len() {
-            ui.set_other_devices(ModelRc::new(VecModel::from(others)));
-        }
+        self.refresh_other_devices(&ui);
+        self.tick_pedal_setup(&ui);
         // Selected device
         if self.selected.is_none()
             && let Some(first) = all.first()
@@ -1943,6 +2074,35 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         }
         s.refresh_editor();
     });
+    on!(HubState, on_setup_pedals, |s, path| {
+        s.open_pedal_setup(path.as_str());
+    });
+    on!(PedalSetupState, on_next, |s| {
+        if let Some(p) = s.pedal_setup.as_mut() {
+            p.next();
+        }
+    });
+    on!(PedalSetupState, on_back, |s| {
+        if let Some(p) = s.pedal_setup.as_mut() {
+            p.back();
+        }
+    });
+    on!(PedalSetupState, on_skip, |s| {
+        if let Some(p) = s.pedal_setup.as_mut() {
+            p.skip();
+        }
+    });
+    on!(PedalSetupState, on_redo, |s| {
+        if let Some(p) = s.pedal_setup.as_mut() {
+            p.redo();
+        }
+    });
+    on!(PedalSetupState, on_cancel, |s| {
+        s.close_pedal_setup();
+    });
+    on!(PedalSetupState, on_save, |s| {
+        s.save_pedal_setup();
+    });
     on!(EditorState, on_select_axis, |s, i| {
         if let Some(ui) = s.ui() {
             ui.set_selected_axis(i);
@@ -2368,4 +2528,33 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
     on!(PrefsState, on_copy_diagnostics, |s| {
         s.write_diagnostics();
     });
+}
+
+/// Pushes a pedal setup view to its dialog.
+fn push_setup_view(ui: &AppWindow, v: &SetupView) {
+    let st = ui.global::<PedalSetupState>();
+    let strings = ui.global::<Strings>();
+    st.set_step(i32::try_from(v.step).unwrap_or(0));
+    st.set_level(v.level);
+    st.set_detected(v.detected.clone().unwrap_or_default().into());
+    st.set_can_next(v.can_next);
+    st.set_can_skip(v.can_skip);
+    st.set_error(v.error.clone().unwrap_or_default().into());
+    let rows: Vec<SetupRow> = v
+        .summary
+        .iter()
+        .map(|r| SetupRow {
+            name: match r.id {
+                AxisId::Throttle => strings.get_throttle(),
+                AxisId::Brake => strings.get_brake(),
+                _ => strings.get_clutch(),
+            },
+            color: axis_color(r.id),
+            axis: r.axis.clone().into(),
+            inverted: r.inverted,
+        })
+        .collect();
+    if st.get_rows().row_count() != rows.len() {
+        st.set_rows(ModelRc::new(VecModel::from(rows)));
+    }
 }

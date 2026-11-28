@@ -14,19 +14,20 @@ import { NavRail, NavEntry } from "components/layout.slint";
 import { Toast } from "components/feedback.slint";
 import {
     AxisLive, CurvePoint, DeviceCard, CalibRow, ProfileRow, Pages,
+    OtherDevice, SetupRow,
     ShellState, HubState, EditorState, CalibState, ProfilesState,
-    SetupState, PrefsState, UpdateState, WizardState,
+    SetupState, PrefsState, UpdateState, WizardState, PedalSetupState,
 } from "state.slint";
 import { HubPage } from "pages/hub.slint";
 import { EditorPage } from "pages/editor.slint";
 import { ProfilesPage } from "pages/profiles.slint";
 import { SetupPage } from "pages/setup.slint";
 import { SettingsPage } from "pages/settings.slint";
-import { WizardDialog, CalibrationDialog } from "pages/dialogs.slint";
+import { WizardDialog, CalibrationDialog, PedalSetupDialog } from "pages/dialogs.slint";
 
-export { AxisLive, CurvePoint, DeviceCard, CalibRow, ProfileRow, Theme, Strings }
+export { AxisLive, CurvePoint, DeviceCard, CalibRow, ProfileRow, OtherDevice, SetupRow, Theme, Strings }
 // Feature globals: the Rust controller registers its callbacks on these.
-export { HubState, EditorState, CalibState, ProfilesState, SetupState, PrefsState, UpdateState, WizardState }
+export { HubState, EditorState, CalibState, ProfilesState, SetupState, PrefsState, UpdateState, WizardState, PedalSetupState }
 
 export component AppWindow inherits Window {
     title: "OpenPedal";
@@ -47,7 +48,7 @@ export component AppWindow inherits Window {
 
     // ---------- hub ----------
     in-out property <[DeviceCard]> devices <=> HubState.devices;
-    in-out property <[string]> other-devices <=> HubState.other-devices;
+    in-out property <[OtherDevice]> other-devices <=> HubState.other-devices;
     in-out property <bool> simulated <=> ShellState.simulated;
 
     // ---------- editor ----------
@@ -140,7 +141,7 @@ export component AppWindow inherits Window {
     // While a dialog is open the shell behind it is hidden: hidden elements
     // cannot take keyboard focus, so Tab stays inside the dialog
     // (inspection R012). The dialog's scrim covers the window anyway.
-    property <bool> dialog-open: WizardState.wizard-open || CalibState.calib-open;
+    property <bool> dialog-open: WizardState.wizard-open || CalibState.calib-open || PedalSetupState.open;
 
     HorizontalLayout {
         visible: !root.dialog-open;
@@ -187,6 +188,7 @@ export component AppWindow inherits Window {
         visible: !CalibState.calib-open;
     }
     if CalibState.calib-open: CalibrationDialog { }
+    if PedalSetupState.open: PedalSetupDialog { }
     if ShellState.toast != "": Toast {
         x: root.width - self.width - 24px;
         y: root.height - self.height - 24px;

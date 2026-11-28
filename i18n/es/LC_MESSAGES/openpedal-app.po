@@ -162,6 +162,102 @@ msgctxt "CalibrationDialog"
 msgid "Device default"
 msgstr "Predeterminada del dispositivo"
 
+msgctxt "PedalSetupDialog"
+msgid "Pedal setup"
+msgstr "Configurar pedales"
+
+msgctxt "PedalSetupDialog"
+msgid "The device stopped answering: {}. Plug it in again and restart the setup."
+msgstr "El dispositivo ha dejado de responder: {}. Vuelve a conectarlo y empieza la configuración de nuevo."
+
+msgctxt "PedalSetupDialog"
+msgid "OpenPedal knows this pedal set, but not how its pedals are wired. Press each pedal once when asked and it will learn them."
+msgstr "OpenPedal conoce estos pedales, pero no cómo están conectados por dentro. Pisa cada pedal una vez cuando te lo pida y los aprenderá."
+
+msgctxt "PedalSetupDialog"
+msgid "OpenPedal does not know this controller yet. If it is a pedal set, press each pedal once when asked and it will learn them."
+msgstr "OpenPedal aún no conoce este mando. Si son unos pedales, pisa cada pedal una vez cuando te lo pida y los aprenderá."
+
+msgctxt "PedalSetupDialog"
+msgid "Keep the pedals at rest until a step asks for one. Nothing is written to the device: the result is saved on this PC as an unverified device definition."
+msgstr "Deja los pedales sin pisar hasta que un paso te pida uno. No se escribe nada en el dispositivo: el resultado se guarda en este PC como una definición de dispositivo no verificada."
+
+msgctxt "PedalSetupDialog"
+msgid "Press the throttle all the way down, then release it"
+msgstr "Pisa el acelerador a fondo y luego suéltalo"
+
+msgctxt "PedalSetupDialog"
+msgid "Press the brake all the way down, then release it"
+msgstr "Pisa el freno a fondo y luego suéltalo"
+
+msgctxt "PedalSetupDialog"
+msgid "Press the clutch all the way down, then release it"
+msgstr "Pisa el embrague a fondo y luego suéltalo"
+
+msgctxt "PedalSetupDialog"
+msgid "Waiting for movement… Keep the other pedals still."
+msgstr "Esperando movimiento… No toques los otros pedales."
+
+msgctxt "PedalSetupDialog"
+msgid "Axis {} is moving. Now release the pedal."
+msgstr "El eje {} se está moviendo. Ahora suelta el pedal."
+
+msgctxt "PedalSetupDialog"
+msgid "Detected on axis {}"
+msgstr "Detectado en el eje {}"
+
+msgctxt "PedalSetupDialog"
+msgid "OpenPedal learned these pedals:"
+msgstr "OpenPedal ha aprendido estos pedales:"
+
+msgctxt "PedalSetupDialog"
+msgid "No pedal was learned. Go back and press at least one pedal."
+msgstr "No se ha aprendido ningún pedal. Vuelve atrás y pisa al menos uno."
+
+msgctxt "PedalSetupDialog"
+msgid "Axis {} (inverted)"
+msgstr "Eje {} (invertido)"
+
+msgctxt "PedalSetupDialog"
+msgid "Axis {}"
+msgstr "Eje {}"
+
+msgctxt "PedalSetupDialog"
+msgid "After saving, calibrate the pedals in the pedal editor. You can run this setup again from the Devices page."
+msgstr "Después de guardar, calibra los pedales en el editor. Puedes repetir esta configuración desde la página Dispositivos."
+
+msgctxt "PedalSetupDialog"
+msgid "Cancel"
+msgstr "Cancelar"
+
+msgctxt "PedalSetupDialog"
+msgid "Back"
+msgstr "Atrás"
+
+msgctxt "PedalSetupDialog"
+msgid "Try again"
+msgstr "Repetir"
+
+msgctxt "PedalSetupDialog"
+msgid "No clutch"
+msgstr "Sin embrague"
+
+msgctxt "PedalSetupDialog"
+msgid "Skip"
+msgstr "Omitir"
+
+msgctxt "PedalSetupDialog"
+msgid "Start"
+msgstr "Empezar"
+
+msgctxt "PedalSetupDialog"
+msgid "Next"
+msgstr "Siguiente"
+
+msgctxt "PedalSetupDialog"
+msgid "Save"
+msgstr "Guardar"
+
 msgctxt "EditorPage"
 msgid "No pedal set selected"
 msgstr "Ningún juego de pedales seleccionado"
@@ -363,12 +459,24 @@ msgid "Open editor"
 msgstr "Abrir editor"
 
 msgctxt "HubPage"
-msgid "Other game controllers (not supported yet)"
-msgstr "Otros mandos de juego (aún no compatibles)"
+msgid "Set up again"
+msgstr "Configurar de nuevo"
 
 msgctxt "HubPage"
-msgid "See CONTRIBUTING.md to add support for yours."
-msgstr "Consulta CONTRIBUTING.md para añadir soporte para el tuyo."
+msgid "Other controllers"
+msgstr "Otros mandos"
+
+msgctxt "HubPage"
+msgid "OpenPedal does not know how these are wired yet. If one is a pedal set, set it up by pressing each pedal."
+msgstr "OpenPedal aún no sabe cómo están conectados. Si alguno son unos pedales, configúralo pisando cada pedal."
+
+msgctxt "HubPage"
+msgid "Known pedal set · {}"
+msgstr "Pedales conocidos · {}"
+
+msgctxt "HubPage"
+msgid "Set up as pedals…"
+msgstr "Configurar como pedales…"
 
 msgctxt "ProfilesPage"
 msgid "No pedal set selected"
@@ -801,3 +909,11 @@ msgstr "Eje {}"
 msgctxt "Strings"
 msgid "Diagnostics written to {}"
 msgstr "Diagnóstico guardado en {}"
+
+msgctxt "Strings"
+msgid "{} is set up. Calibrate it in the pedal editor."
+msgstr "{} está configurado. Calíbralo en el editor de pedales."
+
+msgctxt "Strings"
+msgid "The pedal setup could not start: {}"
+msgstr "No se ha podido iniciar la configuración de pedales: {}"

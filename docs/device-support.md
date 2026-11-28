@@ -57,6 +57,45 @@ runtime and locates each axis by its usage, so byte offsets rarely need to be
 hard-coded. Explicit `offset`/`bits` overrides are available for broken
 descriptors.
 
+## Pedal setup (learned, unverified definitions)
+
+For pedals without a definition, the app writes one by itself. Since 0.4.0
+the Devices page lists every game controller without a definition (and any
+catalogue pedal set with a Generic Desktop collection) under "Other
+controllers", with **Set up as pedals…**:
+
+1. `AxisProbe` (`openpedal-engine`) opens the device read-only, parses its
+   report descriptor and keeps the latest value of every **candidate axis**:
+   Input fields on page 0x01 X..Wheel (0x30–0x38) or page 0x02 rudder,
+   throttle, accelerator, brake, clutch, at least 6 bits wide and 64
+   logical steps.
+2. For each pedal (throttle, brake, clutch; any can be skipped),
+   `PedalLearner` (`openpedal-devices::learn`) takes the rest position of
+   every axis (the first reading, for devices that report only on change),
+   picks the axis that moved most (at least 50 % of its range, not already
+   used), and finishes once it returns to within 15 % of rest. An axis that
+   rests above the middle is inverted.
+3. `build_definition` writes `custom-<vid>-<pid>` with `placeholder = true`,
+   a match on VID/PID and the interface's usage page and usage, the axes by
+   `hid_usage` (or by explicit bit offset when two fields share a usage),
+   and default `invert` and 2 % dead zones. The text is parsed again before
+   it is saved to `<data>\devices\`, and `Engine::add_definition` starts
+   the session at once.
+
+A learned file is a good starting point for an official definition: rename
+the id, check the axes with `openpedal-cli replay`, add a recording and a
+golden test (see the contributor workflow below).
+
+## Catalogue of known pedal sets (`devices/catalog.toml`)
+
+Names and USB ids only, no axis layouts, so a catalogue entry never drives
+a session by itself. It is used to show the real name on the Devices page
+and in the pedal setup, and to list a pedal set even when its top-level
+collection is not a joystick. It was seeded from the community
+[simracing hwdb](https://github.com/JacKeTUs/simracing-hwdb). Tests check
+that it parses, that no id appears twice, and that it does not shadow a
+built-in definition.
+
 ## Custom drivers
 
 You need one when:

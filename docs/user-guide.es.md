@@ -4,8 +4,13 @@
 
 OpenPedal te permite calibrar tus pedales de simracing, ajustar su respuesta
 (zonas muertas, curvas, suavizado) y guardar perfiles. Mediante un joystick
-virtual hace que los juegos vean los pedales ajustados. Primer modelo
-compatible: **Thrustmaster T3PM**.
+virtual hace que los juegos vean los pedales ajustados.
+
+**Pedales:** el **Thrustmaster T3PM** es compatible y está verificado.
+Cualquier otro juego de pedales USB se puede usar con la **configuración de
+pedales** (más abajo): OpenPedal reconoce por su nombre 23 modelos populares
+(Fanatec, Heusinkveld, Asetek, Cammus, Simsonn, controladoras Leo Bodnar y
+más), y también funcionan pedales caseros o desconocidos.
 
 ## Instalación
 
@@ -37,6 +42,29 @@ El asistente te guía por:
 
 Puedes omitirlo y abrirlo luego desde **Ajustes → Abrir el asistente de
 configuración**.
+
+## Otros pedales: la configuración de pedales
+
+Si tus pedales no son unos T3PM, aparecen en la página **Dispositivos**, en
+**Otros mandos**, con su nombre si OpenPedal conoce el modelo.
+
+1. Pulsa **Configurar como pedales…**.
+2. Deja todos los pedales sin pisar, pulsa **Empezar** y pisa a fondo el
+   pedal que te pida (acelerador, freno, embrague) y suéltalo. Una barra
+   muestra el movimiento y el eje detectado. Usa **Omitir** si no tienes ese
+   pedal, o **Repetir** si se movió el que no era.
+3. Revisa el resumen y pulsa **Guardar**. Los pedales aparecen al momento
+   como un dispositivo normal. Después, **calíbralos** en el editor.
+
+El resultado se guarda como una definición de dispositivo en tu carpeta de
+datos de OpenPedal (`devices\custom-<vid>-<pid>.toml`) y se marca como *no
+verificada*. Para repetirla, usa **Configurar de nuevo** en la tarjeta del
+dispositivo. Si quieres que tus pedales sean compatibles oficialmente,
+comparte ese archivo y una grabación (consulta
+[CONTRIBUTING.md](../CONTRIBUTING.md)). Nunca se escribe nada en los pedales.
+
+Los pedales que se conectan a una base de volante (y no al PC) forman parte
+del dispositivo USB del volante, y todavía no son compatibles.
 
 ## En el juego
 

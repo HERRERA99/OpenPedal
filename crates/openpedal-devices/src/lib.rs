@@ -11,12 +11,17 @@
 //! * [`DeviceDriver`] / [`GenericHidDriver`] – decode reports into raw axis
 //!   values.
 //! * [`DeviceRegistry`] – matches enumerated devices to definitions.
+//! * [`catalog`] – known USB pedal sets (names and ids only).
+//! * [`learn`] – the pedal setup: learn the axes by pressing each pedal and
+//!   write an unverified definition.
 
 pub mod bits;
+pub mod catalog;
 mod definition;
 pub mod descriptor;
 mod driver;
 mod info;
+pub mod learn;
 mod registry;
 
 pub use definition::{

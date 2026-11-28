@@ -100,12 +100,20 @@ export component HubPage inherits Rectangle {
                         Rectangle { vertical-stretch: 1; }
                         HorizontalLayout {
                             alignment: start;
+                            spacing: Theme.space-2;
                             Button {
                                 text: @tr("Open editor");
                                 kind: "primary";
                                 icon: Icons.curve;
                                 has-icon: true;
                                 clicked => { HubState.open-device(d.path); }
+                            }
+                            if d.learned: Button {
+                                text: @tr("Set up again");
+                                kind: "ghost";
+                                icon: Icons.wizard;
+                                has-icon: true;
+                                clicked => { HubState.setup-pedals(d.path); }
                             }
                         }
                     }
@@ -118,11 +126,35 @@ export component HubPage inherits Rectangle {
                 }
             }
             if HubState.other-devices.length > 0: Panel {
-                title: @tr("Other game controllers (not supported yet)");
-                subtitle: @tr("See CONTRIBUTING.md to add support for yours.");
+                title: @tr("Other controllers");
+                subtitle: @tr("OpenPedal does not know how these are wired yet. If one is a pedal set, set it up by pressing each pedal.");
                 icon: Icons.gamepad-off;
                 has-icon: true;
-                for o in HubState.other-devices: Muted { text: o; }
+                for o in HubState.other-devices: HorizontalLayout {
+                    spacing: Theme.space-4;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 2px;
+                        Text {
+                            text: o.name;
+                            color: Theme.text;
+                            font-weight: 600;
+                            overflow: elide;
+                        }
+                        Caption { text: o.known ? @tr("Known pedal set · {}", o.ids) : o.ids; }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        Button {
+                            text: @tr("Set up as pedals…");
+                            kind: o.known ? "primary" : "secondary";
+                            icon: Icons.wizard;
+                            has-icon: true;
+                            clicked => { HubState.setup-pedals(o.path); }
+                        }
+                    }
+                }
             }
         }
     }
