@@ -1,0 +1,144 @@
+// Setup & drivers: vJoy and HidHide status, guided install, recovery.
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../tokens/theme.slint";
+import { Icons } from "../tokens/icons.slint";
+import { Card, Panel, Muted, Body, Icon, StatusPill, LevelBar, BusyBar } from "../components/basics.slint";
+import { Button } from "../components/controls.slint";
+import { PageHeader } from "../components/layout.slint";
+import { SetupState } from "../state.slint";
+
+// Download / installer progress shared by this page and the wizard.
+export component InstallProgress inherits VerticalLayout {
+    spacing: Theme.space-2;
+    Body { text: SetupState.install-text; }
+    if SetupState.install-progress >= 0: LevelBar { value: SetupState.install-progress; }
+    if SetupState.install-progress < 0: BusyBar { }
+}
+
+// One driver row: status, why it is needed and its actions.
+export component DriverCard inherits Card {
+    in property <string> name;
+    in property <string> why;
+    in property <string> status;
+    in property <bool> ok;
+    in property <int> which;
+    in property <bool> show-official: true;
+    HorizontalLayout {
+        padding: Theme.space-5;
+        spacing: Theme.space-4;
+        Rectangle {
+            width: 44px;
+            height: 44px;
+            border-radius: Theme.radius-md;
+            background: root.ok ? Theme.success.with-alpha(0.14) : Theme.primary-soft;
+            Icon {
+                source: root.which == 0 ? Icons.virtual : Icons.pedal;
+                tint: root.ok ? Theme.success : Theme.primary-text;
+                width: 22px;
+                height: 22px;
+            }
+        }
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 4px;
+            HorizontalLayout {
+                spacing: Theme.space-3;
+                alignment: start;
+                Text {
+                    text: root.name;
+                    color: Theme.text;
+                    font-size: Theme.font-subtitle;
+                    font-weight: 600;
+                    vertical-alignment: center;
+                }
+                StatusPill {
+                    text: root.status;
+                    tone: root.ok ? Theme.success : Theme.danger;
+                }
+            }
+            Muted { text: root.why; }
+        }
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: Theme.space-2;
+                if !root.ok: Button {
+                    text: @tr("Install…");
+                    kind: "primary";
+                    icon: Icons.import;
+                    has-icon: true;
+                    enabled: !SetupState.install-busy;
+                    clicked => { SetupState.install-driver(root.which); }
+                }
+                if root.show-official: Button {
+                    text: @tr("Official page");
+                    kind: "ghost";
+                    icon: Icons.external;
+                    has-icon: true;
+                    clicked => {
+                        if (root.which == 0) {
+                            SetupState.open-vjoy();
+                        } else {
+                            SetupState.open-hidhide();
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component SetupPage inherits Rectangle {
+    ScrollView {
+        VerticalLayout {
+            padding: Theme.space-8;
+            spacing: Theme.space-5;
+            alignment: start;
+            PageHeader {
+                title: @tr("Setup & drivers");
+                subtitle: @tr("To let games see your tuned pedals, OpenPedal publishes a virtual joystick (vJoy) and hides the physical pedals from games (HidHide). Nothing is installed without your consent: “Install” downloads the official, digitally signed installer, checks it and opens its wizard.");
+                Button {
+                    text: @tr("Check again");
+                    icon: Icons.redo;
+                    has-icon: true;
+                    enabled: !SetupState.install-busy;
+                    clicked => { SetupState.refresh-deps(); }
+                }
+            }
+            DriverCard {
+                name: "vJoy";
+                why: @tr("Virtual joystick that games read.");
+                status: SetupState.vjoy-status;
+                ok: SetupState.vjoy-ok;
+                which: 0;
+            }
+            DriverCard {
+                name: "HidHide";
+                why: @tr("Hides the physical pedals from games so they do not read them twice.");
+                status: SetupState.hidhide-status;
+                ok: SetupState.hidhide-ok;
+                which: 1;
+            }
+            if SetupState.install-busy: Card {
+                InstallProgress {
+                    padding: Theme.space-5;
+                }
+            }
+            Panel {
+                title: @tr("Unhide all pedals");
+                subtitle: @tr("Use “Unhide all pedals” if a pedal stays invisible to games after OpenPedal closed unexpectedly.");
+                icon: Icons.warning;
+                has-icon: true;
+                HorizontalLayout {
+                    alignment: start;
+                    Button {
+                        text: @tr("Unhide all pedals");
+                        kind: "secondary";
+                        clicked => { SetupState.unhide-all(); }
+                    }
+                }
+            }
+        }
+    }
+}

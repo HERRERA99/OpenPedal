@@ -1,0 +1,158 @@
+// Messages and overlays: banners, toasts, empty states and modal dialogs.
+import { Theme } from "../tokens/theme.slint";
+import { Icon, Subtitle, Muted } from "basics.slint";
+
+// Inline message with an icon and optional actions on the right.
+export component Banner inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <color> tone: Theme.primary;
+    min-height: 52px;
+    border-radius: Theme.radius-md;
+    background: root.tone.with-alpha(0.10);
+    border-width: 1px;
+    border-color: root.tone.with-alpha(0.35);
+    HorizontalLayout {
+        padding-left: Theme.space-4;
+        padding-right: Theme.space-3;
+        padding-top: Theme.space-2;
+        padding-bottom: Theme.space-2;
+        spacing: Theme.space-3;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.icon;
+                tint: root.tone;
+            }
+        }
+        Text {
+            text: root.text;
+            color: Theme.text;
+            font-size: Theme.font-body;
+            vertical-alignment: center;
+            wrap: word-wrap;
+            horizontal-stretch: 1;
+        }
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                spacing: Theme.space-2;
+                @children
+            }
+        }
+    }
+}
+
+// Transient notification at the bottom-right of its parent.
+export component Toast inherits Rectangle {
+    in property <string> text;
+    in property <bool> error;
+    in property <image> icon;
+    // The caller positions it (bottom-right of the window in app.slint).
+    width: min(row.preferred-width + 8px, 520px);
+    height: max(48px, row.preferred-height);
+    border-radius: Theme.radius-md;
+    background: Theme.surface-3;
+    border-width: 1px;
+    border-color: root.error ? Theme.danger.with-alpha(0.6) : Theme.border-strong;
+    drop-shadow-blur: 24px;
+    drop-shadow-color: #00000066;
+    row := HorizontalLayout {
+        padding-left: Theme.space-4;
+        padding-right: Theme.space-5;
+        padding-top: Theme.space-3;
+        padding-bottom: Theme.space-3;
+        spacing: Theme.space-3;
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.icon;
+                tint: root.error ? Theme.danger : Theme.success;
+                width: 18px;
+                height: 18px;
+            }
+        }
+        Text {
+            text: root.text;
+            color: Theme.text;
+            font-size: Theme.font-small;
+            vertical-alignment: center;
+            wrap: word-wrap;
+        }
+    }
+}
+
+// Centred illustration, title, hint and optional actions.
+export component EmptyState inherits VerticalLayout {
+    in property <image> illustration;
+    in property <string> title;
+    in property <string> text;
+    alignment: center;
+    spacing: Theme.space-3;
+    padding: Theme.space-8;
+    HorizontalLayout {
+        alignment: center;
+        Image {
+            source: root.illustration;
+            width: 200px;
+            height: 133px;
+            colorize: Theme.text-3;
+            image-fit: contain;
+            accessible-role: none;
+        }
+    }
+    Text {
+        text: root.title;
+        color: Theme.text;
+        font-size: Theme.font-subtitle;
+        font-weight: 600;
+        horizontal-alignment: center;
+    }
+    Muted {
+        text: root.text;
+        horizontal-alignment: center;
+    }
+    HorizontalLayout {
+        alignment: center;
+        spacing: Theme.space-2;
+        @children
+    }
+}
+
+// Dimmed full-window overlay with a centred dialog panel.
+export component Modal inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <length> panel-width: 560px;
+    in property <length> panel-height: 460px;
+    background: Theme.scrim;
+    // Swallow clicks so the page behind cannot be used.
+    TouchArea { }
+    Rectangle {
+        width: min(parent.width - 48px, root.panel-width);
+        height: min(parent.height - 48px, root.panel-height);
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        background: Theme.surface-1;
+        border-radius: Theme.radius-lg;
+        border-width: 1px;
+        border-color: Theme.border-strong;
+        drop-shadow-blur: 48px;
+        drop-shadow-color: #00000099;
+        VerticalLayout {
+            padding: Theme.space-6;
+            spacing: Theme.space-4;
+            VerticalLayout {
+                spacing: 4px;
+                Text {
+                    text: root.title;
+                    color: Theme.text;
+                    font-size: Theme.font-title;
+                    font-weight: 700;
+                }
+                if root.subtitle != "": Muted { text: root.subtitle; }
+            }
+            @children
+        }
+    }
+}

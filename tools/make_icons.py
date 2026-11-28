@@ -26,16 +26,16 @@ OUT = ROOT / "assets"
 SIZES = (16, 20, 24, 32, 40, 48, 64, 128, 256)
 
 # Geometry in unit coordinates (0..1, y pointing down).
-BG_RADIUS = 0.22
-BG_TOP = (0x22, 0xD3, 0xBE)
-BG_BOTTOM = (0x0C, 0x8A, 0x7D)
-CURVE = ((0.20, 0.80), (0.56, 0.80), (0.62, 0.40), (0.80, 0.20))
-STROKE = 0.085
+BG_RADIUS = 0.23
+BG_TOP = (0xE1, 0x06, 0x00)
+BG_BOTTOM = (0x78, 0x03, 0x10)
+CURVE = ((0.18, 0.76), (0.55, 0.76), (0.73, 0.57), (0.80, 0.20))
+STROKE = 0.09
 WHITE = (0xFF, 0xFF, 0xFF)
-DOT_T = 0.56
-DOT_OUTER = 0.085
-DOT_INNER = 0.05
-DOT_FILL = (0x0F, 0x12, 0x16)
+DOT_T = 0.58
+DOT_OUTER = 0.10
+DOT_INNER = 0.052
+DOT_FILL = (0x16, 0x0B, 0x0F)
 SEGMENTS = 48
 
 

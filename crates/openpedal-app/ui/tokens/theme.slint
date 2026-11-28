@@ -1,0 +1,78 @@
+// Design tokens (docs/ui-ux.md, "Design system"). Every colour, radius,
+// spacing and type size used by the UI comes from here, so the look can be
+// changed in one place. Red is the brand colour; pedal colours follow the
+// usual telemetry convention (throttle green, brake red, clutch blue).
+
+export global Theme {
+    in-out property <bool> dark: true;
+
+    // ---- surfaces ----
+    out property <color> bg: dark ? #0B0C0F : #F4F5F7;
+    out property <color> rail: dark ? #0F1115 : #ECEEF2;
+    out property <color> surface-1: dark ? #14161B : #FFFFFF;
+    out property <color> surface-2: dark ? #1A1D23 : #F1F2F5;
+    out property <color> surface-3: dark ? #22262E : #E6E8EC;
+    out property <color> border: dark ? #262A32 : #DCDFE4;
+    out property <color> border-strong: dark ? #343944 : #C8CCD3;
+    out property <color> scrim: dark ? #000000B3 : #0B0C0F80;
+
+    // ---- text ----
+    out property <color> text: dark ? #F2F3F5 : #121418;
+    out property <color> text-2: dark ? #A6ACB8 : #555C6A;
+    out property <color> text-3: dark ? #6E7582 : #8A909C;
+
+    // ---- brand ----
+    out property <color> primary: dark ? #E10600 : #D10500;
+    out property <color> primary-hover: dark ? #FF2A1F : #E8170F;
+    out property <color> primary-pressed: dark ? #B80500 : #A80400;
+    out property <color> primary-soft: primary.with-alpha(dark ? 0.16 : 0.10);
+    out property <color> primary-text: dark ? #FF5A50 : #C00400;
+    out property <color> on-primary: #FFFFFF;
+    out property <color> focus: dark ? #FF5A50 : #D10500;
+
+    // ---- semantic ----
+    out property <color> success: dark ? #22C55E : #15803D;
+    out property <color> warning: dark ? #F5A524 : #9A5B00;
+    out property <color> danger: dark ? #FF4D4F : #C81E1E;
+    out property <color> info: dark ? #60A5FA : #1D4ED8;
+
+    // ---- pedals ----
+    out property <color> throttle: #22C55E;
+    out property <color> brake: #FF3B3B;
+    out property <color> clutch: #3B82F6;
+
+    // ---- shape ----
+    out property <length> radius-sm: 6px;
+    out property <length> radius-md: 10px;
+    out property <length> radius-lg: 14px;
+    out property <length> radius-pill: 999px;
+
+    // ---- spacing (4 px scale) ----
+    out property <length> space-1: 4px;
+    out property <length> space-2: 8px;
+    out property <length> space-3: 12px;
+    out property <length> space-4: 16px;
+    out property <length> space-5: 20px;
+    out property <length> space-6: 24px;
+    out property <length> space-8: 32px;
+
+    // ---- type ----
+    out property <string> font-family: "Segoe UI Variable Text";
+    out property <length> font-caption: 12px;
+    out property <length> font-small: 13px;
+    out property <length> font-body: 14px;
+    out property <length> font-subtitle: 16px;
+    out property <length> font-title: 22px;
+    out property <length> font-display: 28px;
+    out property <length> font-hero: 40px;
+
+    // ---- motion ----
+    out property <duration> motion-fast: 120ms;
+    out property <duration> motion: 180ms;
+
+    // ---- layout ----
+    out property <length> rail-width: 232px;
+    out property <length> control-height: 36px;
+    out property <length> control-height-sm: 32px;
+    out property <length> pedal-meter-width: 76px;
+}

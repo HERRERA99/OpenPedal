@@ -1,0 +1,239 @@
+﻿// Modal flows: first-run setup wizard and calibration.
+import { Theme } from "../tokens/theme.slint";
+import { Icons } from "../tokens/icons.slint";
+import { Body, Muted, Icon, LevelBar, StatusPill } from "../components/basics.slint";
+import { Button, Toggle } from "../components/controls.slint";
+import { Modal } from "../components/feedback.slint";
+import { MeterRow } from "../components/pedals.slint";
+import { InstallProgress } from "setup.slint";
+import { SetupState, UpdateState, WizardState, CalibState } from "../state.slint";
+
+// "â— text" confirmation line.
+component DoneLine inherits HorizontalLayout {
+    in property <string> text;
+    spacing: Theme.space-2;
+    alignment: start;
+    VerticalLayout {
+        alignment: center;
+        Icon {
+            source: Icons.check;
+            tint: Theme.success;
+            width: 18px;
+            height: 18px;
+        }
+    }
+    Body {
+        text: root.text;
+        font-weight: 600;
+        vertical-alignment: center;
+    }
+}
+
+export component WizardDialog inherits Modal {
+    title: @tr("Set up OpenPedal");
+    subtitle: @tr("Step {0} of {1}", WizardState.wizard-step + 1, 5);
+    panel-width: 660px;
+    panel-height: 540px;
+
+    // progress
+    HorizontalLayout {
+        spacing: 6px;
+        for i in 5: Rectangle {
+            height: 4px;
+            border-radius: 2px;
+            background: i <= WizardState.wizard-step ? Theme.primary : Theme.surface-3;
+            animate background { duration: Theme.motion; }
+        }
+    }
+
+    // 0. welcome
+    if WizardState.wizard-step == 0: VerticalLayout {
+        spacing: Theme.space-3;
+        Body { text: @tr("OpenPedal lets you calibrate your pedals and shape their response, and makes games see the result."); }
+        Body { text: @tr("In four short steps we will: find your pedals, install the two drivers games need (vJoy and HidHide), calibrate, and turn the output on."); }
+        Muted { text: @tr("You can skip any step and come back later from Settings."); }
+    }
+
+    // 1. pedals
+    if WizardState.wizard-step == 1: VerticalLayout {
+        spacing: Theme.space-3;
+        if !WizardState.wizard-device-found: VerticalLayout {
+            spacing: Theme.space-2;
+            Body { text: @tr("Waiting for your pedalsâ€¦ Plug them in (for the T3PM, through the T.RJ12 USB adapter)."); }
+            Muted { text: @tr("Supported pedals appear here automatically."); }
+        }
+        if WizardState.wizard-device-found: VerticalLayout {
+            spacing: Theme.space-3;
+            DoneLine { text: @tr("Found: {}", WizardState.wizard-device-name); }
+            Muted { text: @tr("Press each pedal: its bar should move."); }
+            for a in WizardState.wizard-axes: MeterRow { axis: a; }
+        }
+    }
+
+    // 2. drivers
+    if WizardState.wizard-step == 2: VerticalLayout {
+        spacing: Theme.space-3;
+        Body { text: @tr("Games read a virtual joystick (vJoy) with your tuned pedals, while HidHide hides the physical ones so they are not read twice."); }
+        for row in [
+            { name: "vJoy", status: SetupState.vjoy-status, ok: SetupState.vjoy-ok, which: 0 },
+            { name: "HidHide", status: SetupState.hidhide-status, ok: SetupState.hidhide-ok, which: 1 },
+        ]: HorizontalLayout {
+            spacing: Theme.space-3;
+            height: 40px;
+            Text {
+                text: row.name;
+                color: Theme.text;
+                font-size: Theme.font-body;
+                font-weight: 600;
+                width: 90px;
+                vertical-alignment: center;
+            }
+            VerticalLayout {
+                alignment: center;
+                horizontal-stretch: 1;
+                HorizontalLayout {
+                    alignment: start;
+                    StatusPill {
+                        text: row.status;
+                        tone: row.ok ? Theme.success : Theme.danger;
+                    }
+                }
+            }
+            if !row.ok: Button {
+                text: @tr("Installâ€¦");
+                kind: "primary";
+                enabled: !SetupState.install-busy;
+                clicked => { SetupState.install-driver(row.which); }
+            }
+        }
+        if SetupState.install-busy: InstallProgress { }
+        Muted { text: @tr("Without them OpenPedal still works in â€œMonitor onlyâ€ mode: you see and tune the pedals, but games read them unprocessed."); }
+    }
+
+    // 3. calibration
+    if WizardState.wizard-step == 3: VerticalLayout {
+        spacing: Theme.space-3;
+        Body { text: @tr("Calibration measures the real travel of each pedal, so 0 % and 100 % match your feet. It takes about 20 seconds."); }
+        HorizontalLayout {
+            alignment: start;
+            Button {
+                text: @tr("Calibrate now");
+                kind: WizardState.wizard-calibrated ? "secondary" : "primary";
+                icon: Icons.calibrate;
+                has-icon: true;
+                enabled: WizardState.wizard-device-found;
+                clicked => { WizardState.wizard-calibrate(); }
+            }
+        }
+        if WizardState.wizard-calibrated: DoneLine { text: @tr("Calibration saved."); }
+        if !WizardState.wizard-device-found: Muted { text: @tr("Connect your pedals to calibrate them."); }
+    }
+
+    // 4. output
+    if WizardState.wizard-step == 4: VerticalLayout {
+        spacing: Theme.space-3;
+        if WizardState.wizard-drivers-ready: VerticalLayout {
+            spacing: Theme.space-3;
+            Body { text: @tr("Everything is ready. Turn on the virtual output so games see your tuned pedals."); }
+            Toggle {
+                text: @tr("Use the virtual output");
+                checked <=> WizardState.wizard-use-virtual;
+            }
+            Muted { text: @tr("In the game, assign the axes of â€œvJoy Deviceâ€, not of the pedals."); }
+        }
+        if !WizardState.wizard-drivers-ready: Body { text: @tr("OpenPedal will start in â€œMonitor onlyâ€ mode. Install the drivers from â€œSetup & driversâ€ whenever you want games to see your tuned pedals."); }
+        Toggle {
+            text: @tr("Check for updates automatically");
+            checked <=> UpdateState.check-updates;
+            toggled(on) => { UpdateState.set-check-updates(on); }
+        }
+    }
+
+    Rectangle { vertical-stretch: 1; }
+    HorizontalLayout {
+        spacing: Theme.space-2;
+        Button {
+            text: @tr("Skip setup");
+            kind: "ghost";
+            clicked => { WizardState.wizard-skip(); }
+        }
+        Rectangle { horizontal-stretch: 1; }
+        if WizardState.wizard-step > 0: Button {
+            text: @tr("Back");
+            enabled: !SetupState.install-busy;
+            clicked => { WizardState.wizard-back(); }
+        }
+        Button {
+            text: WizardState.wizard-step == 4 ? @tr("Finish") : @tr("Next");
+            kind: "primary";
+            icon: WizardState.wizard-step == 4 ? Icons.check : Icons.chevron-right;
+            has-icon: true;
+            enabled: WizardState.wizard-can-next;
+            clicked => { WizardState.wizard-next(); }
+        }
+    }
+}
+
+export component CalibrationDialog inherits Modal {
+    title: @tr("Calibration");
+    panel-width: 540px;
+    panel-height: 440px;
+
+    if CalibState.calib-step == 0: Body { text: @tr("Press each pedal all the way down and release it, slowly, three times. The bars fill as enough travel is detected."); }
+    if CalibState.calib-step == 1: Body { text: @tr("Calibration measured. Where do you want to save it?"); }
+    for r in CalibState.calib-rows: VerticalLayout {
+        spacing: 6px;
+        HorizontalLayout {
+            Text {
+                text: r.name;
+                color: r.color;
+                font-size: Theme.font-small;
+                font-weight: 600;
+                horizontal-stretch: 1;
+            }
+            Text {
+                text: r.range;
+                color: r.ok ? Theme.text : Theme.text-3;
+                font-size: Theme.font-small;
+            }
+        }
+        LevelBar {
+            value: r.progress;
+            fill: r.ok ? r.color : Theme.text-3;
+        }
+    }
+    Rectangle { vertical-stretch: 1; }
+    if CalibState.calib-step == 0: HorizontalLayout {
+        spacing: Theme.space-2;
+        alignment: end;
+        Button {
+            text: @tr("Cancel");
+            kind: "ghost";
+            clicked => { CalibState.calib-cancel(); }
+        }
+        Button {
+            text: @tr("Finish");
+            kind: "primary";
+            enabled: CalibState.calib-can-finish;
+            clicked => { CalibState.calib-finish(); }
+        }
+    }
+    if CalibState.calib-step == 1: HorizontalLayout {
+        spacing: Theme.space-2;
+        alignment: end;
+        Button {
+            text: @tr("Discard");
+            kind: "ghost";
+            clicked => { CalibState.calib-cancel(); }
+        }
+        Button {
+            text: @tr("Only this profile");
+            clicked => { CalibState.calib-save(true); }
+        }
+        Button {
+            text: @tr("Device default");
+            kind: "primary";
+            clicked => { CalibState.calib-save(false); }
+        }
+    }
+}
