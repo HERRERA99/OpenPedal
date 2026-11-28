@@ -174,7 +174,6 @@ export component EditorPage inherits Rectangle {
                             Slider {
                                 minimum: 0.2;
                                 maximum: 4.0;
-                                accent: root.axis-color;
                                 value <=> EditorState.gamma;
                                 changed(v) => { EditorState.set-gamma(v); }
                             }
@@ -194,7 +193,6 @@ export component EditorPage inherits Rectangle {
                             Slider {
                                 minimum: 0;
                                 maximum: 0.4;
-                                accent: root.axis-color;
                                 value <=> EditorState.dz-lower;
                                 changed(v) => { EditorState.set-dz-lower(v); }
                             }
@@ -208,7 +206,6 @@ export component EditorPage inherits Rectangle {
                             Slider {
                                 minimum: 0;
                                 maximum: 0.4;
-                                accent: root.axis-color;
                                 value <=> EditorState.dz-upper;
                                 changed(v) => { EditorState.set-dz-upper(v); }
                             }
@@ -224,7 +221,6 @@ export component EditorPage inherits Rectangle {
                             Slider {
                                 minimum: 0;
                                 maximum: 0.5;
-                                accent: root.axis-color;
                                 value <=> EditorState.out-min;
                                 changed(v) => { EditorState.set-out-min(v); }
                             }
@@ -232,7 +228,6 @@ export component EditorPage inherits Rectangle {
                             Slider {
                                 minimum: 0.5;
                                 maximum: 1;
-                                accent: root.axis-color;
                                 value <=> EditorState.out-max;
                                 changed(v) => { EditorState.set-out-max(v); }
                             }
@@ -247,7 +242,6 @@ export component EditorPage inherits Rectangle {
                             Slider {
                                 minimum: 0;
                                 maximum: 0.95;
-                                accent: root.axis-color;
                                 value <=> EditorState.smoothing;
                                 changed(v) => { EditorState.set-smoothing(v); }
                             }
