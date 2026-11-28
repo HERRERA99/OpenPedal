@@ -56,12 +56,14 @@ target\release\openpedal.exe release verify dist\latest.json
 
 ## For the website
 
-- Link the downloads to
-  `https://github.com/HERRERA99/OpenPedal/releases/latest`, or read
-  `https://github.com/HERRERA99/OpenPedal/releases/latest/download/latest.json`
-  to show the current version and the direct MSI link.
-- Show the **"Made with Slint"** badge on the download page. The app already
+The landing page ([website.md](../website.md)) picks up a new release by
+itself: it reads the GitHub API for the latest release and links the MSI,
+the ZIP and `SHA256SUMS`. Nothing to do on release, as long as the asset
+names keep the `OpenPedal-X.Y.Z-x64.msi` / `-portable.zip` pattern.
+
+- The download card shows a **"Made with Slint"** link. The app already
   shows the `AboutSlint` widget (Settings → About), which is enough for the
-  Slint Royalty-free License, but the badge on the page is good practice.
-- Until releases are code-signed, explain that Windows may warn or block the
-  installer (SmartScreen / Smart App Control), and publish the `SHA256SUMS`.
+  Slint Royalty-free License, but the mention on the page is good practice.
+- Until releases are code-signed, the page explains that Windows may warn
+  about the installer and links `SHA256SUMS`. Update that text and the FAQ
+  once releases are signed.

@@ -6,16 +6,18 @@ Copia y pega esto en una sesión nueva de Claude Code abierta en este repositori
 
 Continúa con OpenPedal (https://github.com/HERRERA99/OpenPedal, público). Lee `README.md`, `CHANGELOG.md` (0.3.0), `docs/ui-ux.md` (sistema de diseño y arquitectura de la UI), `docs/plan/v0.3.0-ui-plan.md` (incluye el registro de revisiones) y `docs/release/releasing.md`.
 
-Estado (2026-11-28): la versión **0.3.0** (rediseño completo de la interfaz en rojo, componentes propios, tokens, globals por funcionalidad y corrección del tamaño de las barras) se ha fusionado en `main` mediante una PR. La 0.2.2 está publicada y se actualiza sola. Comprueba si ya existe la etiqueta `v0.3.0`; si no existe, pregunta al usuario antes de publicarla.
+Estado (2026-11-28): la versión **0.3.0** (rediseño completo de la interfaz en rojo, componentes propios, tokens, globals por funcionalidad y corrección del tamaño de las barras) está publicada como release estable y verificada (hashes y firma de `latest.json`).
+
+Web: la landing está en `site/` (ver `docs/website.md`) y se publica en GitHub Pages con `.github/workflows/pages.yml`. Se hizo en la rama `feat/website`. Comprueba si ya está fusionada y si Pages está activado (Settings → Pages → Source: GitHub Actions). Los tests son `node --test "site/tests/*.test.mjs"` y la vista previa usa `python -I tools/build_site.py`.
 
 Arquitectura de la UI: `crates/openpedal-app/ui/{tokens,components,pages}`, `state.slint` (un global por funcionalidad) y `app.slint` (la carcasa). Para añadir una funcionalidad: un global, una página, una `NavEntry` y una línea `if` en `app.slint`. En Rust, los callbacks se registran con `ui.global::<XState>().on_*`. Los tests de UI sin ventana están en `src/ui_tests.rs` y necesitan `with_debug_info` (`build.rs`).
 
 Clave de firma de actualizaciones: la pública está en `assets/update-public-key.txt` y la privada en `%USERPROFILE%\.openpedal\update-signing.key` (no la leas ni la imprimas). El secreto `OPENPEDAL_UPDATE_KEY` ya existe.
 
 Tareas propuestas:
-1. Con el permiso del usuario, publicar la 0.3.0: `git tag v0.3.0` y `git push origin v0.3.0`. Vigila el workflow de Release y comprueba que la 0.2.2 instalada se actualiza a la 0.3.0 desde la app.
+1. Comprobar con el usuario que la 0.2.2 instalada se actualiza a la 0.3.0 desde la app (Ajustes → Comprobar ahora).
 2. Prueba con hardware de la 0.3.0: pisar cada pedal en el editor y en Dispositivos (las barras no deben moverse), el embrague por vJoy (eje Y) y una sesión real en un juego.
-3. Firma de código con SignPath Foundation (`docs/release/code-signing.md`).
+3. Firma de código: solicitar SignPath Foundation (gratis, firma desde CI). Plan B: certificado Open Source de Certum (SimplySign, firma manual en local). Azure Artifact Signing no está disponible para particulares en España (`docs/release/code-signing.md`). Cuando las versiones estén firmadas, actualiza el aviso de SmartScreen en la web y en sus preguntas frecuentes.
 4. Siguiente funcionalidad: perfiles automáticos por juego, como una página nueva siguiendo la arquitectura anterior.
 
 Pruebas visuales: en la segunda pantalla ("LED MONITOR", a la izquierda, x = -1920). Mueve la ventana con `SetWindowPos` y usa `switch_display`. Para no tocar la configuración real, usa `--data-dir` con una carpeta temporal. La OpenPedal instalada es de una sola instancia: ciérrala antes y vuelve a abrirla al terminar.

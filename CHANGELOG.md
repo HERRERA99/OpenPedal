@@ -5,6 +5,13 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Website** at <https://herrera99.github.io/OpenPedal/> (`site/`, deployed
+  to GitHub Pages). It has an interactive pedal and response-curve demo
+  that uses the app's own curve maths, live download links for the latest
+  release, English and Spanish, and no cookies or trackers
+  (`docs/website.md`).
+
 ## [0.3.0] – 2026-11-28
 
 A full redesign of the interface: premium, red, and built to grow.

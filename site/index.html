@@ -1,0 +1,367 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>OpenPedal: free pedal tuning for sim racing on Windows</title>
+  <meta name="description" data-i18n-attr="content:meta.description" content="Calibrate your sim-racing pedals, shape their response with dead zones and curves, and save profiles. Free and open source for Windows.">
+  <meta name="theme-color" content="#0b0c0f">
+  <meta name="color-scheme" content="dark">
+  <meta property="og:type" content="website">
+  <meta property="og:title" content="OpenPedal">
+  <meta property="og:description" content="Free, open-source pedal tuning for sim racing on Windows.">
+  <meta property="og:image" content="https://herrera99.github.io/OpenPedal/img/screens/02-editor.png">
+  <meta name="twitter:card" content="summary_large_image">
+  <link rel="icon" href="img/logo.svg" type="image/svg+xml">
+  <link rel="icon" href="img/icons/openpedal-32.png" sizes="32x32" type="image/png">
+  <link rel="apple-touch-icon" href="img/icons/openpedal-256.png">
+  <link rel="stylesheet" href="css/style.css">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <a class="skip" href="#main" data-i18n="nav.skip">Skip to content</a>
+  <div class="backdrop" aria-hidden="true"><div class="glow g1"></div><div class="glow g2"></div><div class="grid-bg"></div></div>
+
+  <header class="nav" id="top">
+    <div class="wrap nav-inner">
+      <a class="brand" href="#top" aria-label="OpenPedal">
+        <img src="img/logo.svg" alt="" width="32" height="32">
+        <span>OpenPedal</span>
+      </a>
+      <nav class="nav-links" aria-label="Main" data-i18n-attr="aria-label:nav.label">
+        <a href="#features" data-i18n="nav.features">Features</a>
+        <a href="#how" data-i18n="nav.how">How it works</a>
+        <a href="#screens" data-i18n="nav.screens">Screenshots</a>
+        <a href="#faq" data-i18n="nav.faq">FAQ</a>
+      </nav>
+      <div class="nav-actions">
+        <div class="lang" role="group" aria-label="Language" data-i18n-attr="aria-label:nav.language">
+          <button type="button" data-lang="en" aria-pressed="true">EN</button>
+          <button type="button" data-lang="es" aria-pressed="false">ES</button>
+        </div>
+        <a class="icon-link" href="https://github.com/HERRERA99/OpenPedal" aria-label="GitHub">
+          <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M12 .5a11.5 11.5 0 0 0-3.64 22.41c.58.1.79-.25.79-.56v-2c-3.2.7-3.88-1.37-3.88-1.37-.52-1.33-1.28-1.69-1.28-1.69-1.05-.71.08-.7.08-.7 1.16.08 1.77 1.19 1.77 1.19 1.03 1.77 2.7 1.26 3.36.96.1-.75.4-1.26.73-1.55-2.55-.29-5.24-1.28-5.24-5.69 0-1.26.45-2.29 1.19-3.1-.12-.29-.52-1.46.11-3.05 0 0 .97-.31 3.17 1.18a11 11 0 0 1 5.77 0c2.2-1.49 3.17-1.18 3.17-1.18.63 1.59.23 2.76.11 3.05.74.81 1.19 1.84 1.19 3.1 0 4.42-2.69 5.39-5.26 5.68.41.36.78 1.06.78 2.14v3.17c0 .31.21.67.8.56A11.5 11.5 0 0 0 12 .5Z"/></svg>
+        </a>
+        <a class="btn btn-primary btn-sm" href="#download" data-i18n="nav.download">Download</a>
+      </div>
+    </div>
+  </header>
+
+  <main id="main">
+    <!-- ============ HERO ============ -->
+    <section class="hero wrap">
+      <div class="hero-copy">
+        <a class="pill" href="https://github.com/HERRERA99/OpenPedal/releases/latest">
+          <span class="dot"></span>
+          <span><span data-i18n="hero.pill">New</span> <strong class="js-version">v0.3.0</strong></span>
+          <span class="pill-sep" aria-hidden="true">·</span>
+          <span data-i18n="hero.pillText">Redesigned interface</span>
+          <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        </a>
+        <h1 data-i18n="hero.title">Your pedals,<br><span class="grad">tuned to the millimetre.</span></h1>
+        <p class="lead" data-i18n="hero.lead">OpenPedal calibrates your sim-racing pedals, shapes their response with dead zones and curves, and lets every game see the tuned result. Free, open source, made for Windows.</p>
+        <div class="cta-row">
+          <a class="btn btn-primary btn-lg js-msi" href="https://github.com/HERRERA99/OpenPedal/releases/latest">
+            <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M3 5.5 10.5 4.4v7.1H3V5.5Zm0 13 7.5 1.1v-7.1H3v6Zm8.5 1.2L21 21v-8.5h-9.5v7.2Zm0-15.4v7.2H21V3l-9.5 1.3Z"/></svg>
+            <span data-i18n="cta.download">Download for Windows</span>
+          </a>
+          <a class="btn btn-ghost btn-lg" href="https://github.com/HERRERA99/OpenPedal">
+            <span data-i18n="cta.source">View source</span>
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M7 17 17 7M9 7h8v8" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+          </a>
+        </div>
+        <p class="meta"><span data-i18n="hero.meta">Windows 10 / 11 · 64-bit · MIT or Apache-2.0</span> <span class="js-msi-size"></span></p>
+      </div>
+
+      <!-- Interactive demo: the same curve maths as the app (js/curve.js). -->
+      <div class="lab card" id="lab">
+        <div class="lab-head">
+          <div>
+            <p class="eyebrow" data-i18n="lab.eyebrow">Try it here</p>
+            <h2 class="lab-title" data-i18n="lab.title">Press a pedal</h2>
+          </div>
+          <p class="lab-hint" data-i18n="lab.hint">Hold <kbd>A</kbd> <kbd>S</kbd> <kbd>D</kbd> or press and hold a bar</p>
+        </div>
+        <div class="lab-body">
+          <div class="pedals" role="group" aria-label="Pedals" data-i18n-attr="aria-label:lab.pedals">
+            <button type="button" class="pedal" data-axis="clutch" data-key="a" aria-pressed="false">
+              <span class="track"><span class="fill raw"></span><span class="fill out"></span></span>
+              <span class="pct">0%</span>
+              <span class="name" data-i18n="lab.clutch">Clutch</span>
+            </button>
+            <button type="button" class="pedal" data-axis="brake" data-key="s" aria-pressed="true">
+              <span class="track"><span class="fill raw"></span><span class="fill out"></span></span>
+              <span class="pct">0%</span>
+              <span class="name" data-i18n="lab.brake">Brake</span>
+            </button>
+            <button type="button" class="pedal" data-axis="throttle" data-key="d" aria-pressed="false">
+              <span class="track"><span class="fill raw"></span><span class="fill out"></span></span>
+              <span class="pct">0%</span>
+              <span class="name" data-i18n="lab.throttle">Throttle</span>
+            </button>
+          </div>
+          <div class="curve-box">
+            <svg class="curve" viewBox="-6 -6 212 212" role="img" aria-label="Response curve" data-i18n-attr="aria-label:lab.curve">
+              <defs>
+                <linearGradient id="curveStroke" x1="0" y1="1" x2="1" y2="0">
+                  <stop offset="0" stop-color="currentColor" stop-opacity=".55"/>
+                  <stop offset="1" stop-color="currentColor"/>
+                </linearGradient>
+              </defs>
+              <g class="curve-grid">
+                <rect x="0" y="0" width="200" height="200" rx="6"/>
+                <path d="M50 0V200M100 0V200M150 0V200M0 50H200M0 100H200M0 150H200"/>
+                <path class="diag" d="M0 200L200 0"/>
+              </g>
+              <path class="curve-line" d=""/>
+              <line class="cross cross-x" x1="0" y1="0" x2="0" y2="200"/>
+              <line class="cross cross-y" x1="0" y1="200" x2="200" y2="200"/>
+              <circle class="curve-dot" r="6" cx="0" cy="200"/>
+            </svg>
+            <div class="readout">
+              <span><span data-i18n="lab.in">In</span> <b class="js-in">0%</b></span>
+              <span class="arrow" aria-hidden="true">→</span>
+              <span><span data-i18n="lab.out">Out</span> <b class="js-out">0%</b></span>
+            </div>
+          </div>
+        </div>
+        <div class="presets" role="radiogroup" aria-label="Curve preset" data-i18n-attr="aria-label:lab.presets">
+          <button type="button" role="radio" data-preset="linear" data-i18n="preset.linear">Linear</button>
+          <button type="button" role="radio" data-preset="progressive" data-i18n="preset.progressive">Progressive</button>
+          <button type="button" role="radio" data-preset="aggressive" data-i18n="preset.aggressive">Aggressive</button>
+          <button type="button" role="radio" data-preset="s-curve" data-i18n="preset.scurve">S-curve</button>
+          <button type="button" role="radio" data-preset="brake-soft-start" data-i18n="preset.brake">Brake soft start</button>
+        </div>
+        <label class="dz">
+          <span data-i18n="lab.deadzone">Dead zone at rest</span>
+          <input type="range" min="0" max="20" value="4" class="js-dz">
+          <output class="js-dz-out">4%</output>
+        </label>
+      </div>
+    </section>
+
+    <!-- ============ STRIP ============ -->
+    <section class="strip" aria-label="Highlights" data-i18n-attr="aria-label:strip.label">
+      <div class="marquee">
+        <div class="marquee-track">
+          <span data-i18n="strip.1">&lt; 1 ms processing (p99)</span>
+          <span data-i18n="strip.2">Works with any game that reads a joystick</span>
+          <span data-i18n="strip.3">Signed automatic updates</span>
+          <span data-i18n="strip.4">No account, no telemetry</span>
+          <span data-i18n="strip.5">English and Spanish</span>
+          <span data-i18n="strip.6">100% open source</span>
+        </div>
+      </div>
+    </section>
+
+    <!-- ============ FEATURES ============ -->
+    <section class="section wrap" id="features">
+      <header class="section-head reveal">
+        <p class="eyebrow" data-i18n="features.eyebrow">Features</p>
+        <h2 data-i18n="features.title">Everything your pedals' own software forgot.</h2>
+        <p class="lead" data-i18n="features.lead">From the first plug-in to the last lap, OpenPedal handles the whole chain between your feet and the game.</p>
+      </header>
+
+      <div class="bento">
+        <article class="tile tile-wide reveal">
+          <div class="tile-icon"><img src="img/ui-icons/wizard.svg" alt=""></div>
+          <h3 data-i18n="f.wizard.t">Setup wizard</h3>
+          <p data-i18n="f.wizard.d">Finds your pedals, installs vJoy and HidHide in one click (official signed installers, verified before they run), calibrates and turns the output on.</p>
+          <ol class="mini-steps" aria-hidden="true">
+            <li class="done"><span>1</span><i data-i18n="f.wizard.s1">Pedals</i></li>
+            <li class="done"><span>2</span><i data-i18n="f.wizard.s2">Drivers</i></li>
+            <li class="active"><span>3</span><i data-i18n="f.wizard.s3">Calibration</i></li>
+            <li><span>4</span><i data-i18n="f.wizard.s4">Output</i></li>
+          </ol>
+        </article>
+        <article class="tile tile-tall reveal">
+          <div class="tile-icon"><img src="img/ui-icons/curve.svg" alt=""></div>
+          <h3 data-i18n="f.curve.t">Response curves</h3>
+          <p data-i18n="f.curve.d">Presets, gamma or your own points on a smooth, monotone spline, with a live marker that follows your foot.</p>
+          <svg class="tile-curve" viewBox="0 0 200 120" aria-hidden="true">
+            <path class="tc-grid" d="M0 119.5H200M0.5 0V120"/>
+            <path class="tc-a" d="M0 120C70 120 90 10 200 0"/>
+            <path class="tc-b" d="M0 120C50 115 130 110 200 0"/>
+          </svg>
+        </article>
+        <article class="tile reveal">
+          <div class="tile-icon"><img src="img/ui-icons/calibrate.svg" alt=""></div>
+          <h3 data-i18n="f.cal.t">Calibration and dead zones</h3>
+          <p data-i18n="f.cal.d">Per physical unit. Dead zones at rest and at full press, output range, invert.</p>
+        </article>
+        <article class="tile reveal">
+          <div class="tile-icon"><img src="img/ui-icons/monitor.svg" alt=""></div>
+          <h3 data-i18n="f.smooth.t">Smoothing you can measure</h3>
+          <p data-i18n="f.smooth.d">Optional filtering that tells you the latency it adds. Off by default.</p>
+        </article>
+        <article class="tile reveal">
+          <div class="tile-icon"><img src="img/ui-icons/profiles.svg" alt=""></div>
+          <h3 data-i18n="f.prof.t">Profiles</h3>
+          <p data-i18n="f.prof.d">Readable TOML files. Import, export, a default per device, undo and redo.</p>
+        </article>
+        <article class="tile reveal">
+          <div class="tile-icon"><img src="img/ui-icons/virtual.svg" alt=""></div>
+          <h3 data-i18n="f.safe.t">Crash-safe output</h3>
+          <p data-i18n="f.safe.d">Pedals hidden by OpenPedal are always given back to Windows, even after a crash.</p>
+        </article>
+        <article class="tile reveal">
+          <div class="tile-icon"><img src="img/ui-icons/update.svg" alt=""></div>
+          <h3 data-i18n="f.upd.t">Signed updates</h3>
+          <p data-i18n="f.upd.d">Optional self-update from GitHub Releases. Every manifest is Ed25519-signed and checked.</p>
+        </article>
+        <article class="tile reveal">
+          <div class="tile-icon"><img src="img/ui-icons/tray.svg" alt=""></div>
+          <h3 data-i18n="f.tray.t">Lives in the tray</h3>
+          <p data-i18n="f.tray.d">Switch profiles or pause the virtual output without opening the window. Starts with Windows if you want.</p>
+        </article>
+        <article class="tile tile-wide reveal">
+          <div class="tile-icon"><img src="img/ui-icons/pedal.svg" alt=""></div>
+          <h3 data-i18n="f.dev.t">Your pedals next</h3>
+          <p data-i18n="f.dev.d">The Thrustmaster T3PM is verified on real hardware. New pedals are described in a short TOML file, and the CLI records and replays them so anyone can add support.</p>
+          <pre class="toml" aria-hidden="true"><code><i>[device]</i>
+name = <b>"Thrustmaster T3PM"</b>
+<i>[[device.match]]</i>
+vid = <b>0x044F</b>
+pid = <b>0xB678</b>
+<i>[[axes]]</i>
+id = <b>"brake"</b>
+hid_usage = <b>0x32</b></code></pre>
+        </article>
+      </div>
+    </section>
+
+    <!-- ============ HOW IT WORKS ============ -->
+    <section class="section wrap" id="how">
+      <header class="section-head reveal">
+        <p class="eyebrow" data-i18n="how.eyebrow">How it works</p>
+        <h2 data-i18n="how.title">One clean signal from your foot to the game.</h2>
+        <p class="lead" data-i18n="how.lead">OpenPedal reads the pedals on a real-time thread, applies your settings and publishes the result as a virtual joystick. HidHide keeps games from reading the raw pedals twice.</p>
+      </header>
+      <div class="flow reveal">
+        <div class="node">
+          <div class="node-icon"><img src="img/ui-icons/pedal.svg" alt=""></div>
+          <b data-i18n="how.n1">Your pedals</b>
+          <span data-i18n="how.n1d">USB</span>
+        </div>
+        <div class="link"><span class="pulse"></span></div>
+        <div class="node node-main">
+          <div class="node-icon"><img src="img/logo.svg" alt=""></div>
+          <b>OpenPedal</b>
+          <ul class="chain">
+            <li data-i18n="how.c1">Calibration</li>
+            <li data-i18n="how.c2">Dead zones</li>
+            <li data-i18n="how.c3">Curve</li>
+            <li data-i18n="how.c4">Smoothing</li>
+          </ul>
+        </div>
+        <div class="link"><span class="pulse"></span></div>
+        <div class="node">
+          <div class="node-icon"><img src="img/ui-icons/virtual.svg" alt=""></div>
+          <b>vJoy</b>
+          <span data-i18n="how.n3d">Virtual joystick</span>
+        </div>
+        <div class="link"><span class="pulse"></span></div>
+        <div class="node">
+          <div class="node-icon"><img src="img/ui-icons/play.svg" alt=""></div>
+          <b data-i18n="how.n4">Your game</b>
+          <span data-i18n="how.n4d">Z · Rz · Y axes</span>
+        </div>
+      </div>
+      <p class="flow-note reveal"><span class="tag">HidHide</span> <span data-i18n="how.note">hides the physical pedals from games while the virtual output is on, and gives them back when it is off.</span></p>
+
+      <ol class="steps">
+        <li class="step reveal">
+          <span class="step-n">01</span>
+          <h3 data-i18n="how.s1t">Install</h3>
+          <p data-i18n="how.s1d">Per-user MSI, no administrator rights. Or the portable ZIP.</p>
+        </li>
+        <li class="step reveal">
+          <span class="step-n">02</span>
+          <h3 data-i18n="how.s2t">Run the wizard</h3>
+          <p data-i18n="how.s2d">It sets up the drivers, calibrates your pedals and turns the output on.</p>
+        </li>
+        <li class="step reveal">
+          <span class="step-n">03</span>
+          <h3 data-i18n="how.s3t">Bind in your game</h3>
+          <p data-i18n="how.s3d">Map “vJoy Device”: throttle Z, brake Rz, clutch Y. Then drive.</p>
+        </li>
+      </ol>
+    </section>
+
+    <!-- ============ SCREENSHOTS ============ -->
+    <section class="section wrap" id="screens">
+      <header class="section-head reveal">
+        <p class="eyebrow" data-i18n="screens.eyebrow">Screenshots</p>
+        <h2 data-i18n="screens.title">A cockpit for your pedals.</h2>
+      </header>
+      <div class="tabs reveal" role="tablist" aria-label="Screens" data-i18n-attr="aria-label:screens.label">
+        <button type="button" role="tab" aria-selected="true" data-shot="02-editor" data-i18n="screens.editor">Pedal editor</button>
+        <button type="button" role="tab" aria-selected="false" data-shot="01-devices" data-i18n="screens.devices">Devices</button>
+        <button type="button" role="tab" aria-selected="false" data-shot="03-calibration" data-i18n="screens.cal">Calibration</button>
+        <button type="button" role="tab" aria-selected="false" data-shot="04-profiles" data-i18n="screens.profiles">Profiles</button>
+        <button type="button" role="tab" aria-selected="false" data-shot="05-setup" data-i18n="screens.setup">Drivers</button>
+        <button type="button" role="tab" aria-selected="false" data-shot="06-settings" data-i18n="screens.settings">Settings</button>
+      </div>
+      <div class="window tilt">
+        <div class="window-bar" aria-hidden="true"><i></i><i></i><i></i><span>OpenPedal</span></div>
+        <img class="shot" src="img/screens/02-editor.png" width="1280" height="800" alt="The OpenPedal pedal editor" data-i18n-attr="alt:screens.alt" loading="lazy" decoding="async">
+      </div>
+    </section>
+
+    <!-- ============ DOWNLOAD ============ -->
+    <section class="section wrap" id="download">
+      <div class="dl card reveal">
+        <div class="dl-copy">
+          <img src="img/logo.svg" alt="" width="72" height="72" class="dl-logo">
+          <h2 data-i18n="dl.title">Get OpenPedal</h2>
+          <p class="lead"><span data-i18n="dl.latest">Latest version</span> <strong class="js-version">0.3.0</strong> <span class="js-date muted"></span></p>
+          <div class="cta-row">
+            <a class="btn btn-primary btn-lg js-msi" href="https://github.com/HERRERA99/OpenPedal/releases/latest">
+              <span data-i18n="dl.msi">Download installer (.msi)</span>
+            </a>
+            <a class="btn btn-ghost btn-lg js-zip" href="https://github.com/HERRERA99/OpenPedal/releases/latest">
+              <span data-i18n="dl.zip">Portable (.zip)</span>
+            </a>
+          </div>
+          <p class="small muted"><span class="js-msi-size"></span> <a class="js-sums" href="https://github.com/HERRERA99/OpenPedal/releases/latest">SHA256SUMS</a> · <a href="https://github.com/HERRERA99/OpenPedal/releases" data-i18n="dl.all">All versions</a> · <a href="https://github.com/HERRERA99/OpenPedal/blob/main/CHANGELOG.md" data-i18n="dl.changelog">Changelog</a></p>
+          <a class="slint" href="https://slint.dev"><span data-i18n="dl.slint">Made with</span> <b>Slint</b></a>
+        </div>
+        <ul class="dl-facts">
+          <li><b data-i18n="dl.f1t">Windows 10 or 11, 64-bit</b><span data-i18n="dl.f1d">Installs for your user only, no administrator rights.</span></li>
+          <li><b data-i18n="dl.f2t">Supported pedals</b><span data-i18n="dl.f2d">Thrustmaster T3PM (through its T.RJ12 USB adapter). More via TOML.</span></li>
+          <li><b data-i18n="dl.f3t">About the Windows warning</b><span data-i18n="dl.f3d">Releases are not code-signed yet, so SmartScreen may warn you. Choose “More info → Run anyway”, or check the file against SHA256SUMS first.</span></li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- ============ FAQ ============ -->
+    <section class="section wrap narrow" id="faq">
+      <header class="section-head reveal">
+        <p class="eyebrow" data-i18n="faq.eyebrow">FAQ</p>
+        <h2 data-i18n="faq.title">Questions, answered.</h2>
+      </header>
+      <div class="faq">
+        <details class="reveal"><summary data-i18n="faq.q1">Is it really free?</summary><p data-i18n="faq.a1">Yes. OpenPedal is open source under MIT or Apache-2.0. No account, no ads, no telemetry.</p></details>
+        <details class="reveal"><summary data-i18n="faq.q2">Does it work with my game?</summary><p data-i18n="faq.a2">If the game can use a joystick or wheel axes, yes: it sees a “vJoy Device” with the tuned pedals. Bind throttle to Z, brake to Rz and clutch to Y.</p></details>
+        <details class="reveal"><summary data-i18n="faq.q3">Does it add input lag?</summary><p data-i18n="faq.a3">Processing takes well under a millisecond (p99) on a dedicated real-time thread. Only optional smoothing adds latency, and the app shows how much.</p></details>
+        <details class="reveal"><summary data-i18n="faq.q4">Why does Windows warn me about the installer?</summary><p data-i18n="faq.a4">Because releases are not code-signed yet. The installer and the ZIP are built by GitHub Actions from the public source, and each release lists their SHA-256 hashes.</p></details>
+        <details class="reveal"><summary data-i18n="faq.q5">My pedals are not supported. Can I add them?</summary><p data-i18n="faq.a5">Yes. A pedal set is described in a short TOML file, and openpedal-cli can probe, record and replay it. See CONTRIBUTING.md on GitHub.</p></details>
+        <details class="reveal"><summary data-i18n="faq.q6">What happens to the pedals if OpenPedal crashes?</summary><p data-i18n="faq.a6">They come back. Hidden pedals are restored when the app exits, on the next start after a crash, or with “Unhide all pedals” in Setup.</p></details>
+      </div>
+    </section>
+  </main>
+
+  <footer class="footer">
+    <div class="wrap footer-inner">
+      <div class="brand"><img src="img/logo.svg" alt="" width="28" height="28"><span>OpenPedal</span></div>
+      <nav class="footer-links" aria-label="Footer" data-i18n-attr="aria-label:footer.label">
+        <a href="https://github.com/HERRERA99/OpenPedal">GitHub</a>
+        <a href="https://github.com/HERRERA99/OpenPedal/blob/main/docs/user-guide.md" data-i18n="footer.guide">User guide</a>
+        <a href="https://github.com/HERRERA99/OpenPedal/blob/main/CONTRIBUTING.md" data-i18n="footer.contrib">Contributing</a>
+        <a href="https://github.com/HERRERA99/OpenPedal/blob/main/SECURITY.md" data-i18n="footer.security">Security</a>
+      </nav>
+      <p class="small muted" data-i18n="footer.legal">MIT or Apache-2.0. Thrustmaster and T3PM are trademarks of their respective owners; OpenPedal is not affiliated with or endorsed by them. This site uses no cookies and no trackers.</p>
+    </div>
+  </footer>
+</body>
+</html>
