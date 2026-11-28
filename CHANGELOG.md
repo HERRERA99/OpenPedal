@@ -5,6 +5,8 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.2.1] – 2026-11-28
+
 ### Fixed
 - Uninstalling now removes the "Start with Windows" entry (it was left
   pointing at the deleted exe). Major upgrades keep it.
