@@ -14,6 +14,7 @@
 | [testing/manual-checklist.md](testing/manual-checklist.md) | Manual UI checks and their run log |
 | [user-guide.md](user-guide.md) · [user-guide.es.md](user-guide.es.md) | End-user guide (EN/ES) |
 | [release/releasing.md](release/releasing.md) | Cutting a release, signing key, website notes |
+| [website.md](website.md) | Landing page (`site/`): design, downloads, languages, deploy to GitHub Pages |
 | [release/code-signing.md](release/code-signing.md) | Code signing options for Smart App Control / SmartScreen (Q7) |
 | [plan/v0.1.0-plan.md](plan/v0.1.0-plan.md) | Implementation plan reviewed with Codex (Claudex Loop) |
 | [plan/v0.1.0-review-log.md](plan/v0.1.0-review-log.md) | Review rounds and dispositions |

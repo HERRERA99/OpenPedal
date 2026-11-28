@@ -18,6 +18,9 @@ T.RJ12 USB adapter). More pedals can be added with a TOML file: see
 
 ## Download
 
+**Website: <https://herrera99.github.io/OpenPedal/>** (with an interactive
+demo of the response curves).
+
 Get the latest **`OpenPedal-X.Y.Z-x64.msi`** (per-user install, no admin
 rights) or the portable ZIP from
 **[Releases](https://github.com/HERRERA99/OpenPedal/releases/latest)**. Then
