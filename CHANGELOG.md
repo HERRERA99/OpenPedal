@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.4.0] – 2026-11-28
+
+Use OpenPedal with any USB pedal set, and a website to download it.
+
 ### Added
 - **Pedal setup: use any USB pedal set.** Devices without a definition are
   listed on the Devices page under "Other controllers", with a **Set up as

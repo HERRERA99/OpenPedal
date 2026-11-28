@@ -4,7 +4,7 @@ Copia y pega esto en una sesión nueva de Claude Code abierta en este repositori
 
 ---
 
-Continúa con OpenPedal (https://github.com/HERRERA99/OpenPedal, público). Lee `README.md`, `CHANGELOG.md` (0.3.0), `docs/ui-ux.md` (sistema de diseño y arquitectura de la UI), `docs/plan/v0.3.0-ui-plan.md` (incluye el registro de revisiones) y `docs/release/releasing.md`.
+Continúa con OpenPedal (https://github.com/HERRERA99/OpenPedal, público). Lee `README.md`, `CHANGELOG.md` (0.4.0), `docs/ui-ux.md` (sistema de diseño y arquitectura de la UI), `docs/plan/v0.3.0-ui-plan.md` (incluye el registro de revisiones) y `docs/release/releasing.md`.
 
 Estado (2026-11-28): la versión **0.3.0** (rediseño completo de la interfaz en rojo, componentes propios, tokens, globals por funcionalidad y corrección del tamaño de las barras) está publicada como release estable y verificada (hashes y firma de `latest.json`).
 
@@ -14,7 +14,7 @@ Arquitectura de la UI: `crates/openpedal-app/ui/{tokens,components,pages}`, `sta
 
 Clave de firma de actualizaciones: la pública está en `assets/update-public-key.txt` y la privada en `%USERPROFILE%\.openpedal\update-signing.key` (no la leas ni la imprimas). El secreto `OPENPEDAL_UPDATE_KEY` ya existe.
 
-Pedales (rama `feat/more-pedals`, plan en `docs/plan/v0.4.0-pedals-plan.md`): catálogo de 23 pedales USB (`devices/catalog.toml`) y la **configuración de pedales** en la app (Dispositivos → Configurar como pedales…), que aprende los ejes pisando cada pedal y guarda una definición no verificada en `<data>\devices\custom-<vid>-<pid>.toml`. Se probó en el LED MONITOR con la T3PM real ocultando su definición (con `--data-dir` y una copia de `thrustmaster-t3pm.toml` con `pid = 0xFFFF` en `<data-dir>\data\devices\`): el diálogo se abre y espera movimiento. Falta pisar los pedales de verdad para completar el flujo.
+Versión **0.4.0** (PR #6 fusionada y etiqueta `v0.4.0`; comprueba que la release se publicó con sus 5 archivos). Pedales (rama `feat/more-pedals`, plan en `docs/plan/v0.4.0-pedals-plan.md`): catálogo de 23 pedales USB (`devices/catalog.toml`) y la **configuración de pedales** en la app (Dispositivos → Configurar como pedales…), que aprende los ejes pisando cada pedal y guarda una definición no verificada en `<data>\devices\custom-<vid>-<pid>.toml`. Se probó en el LED MONITOR con la T3PM real ocultando su definición (con `--data-dir` y una copia de `thrustmaster-t3pm.toml` con `pid = 0xFFFF` en `<data-dir>\data\devices\`): el diálogo se abre y espera movimiento. Falta pisar los pedales de verdad para completar el flujo.
 
 Tareas propuestas:
 1. Comprobar con el usuario que la 0.2.2 instalada se actualiza a la 0.3.0 desde la app (Ajustes → Comprobar ahora).
