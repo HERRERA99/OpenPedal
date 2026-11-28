@@ -69,6 +69,14 @@ upstream in Slint.
 | V5 | Switching to "Monitor only" un-hides the pedal and turns cloaking off | ✔ |
 | V6 | vJoy listed as an "unsupported controller" on the hub | ✖ → fixed (`HidDeviceInfo::is_vjoy`) |
 
+### 2026-11-28 · self-update · installed MSI, app started by Explorer
+
+| # | Check | Result |
+| --- | --- | --- |
+| U1 | "Check now" on 0.2.0 finds 0.2.1 (signed manifest from GitHub) | ✔ |
+| U2 | "Update to 0.2.1" downloads and verifies the MSI, then closes the app and releases the hidden pedals | ✔ |
+| U3 | The helper installs the MSI, reopens the app at 0.2.1 (settings kept) and deletes the download | ✖ → fixed: the helper never ran (`DETACHED_PROCESS` + PowerShell). ✔ after the fix (`msiexec exit 0` in `update-helper.log`) |
+
 ## Manual check for the maintainer (cannot be automated here)
 
 - **Uninstall removes "Start with Windows"** (ADR-0012): install the MSI,

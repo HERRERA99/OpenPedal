@@ -5,6 +5,17 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **Self-update did not install.** The update helper was started as a
+  detached process, and Windows PowerShell without a console exits without
+  running its script. The MSI was downloaded but never installed. The
+  helper now runs with a hidden console, its script is passed with
+  `-EncodedCommand` (no quoting issues), and it writes
+  `%LOCALAPPDATA%\OpenPedal\logs\update-helper.log` and `update-msi.log`.
+  Verified end to end on 2026-11-28 (0.2.0 → 0.2.1 from the app).
+  **0.2.0 and 0.2.1 cannot update themselves**: download the next version
+  manually once.
+
 ## [0.2.1] – 2026-11-28
 
 ### Fixed

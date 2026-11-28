@@ -88,5 +88,8 @@ o *Comprobar ahora*. Cuando hay versión nueva aparece un aviso con
 - **No detecta los pedales:** reconecta el USB. Los mandos no compatibles
   aparecen en "Otros mandos": mira [CONTRIBUTING.md](../CONTRIBUTING.md) para
   añadir el tuyo.
+- **Una actualización no se instaló:** mira
+  `%LOCALAPPDATA%\OpenPedal\logs\update-helper.log` y `update-msi.log`, o
+  descarga el MSI desde la página de versiones.
 - **Informar de un problema:** Ajustes → *Guardar diagnóstico* y adjunta ese
   archivo en un issue.
