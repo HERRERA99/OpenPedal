@@ -7,7 +7,7 @@ import { Button, Toggle } from "../components/controls.slint";
 import { Modal } from "../components/feedback.slint";
 import { MeterRow } from "../components/pedals.slint";
 import { InstallProgress } from "setup.slint";
-import { SetupState, UpdateState, WizardState, CalibState } from "../state.slint";
+import { SetupState, UpdateState, WizardState, CalibState, PedalSetupState } from "../state.slint";
 
 // "● text" confirmation line.
 component DoneLine inherits HorizontalLayout {
@@ -257,6 +257,153 @@ export component CalibrationDialog inherits Modal {
             text: @tr("Device default");
             kind: "primary";
             clicked => { CalibState.calib-save(false); }
+        }
+    }
+}
+
+// Pedal setup: learn which axis is which pedal by pressing each one.
+export component PedalSetupDialog inherits Modal {
+    title: @tr("Pedal setup");
+    subtitle: PedalSetupState.device-name;
+    panel-width: 620px;
+    panel-height: 500px;
+
+    property <color> pedal-color: PedalSetupState.step == 1 ? Theme.throttle : PedalSetupState.step == 2 ? Theme.brake : Theme.clutch;
+    property <bool> asking: PedalSetupState.step >= 1 && PedalSetupState.step <= 3;
+    property <bool> ok: PedalSetupState.error == "";
+
+    HorizontalLayout {
+        spacing: 6px;
+        for i in 5: Rectangle {
+            height: 4px;
+            border-radius: 2px;
+            background: i <= PedalSetupState.step ? Theme.primary : Theme.surface-3;
+            animate background { duration: Theme.motion; }
+        }
+    }
+
+    ScrollView {
+        vertical-stretch: 1;
+        VerticalLayout {
+            alignment: start;
+            spacing: Theme.space-4;
+            if !root.ok: Body {
+                text: @tr("The device stopped answering: {}. Plug it in again and restart the setup.", PedalSetupState.error);
+                color: Theme.danger;
+            }
+            if root.ok && PedalSetupState.step == 0: VerticalLayout {
+                vertical-stretch: 0;
+                spacing: Theme.space-3;
+                Body {
+                    text: PedalSetupState.known
+                        ? @tr("OpenPedal knows this pedal set, but not how its pedals are wired. Press each pedal once when asked and it will learn them.")
+                        : @tr("OpenPedal does not know this controller yet. If it is a pedal set, press each pedal once when asked and it will learn them.");
+                }
+                Muted { text: @tr("Keep the pedals at rest until a step asks for one. Nothing is written to the device: the result is saved on this PC as an unverified device definition."); }
+            }
+            if root.ok && root.asking: VerticalLayout {
+                vertical-stretch: 0;
+                spacing: Theme.space-4;
+                HorizontalLayout {
+                    spacing: Theme.space-3;
+                    alignment: start;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 12px;
+                            height: 12px;
+                            border-radius: 6px;
+                            background: root.pedal-color;
+                        }
+                    }
+                    Text {
+                        text: PedalSetupState.step == 1
+                            ? @tr("Press the throttle all the way down, then release it")
+                            : PedalSetupState.step == 2
+                                ? @tr("Press the brake all the way down, then release it")
+                                : @tr("Press the clutch all the way down, then release it");
+                        color: Theme.text;
+                        font-size: Theme.font-subtitle;
+                        font-weight: 600;
+                        wrap: word-wrap;
+                        horizontal-stretch: 1;
+                    }
+                }
+                LevelBar {
+                    height: 10px;
+                    border-radius: 5px;
+                    value: PedalSetupState.level;
+                    fill: root.pedal-color;
+                }
+                if PedalSetupState.detected == "": Muted { text: @tr("Waiting for movement… Keep the other pedals still."); }
+                if PedalSetupState.detected != "" && !PedalSetupState.can-next: Body { text: @tr("Axis {} is moving. Now release the pedal.", PedalSetupState.detected); }
+                if PedalSetupState.can-next: DoneLine { text: @tr("Detected on axis {}", PedalSetupState.detected); }
+            }
+            if root.ok && PedalSetupState.step == 4: VerticalLayout {
+                vertical-stretch: 0;
+                spacing: Theme.space-3;
+                if PedalSetupState.rows.length > 0: Body { text: @tr("OpenPedal learned these pedals:"); }
+                if PedalSetupState.rows.length == 0: Body {
+                    text: @tr("No pedal was learned. Go back and press at least one pedal.");
+                    color: Theme.warning;
+                }
+                for r in PedalSetupState.rows: HorizontalLayout {
+                    spacing: Theme.space-3;
+                    Text {
+                        text: r.name;
+                        color: r.color;
+                        font-weight: 600;
+                        width: 140px;
+                    }
+                    Text {
+                        text: r.inverted ? @tr("Axis {} (inverted)", r.axis) : @tr("Axis {}", r.axis);
+                        color: Theme.text;
+                        horizontal-stretch: 1;
+                    }
+                }
+                Muted { text: @tr("After saving, calibrate the pedals in the pedal editor. You can run this setup again from the Devices page."); }
+            }
+        }
+    }
+
+    HorizontalLayout {
+        spacing: Theme.space-2;
+        alignment: end;
+        Button {
+            text: @tr("Cancel");
+            kind: "ghost";
+            clicked => { PedalSetupState.cancel(); }
+        }
+        if root.ok && PedalSetupState.step > 0: Button {
+            text: @tr("Back");
+            kind: "ghost";
+            clicked => { PedalSetupState.back(); }
+        }
+        if root.ok && root.asking && PedalSetupState.detected != "": Button {
+            text: @tr("Try again");
+            kind: "secondary";
+            clicked => { PedalSetupState.redo(); }
+        }
+        if root.ok && PedalSetupState.can-skip: Button {
+            text: PedalSetupState.step == 3 ? @tr("No clutch") : @tr("Skip");
+            kind: "secondary";
+            clicked => { PedalSetupState.skip(); }
+        }
+        if root.ok && PedalSetupState.step < 4: Button {
+            text: PedalSetupState.step == 0 ? @tr("Start") : @tr("Next");
+            kind: "primary";
+            icon: Icons.chevron-right;
+            has-icon: true;
+            enabled: PedalSetupState.can-next;
+            clicked => { PedalSetupState.next(); }
+        }
+        if root.ok && PedalSetupState.step == 4: Button {
+            text: @tr("Save");
+            kind: "primary";
+            icon: Icons.save;
+            has-icon: true;
+            enabled: PedalSetupState.can-next;
+            clicked => { PedalSetupState.save(); }
         }
     }
 }

@@ -51,4 +51,6 @@ export global Strings {
     pure public function error(msg: string) -> string { return @tr("Error: {}", msg); }
     pure public function custom-axis(n: int) -> string { return @tr("Axis {}", n); }
     pure public function diagnostics-written(path: string) -> string { return @tr("Diagnostics written to {}", path); }
+    pure public function pedals-saved(name: string) -> string { return @tr("{} is set up. Calibrate it in the pedal editor.", name); }
+    pure public function setup-failed(error: string) -> string { return @tr("The pedal setup could not start: {}", error); }
 }
