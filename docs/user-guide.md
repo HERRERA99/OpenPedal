@@ -4,8 +4,12 @@
 
 OpenPedal lets you calibrate your sim-racing pedals, shape their response
 (dead zones, curves, smoothing) and save profiles. Through a virtual joystick
-it makes games see the tuned pedals. First supported set: **Thrustmaster
-T3PM**.
+it makes games see the tuned pedals.
+
+**Pedals:** the **Thrustmaster T3PM** is supported and verified. Any other
+USB pedal set can be used through the **pedal setup** (below): OpenPedal
+recognises 23 popular models by name (Fanatec, Heusinkveld, Asetek, Cammus,
+Simsonn, Leo Bodnar controllers and more), and DIY or unknown pedals work too.
 
 ## Install
 
@@ -36,6 +40,29 @@ The wizard walks you through:
 
 You can skip it and run it again later from **Settings → Run the setup
 wizard**.
+
+## Other pedals: the pedal setup
+
+If your pedals are not the T3PM, they appear on the **Devices** page under
+**Other controllers**, by name when OpenPedal knows the model.
+
+1. Click **Set up as pedals…**.
+2. Keep every pedal at rest, click **Start**, then press the pedal it asks
+   for (throttle, brake, clutch) all the way down and release it. A bar
+   shows the movement and the detected axis. Use **Skip** for a pedal you do
+   not have, or **Try again** if the wrong one moved.
+3. Check the summary and click **Save**. The pedals appear as a normal
+   device right away. Then **calibrate** them in the pedal editor.
+
+The result is saved as a device definition in your OpenPedal data folder
+(`devices\custom-<vid>-<pid>.toml`). It is marked *unverified*. Run the
+setup again from the device's card (**Set up again**) to replace it. To make
+your pedals officially supported, share that file and a recording (see
+[CONTRIBUTING.md](../CONTRIBUTING.md)). Nothing is ever written to the
+pedals.
+
+Pedals that plug into a wheel base (not into the PC) are part of the wheel's
+USB device, and are not supported yet.
 
 ## In your game
 

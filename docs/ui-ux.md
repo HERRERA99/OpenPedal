@@ -81,8 +81,17 @@ crates/openpedal-app/ui/
   backend status ("Virtual output active", "Monitor only"), active profile
   selector, and three **live mini-bars**.
 - Empty state: "Plug in your pedals". The app animates when a device arrives.
-- Unsupported HID game controllers are listed in a collapsible "Other devices"
-  section, with a link to the contribution guide.
+- Devices without a definition (game controllers, and catalogue pedal sets)
+  are listed under **Other controllers**, named from the catalogue when
+  known, each with **Set up as pedals…**. Cards of devices set up that way
+  add **Set up again**.
+- **Pedal setup dialog** (`PedalSetupDialog`, `PedalSetupState`): an intro,
+  then one step per pedal (throttle green, brake red, clutch blue). Each step
+  has a live bar, "waiting" / "axis X is moving, release it" / "detected on
+  axis X", and the actions Back, Try again, Skip (or "No clutch") and Next.
+  Next stays disabled until the pedal has been pressed and released. A
+  summary step lists the learned axes and has Save. If the device stops
+  answering, only Cancel remains. See device-support.md.
 
 ### 2. Pedal Editor (per device)
 - At the top, a **live input/output panel**: for each pedal, a raw bar and a

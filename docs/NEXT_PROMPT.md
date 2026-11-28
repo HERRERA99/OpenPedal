@@ -14,6 +14,8 @@ Arquitectura de la UI: `crates/openpedal-app/ui/{tokens,components,pages}`, `sta
 
 Clave de firma de actualizaciones: la pública está en `assets/update-public-key.txt` y la privada en `%USERPROFILE%\.openpedal\update-signing.key` (no la leas ni la imprimas). El secreto `OPENPEDAL_UPDATE_KEY` ya existe.
 
+Pedales (rama `feat/more-pedals`, plan en `docs/plan/v0.4.0-pedals-plan.md`): catálogo de 23 pedales USB (`devices/catalog.toml`) y la **configuración de pedales** en la app (Dispositivos → Configurar como pedales…), que aprende los ejes pisando cada pedal y guarda una definición no verificada en `<data>\devices\custom-<vid>-<pid>.toml`. Se probó en el LED MONITOR con la T3PM real ocultando su definición (con `--data-dir` y una copia de `thrustmaster-t3pm.toml` con `pid = 0xFFFF` en `<data-dir>\data\devices\`): el diálogo se abre y espera movimiento. Falta pisar los pedales de verdad para completar el flujo.
+
 Tareas propuestas:
 1. Comprobar con el usuario que la 0.2.2 instalada se actualiza a la 0.3.0 desde la app (Ajustes → Comprobar ahora).
 2. Prueba con hardware de la 0.3.0: pisar cada pedal en el editor y en Dispositivos (las barras no deben moverse), el embrague por vJoy (eje Y) y una sesión real en un juego.

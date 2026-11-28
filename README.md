@@ -11,8 +11,11 @@ save everything as local profiles. A virtual joystick (vJoy, with the
 physical pedals hidden by HidHide) lets games see the tuned pedals.
 
 **Supported:** Thrustmaster **T3PM** (verified on real hardware through the
-T.RJ12 USB adapter). More pedals can be added with a TOML file: see
-[CONTRIBUTING.md](CONTRIBUTING.md).
+T.RJ12 USB adapter). **Any other USB pedal set** works through the in-app
+*pedal setup*, which learns the axes by asking you to press each pedal; 23
+popular models (Fanatec, Heusinkveld, Asetek, Cammus, Simsonn, Leo Bodnar…)
+are recognised by name ([devices/catalog.toml](devices/catalog.toml)). To
+make a pedal officially supported, see [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ![Pedal editor](docs/images/02-editor.png)
 
@@ -31,6 +34,8 @@ follow the **[user guide](docs/user-guide.md)**
 > the installer. Each release publishes `SHA256SUMS`.
 
 ## Features
+- **Pedal setup for any USB pedals:** press each pedal once and OpenPedal
+  learns which axis is which, then saves an unverified device definition.
 - **Setup wizard:** finds the pedals, installs vJoy and HidHide in one click
   (official signed installers, verified before running), calibrates and
   turns the output on.

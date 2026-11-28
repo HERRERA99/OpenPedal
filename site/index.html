@@ -216,8 +216,8 @@
         </article>
         <article class="tile tile-wide reveal">
           <div class="tile-icon"><img src="img/ui-icons/pedal.svg" alt=""></div>
-          <h3 data-i18n="f.dev.t">Your pedals next</h3>
-          <p data-i18n="f.dev.d">The Thrustmaster T3PM is verified on real hardware. New pedals are described in a short TOML file, and the CLI records and replays them so anyone can add support.</p>
+          <h3 data-i18n="f.dev.t">Any USB pedals</h3>
+          <p data-i18n="f.dev.d">The Thrustmaster T3PM is verified on real hardware. For any other USB pedal set, the pedal setup asks you to press each pedal and learns which axis is which. 23 popular models are recognised by name, and DIY pedals work too.</p>
           <pre class="toml" aria-hidden="true"><code><i>[device]</i>
 name = <b>"Thrustmaster T3PM"</b>
 <i>[[device.match]]</i>
@@ -328,7 +328,7 @@ hid_usage = <b>0x32</b></code></pre>
         </div>
         <ul class="dl-facts">
           <li><b data-i18n="dl.f1t">Windows 10 or 11, 64-bit</b><span data-i18n="dl.f1d">Installs for your user only, no administrator rights.</span></li>
-          <li><b data-i18n="dl.f2t">Supported pedals</b><span data-i18n="dl.f2d">Thrustmaster T3PM (through its T.RJ12 USB adapter). More via TOML.</span></li>
+          <li><b data-i18n="dl.f2t">Supported pedals</b><span data-i18n="dl.f2d">Thrustmaster T3PM (verified), plus any USB pedal set through the in-app pedal setup: Fanatec, Heusinkveld, Asetek, Cammus, Simsonn, Leo Bodnar and more.</span></li>
           <li><b data-i18n="dl.f3t">About the Windows warning</b><span data-i18n="dl.f3d">Releases are not code-signed yet, so SmartScreen may warn you. Choose “More info → Run anyway”, or check the file against SHA256SUMS first.</span></li>
         </ul>
       </div>
@@ -345,7 +345,7 @@ hid_usage = <b>0x32</b></code></pre>
         <details class="reveal"><summary data-i18n="faq.q2">Does it work with my game?</summary><p data-i18n="faq.a2">If the game can use a joystick or wheel axes, yes: it sees a “vJoy Device” with the tuned pedals. Bind throttle to Z, brake to Rz and clutch to Y.</p></details>
         <details class="reveal"><summary data-i18n="faq.q3">Does it add input lag?</summary><p data-i18n="faq.a3">Processing takes well under a millisecond (p99) on a dedicated real-time thread. Only optional smoothing adds latency, and the app shows how much.</p></details>
         <details class="reveal"><summary data-i18n="faq.q4">Why does Windows warn me about the installer?</summary><p data-i18n="faq.a4">Because releases are not code-signed yet. The installer and the ZIP are built by GitHub Actions from the public source, and each release lists their SHA-256 hashes.</p></details>
-        <details class="reveal"><summary data-i18n="faq.q5">My pedals are not supported. Can I add them?</summary><p data-i18n="faq.a5">Yes. A pedal set is described in a short TOML file, and openpedal-cli can probe, record and replay it. See CONTRIBUTING.md on GitHub.</p></details>
+        <details class="reveal"><summary data-i18n="faq.q5">Will my pedals work?</summary><p data-i18n="faq.a5">If they connect to the PC by USB, most likely yes. Open “Set up as pedals…” on the Devices page and press each pedal once: OpenPedal learns the axes and saves the result. Pedals that plug into a wheel base are not supported yet. To make yours officially supported, see CONTRIBUTING.md on GitHub.</p></details>
         <details class="reveal"><summary data-i18n="faq.q6">What happens to the pedals if OpenPedal crashes?</summary><p data-i18n="faq.a6">They come back. Hidden pedals are restored when the app exits, on the next start after a crash, or with “Unhide all pedals” in Setup.</p></details>
       </div>
     </section>

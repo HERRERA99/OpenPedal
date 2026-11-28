@@ -19,6 +19,12 @@ docs and code.
      `tests/fixtures/make_t3pm_real.py` (it removes the serial and the device
      path), and add a golden test.
   Or open a "New pedal" issue with the `probe` output and we will help.
+  **Shortcut:** run the in-app pedal setup (Devices → Set up as pedals…).
+  It writes `devices\custom-<vid>-<pid>.toml` in your OpenPedal data
+  folder, a working (unverified) definition to start from.
+- **Name a pedal set:** add its USB ids to
+  [devices/catalog.toml](devices/catalog.toml) (vendor, name, VID, PID and
+  where the ids come from) so the Devices page shows it by name.
 - **Translate:** the catalogs live in `i18n/<lang>/LC_MESSAGES/`. See
   "Translations" in [docs/development.md](docs/development.md).
 
