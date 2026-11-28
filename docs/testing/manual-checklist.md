@@ -69,6 +69,15 @@ upstream in Slint.
 | V5 | Switching to "Monitor only" un-hides the pedal and turns cloaking off | ✔ |
 | V6 | vJoy listed as an "unsupported controller" on the hub | ✖ → fixed (`HidDeviceInfo::is_vjoy`) |
 
+## Manual check for the maintainer (cannot be automated here)
+
+- **Uninstall removes "Start with Windows"** (ADR-0012): install the MSI,
+  turn on Settings → Start with Windows, uninstall from "Installed apps",
+  then check that `HKCU\Software\Microsoft\Windows\CurrentVersion\Run` has
+  no `OpenPedal` value. The custom action was checked to run as the user on
+  the real `Run` key (2026-11-28), but the test value could not be written
+  from the automated session (its registry writes are virtualized).
+
 ## Still to cover with hardware
 
 - Close-to-tray while virtual output is active (item 25).

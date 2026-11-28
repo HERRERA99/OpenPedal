@@ -63,5 +63,20 @@
     <Feature Id="Main" Title="OpenPedal" Level="1">
       <ComponentGroupRef Id="AppFiles" />
     </Feature>
+
+    <!-- "Start with Windows" writes HKCU\...\Run\OpenPedal at run time (not
+         through the MSI), so Windows Installer does not know about it. On a
+         real uninstall (not a major upgrade) remove it, so no entry points at
+         a deleted exe. Failure is ignored: the value may not exist. -->
+    <CustomAction Id="RemoveAutostart"
+                  Directory="INSTALLFOLDER"
+                  ExeCommand="&quot;[System64Folder]reg.exe&quot; delete &quot;HKCU\Software\Microsoft\Windows\CurrentVersion\Run&quot; /v OpenPedal /f"
+                  Execute="deferred"
+                  Impersonate="yes"
+                  Return="ignore" />
+    <InstallExecuteSequence>
+      <Custom Action="RemoveAutostart" Before="RemoveFiles"
+              Condition="REMOVE~=&quot;ALL&quot; AND NOT UPGRADINGPRODUCTCODE" />
+    </InstallExecuteSequence>
   </Package>
 </Wix>
