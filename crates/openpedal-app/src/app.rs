@@ -686,7 +686,8 @@ impl State {
                 let launched = update::installed_exe()
                     .ok_or_else(|| "LOCALAPPDATA is not set".to_owned())
                     .and_then(|app| {
-                        update::launch_installer(&msi, &app).map_err(|e| e.to_string())
+                        update::launch_installer(&msi, &app, &self.paths.logs_dir())
+                            .map_err(|e| e.to_string())
                     });
                 match launched {
                     Ok(()) => {

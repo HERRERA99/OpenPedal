@@ -85,5 +85,8 @@ checks it, installs it and restarts. *Skip this version* hides the notice.
 - **Pedals not detected:** reconnect the USB cable. Other controllers
   appear under "Other game controllers (not supported yet)": see
   [CONTRIBUTING.md](../CONTRIBUTING.md) to add yours.
+- **An update did not install:** see
+  `%LOCALAPPDATA%\OpenPedal\logs\update-helper.log` and `update-msi.log`, or
+  download the MSI from the releases page.
 - **Reporting a problem:** Settings → *Save diagnostics*, then open an issue
   and attach that file.
