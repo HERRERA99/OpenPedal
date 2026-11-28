@@ -11,6 +11,8 @@ mod editor;
 mod options;
 mod screenshot;
 mod tray;
+#[cfg(test)]
+mod ui_tests;
 mod undo;
 mod viewmodel;
 mod wizard;
@@ -22,7 +24,10 @@ use anyhow::{Context, Result};
 mod ui {
     slint::include_modules!();
 }
-pub use ui::{AppWindow, AxisLive, CalibRow, CurvePoint, DeviceCard, ProfileRow, Strings};
+pub use ui::{
+    AppWindow, AxisLive, CalibRow, CalibState, CurvePoint, DeviceCard, EditorState, HubState,
+    PrefsState, ProfileRow, ProfilesState, SetupState, Strings, UpdateState, WizardState,
+};
 
 fn main() -> Result<()> {
     let opts = options::Options::parse(std::env::args().skip(1))?;

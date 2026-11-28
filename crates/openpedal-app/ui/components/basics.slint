@@ -1,0 +1,186 @@
+// Text styles, surfaces and small display elements.
+import { Theme } from "../tokens/theme.slint";
+
+export component Heading inherits Text {
+    color: Theme.text;
+    font-size: Theme.font-title;
+    font-weight: 700;
+}
+
+export component Subtitle inherits Text {
+    color: Theme.text;
+    font-size: Theme.font-subtitle;
+    font-weight: 600;
+}
+
+export component Body inherits Text {
+    color: Theme.text;
+    font-size: Theme.font-body;
+    wrap: word-wrap;
+}
+
+export component Muted inherits Text {
+    color: Theme.text-2;
+    font-size: Theme.font-small;
+    wrap: word-wrap;
+}
+
+export component Caption inherits Text {
+    color: Theme.text-3;
+    font-size: Theme.font-caption;
+    wrap: word-wrap;
+}
+
+// Section label in small caps style (e.g. above a group of controls).
+export component Overline inherits Text {
+    color: Theme.text-3;
+    font-size: Theme.font-caption;
+    font-weight: 600;
+    letter-spacing: 0.6px;
+}
+
+// A colourised SVG icon from Icons (assets/ui-icons).
+export component Icon inherits Image {
+    in property <color> tint: Theme.text-2;
+    width: 20px;
+    height: 20px;
+    colorize: root.tint;
+    image-fit: contain;
+    accessible-role: none;
+}
+
+export component Divider inherits Rectangle {
+    height: 1px;
+    background: Theme.border;
+}
+
+// Plain surface.
+export component Card inherits Rectangle {
+    background: Theme.surface-1;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.border;
+}
+
+// Card with an optional header (icon, title, subtitle) and stacked content.
+export component Panel inherits Rectangle {
+    in property <string> title;
+    in property <string> subtitle;
+    in property <image> icon;
+    in property <bool> has-icon: false;
+    in property <length> inner-padding: Theme.space-5;
+    background: Theme.surface-1;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.border;
+    VerticalLayout {
+        padding: root.inner-padding;
+        spacing: Theme.space-4;
+        if root.title != "": HorizontalLayout {
+            spacing: Theme.space-3;
+            if root.has-icon: VerticalLayout {
+                alignment: start;
+                Rectangle {
+                    width: 32px;
+                    height: 32px;
+                    border-radius: Theme.radius-sm;
+                    background: Theme.primary-soft;
+                    Icon {
+                        source: root.icon;
+                        tint: Theme.primary-text;
+                        width: 18px;
+                        height: 18px;
+                    }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                spacing: 2px;
+                Subtitle { text: root.title; }
+                if root.subtitle != "": Muted { text: root.subtitle; }
+            }
+        }
+        @children
+    }
+}
+
+// Rounded status label with a dot, e.g. "Running", "Virtual output".
+export component StatusPill inherits Rectangle {
+    in property <string> text;
+    in property <color> tone: Theme.success;
+    height: 24px;
+    width: row.preferred-width;
+    border-radius: Theme.radius-pill;
+    background: root.tone.with-alpha(0.14);
+    row := HorizontalLayout {
+        padding-left: 10px;
+        padding-right: 10px;
+        spacing: 6px;
+        VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 6px;
+                height: 6px;
+                border-radius: 3px;
+                background: root.tone;
+            }
+        }
+        Text {
+            text: root.text;
+            color: root.tone;
+            font-size: Theme.font-caption;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+}
+
+// Small text tag, e.g. "default", "read-only".
+export component Badge inherits Rectangle {
+    in property <string> text;
+    in property <color> tone: Theme.primary-text;
+    height: 20px;
+    width: t.preferred-width + 14px;
+    border-radius: Theme.radius-pill;
+    background: root.tone.with-alpha(0.14);
+    t := Text {
+        text: root.text;
+        color: root.tone;
+        font-size: 11px;
+        font-weight: 600;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+}
+
+// Horizontal progress / level bar.
+export component LevelBar inherits Rectangle {
+    in property <float> value;
+    in property <color> fill: Theme.primary;
+    height: 6px;
+    border-radius: 3px;
+    background: Theme.surface-3;
+    Rectangle {
+        x: 0;
+        width: parent.width * clamp(root.value, 0, 1);
+        height: parent.height;
+        border-radius: parent.border-radius;
+        background: root.fill;
+        animate width { duration: 40ms; }
+    }
+}
+
+// Indeterminate progress (moving segment), for steps without a percentage.
+export component BusyBar inherits Rectangle {
+    height: 6px;
+    border-radius: 3px;
+    background: Theme.surface-3;
+    clip: true;
+    Rectangle {
+        width: parent.width * 0.3;
+        height: parent.height;
+        border-radius: parent.border-radius;
+        background: Theme.primary;
+        x: parent.width * (mod(animation-tick() / 1.4s, 1.3) - 0.3);
+    }
+}

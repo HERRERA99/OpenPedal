@@ -1,0 +1,129 @@
+// Devices (home): one hero card per connected pedal set.
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../tokens/theme.slint";
+import { Icons } from "../tokens/icons.slint";
+import { Card, Panel, Icon, Muted, Caption, StatusPill } from "../components/basics.slint";
+import { Button } from "../components/controls.slint";
+import { Banner, EmptyState } from "../components/feedback.slint";
+import { PageHeader } from "../components/layout.slint";
+import { MeterRow } from "../components/pedals.slint";
+import { HubState, UpdateState } from "../state.slint";
+
+export component HubPage inherits Rectangle {
+    ScrollView {
+        VerticalLayout {
+            padding: Theme.space-8;
+            spacing: Theme.space-5;
+            alignment: start;
+            PageHeader {
+                title: @tr("Devices");
+                subtitle: @tr("Connected pedal sets appear here automatically.");
+            }
+            if UpdateState.update-available: Banner {
+                icon: Icons.update;
+                tone: Theme.primary;
+                text: @tr("OpenPedal {} is available.", UpdateState.update-version);
+                Button {
+                    text: @tr("Release notes");
+                    kind: "ghost";
+                    compact: true;
+                    clicked => { UpdateState.open-release-page(); }
+                }
+                Button {
+                    text: UpdateState.update-can-install ? @tr("Update to {}", UpdateState.update-version) : @tr("Download {}", UpdateState.update-version);
+                    kind: "primary";
+                    compact: true;
+                    enabled: !UpdateState.update-busy;
+                    clicked => { UpdateState.install-update(); }
+                }
+                Button {
+                    text: @tr("Skip this version");
+                    kind: "ghost";
+                    compact: true;
+                    clicked => { UpdateState.skip-update(); }
+                }
+            }
+            if HubState.devices.length == 0: Card {
+                min-height: 340px;
+                EmptyState {
+                    illustration: Icons.no-pedals;
+                    title: @tr("Plug in your pedals");
+                    text: @tr("Supported devices are detected as soon as they are connected.");
+                }
+            }
+            for d in HubState.devices: Card {
+                HorizontalLayout {
+                    padding: Theme.space-6;
+                    spacing: Theme.space-8;
+                    VerticalLayout {
+                        width: 300px;
+                        spacing: Theme.space-3;
+                        HorizontalLayout {
+                            spacing: Theme.space-3;
+                            Rectangle {
+                                width: 48px;
+                                height: 48px;
+                                border-radius: Theme.radius-md;
+                                background: Theme.primary-soft;
+                                Icon {
+                                    source: Icons.pedal;
+                                    tint: Theme.primary-text;
+                                    width: 26px;
+                                    height: 26px;
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 2px;
+                                Text {
+                                    text: d.name;
+                                    color: Theme.text;
+                                    font-size: 19px;
+                                    font-weight: 700;
+                                    overflow: elide;
+                                }
+                                Caption { text: d.backend; }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: Theme.space-2;
+                            alignment: start;
+                            StatusPill {
+                                text: d.status;
+                                tone: d.healthy ? Theme.success : Theme.danger;
+                            }
+                        }
+                        if d.placeholder: Caption {
+                            text: @tr("Unverified device definition (see docs/device-support.md)");
+                            color: Theme.warning;
+                        }
+                        Rectangle { vertical-stretch: 1; }
+                        HorizontalLayout {
+                            alignment: start;
+                            Button {
+                                text: @tr("Open editor");
+                                kind: "primary";
+                                icon: Icons.curve;
+                                has-icon: true;
+                                clicked => { HubState.open-device(d.path); }
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: Theme.space-3;
+                        for a in d.axes: MeterRow { axis: a; }
+                    }
+                }
+            }
+            if HubState.other-devices.length > 0: Panel {
+                title: @tr("Other game controllers (not supported yet)");
+                subtitle: @tr("See CONTRIBUTING.md to add support for yours.");
+                icon: Icons.gamepad-off;
+                has-icon: true;
+                for o in HubState.other-devices: Muted { text: o; }
+            }
+        }
+    }
+}

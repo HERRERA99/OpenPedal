@@ -1,0 +1,347 @@
+// Pedal visualisation: live meters and the response-curve editor.
+import { Theme } from "../tokens/theme.slint";
+
+export struct AxisLive {
+    name: string,
+    color: color,
+    raw: string,
+    input: float,
+    curve-input: float,
+    output: float,
+    output-text: string,
+}
+
+export struct CurvePoint {
+    x: float,
+    y: float,
+}
+
+// Vertical live meter for one pedal (faint: input after calibration,
+// solid: output sent to games).
+//
+// Every part has a fixed width (Theme.pedal-meter-width), so the meter never
+// changes size while the percentage text changes from "0 %" to "100 %".
+// Before v0.3.0 the column width followed the text, and the bars jumped
+// whenever a pedal was pressed.
+export component PedalMeter inherits Rectangle {
+    in property <AxisLive> axis;
+    in property <bool> selected;
+    callback clicked();
+    width: Theme.pedal-meter-width;
+    min-height: 220px;
+    accessible-role: button;
+    accessible-label: root.axis.name + " " + root.axis.output-text;
+    accessible-action-default => { root.clicked(); }
+
+    VerticalLayout {
+        spacing: Theme.space-2;
+        track := Rectangle {
+            vertical-stretch: 1;
+            min-height: 140px;
+            border-radius: Theme.radius-md;
+            background: root.selected ? root.axis.color.with-alpha(0.10) : Theme.surface-2;
+            border-width: root.selected ? 2px : 1px;
+            border-color: root.selected ? root.axis.color : Theme.border;
+            animate background, border-color { duration: Theme.motion-fast; }
+            clip: true;
+            // input (after calibration)
+            Rectangle {
+                x: parent.width * 0.20;
+                width: parent.width * 0.24;
+                y: parent.height - self.height - 6px;
+                height: (parent.height - 12px) * clamp(root.axis.input, 0, 1);
+                border-radius: 4px;
+                background: root.axis.color.with-alpha(0.30);
+            }
+            // output
+            Rectangle {
+                x: parent.width * 0.52;
+                width: parent.width * 0.28;
+                y: parent.height - self.height - 6px;
+                height: (parent.height - 12px) * clamp(root.axis.output, 0, 1);
+                border-radius: 4px;
+                background: root.axis.color;
+                drop-shadow-blur: 10px;
+                drop-shadow-color: root.axis.color.with-alpha(0.35);
+            }
+        }
+        Text {
+            width: root.width;
+            text: root.axis.output-text;
+            color: Theme.text;
+            font-size: 22px;
+            font-weight: 700;
+            horizontal-alignment: center;
+            overflow: clip;
+        }
+        Text {
+            width: root.width;
+            text: root.axis.name;
+            color: root.axis.color;
+            font-size: Theme.font-small;
+            font-weight: 600;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+        Text {
+            width: root.width;
+            text: root.axis.raw;
+            color: Theme.text-3;
+            font-size: Theme.font-caption;
+            horizontal-alignment: center;
+            overflow: elide;
+        }
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+// Compact horizontal meter row (Device hub, wizard): name, bar, value. The
+// name and value columns have fixed widths for the same reason.
+export component MeterRow inherits HorizontalLayout {
+    in property <AxisLive> axis;
+    spacing: Theme.space-3;
+    height: 28px;
+    Text {
+        width: 96px;
+        text: root.axis.name;
+        color: root.axis.color;
+        font-size: Theme.font-small;
+        font-weight: 600;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    VerticalLayout {
+        alignment: center;
+        horizontal-stretch: 1;
+        Rectangle {
+            height: 8px;
+            border-radius: 4px;
+            background: Theme.surface-3;
+            Rectangle {
+                x: 0;
+                width: parent.width * clamp(root.axis.output, 0, 1);
+                height: parent.height;
+                border-radius: parent.border-radius;
+                background: root.axis.color;
+                animate width { duration: 40ms; }
+            }
+        }
+    }
+    Text {
+        width: 56px;
+        text: root.axis.output-text;
+        color: Theme.text;
+        font-size: Theme.font-small;
+        font-weight: 600;
+        horizontal-alignment: right;
+        vertical-alignment: center;
+    }
+}
+
+// Square response-curve editor with draggable points and a live marker.
+export component CurveEditor inherits Rectangle {
+    in property <string> path-commands;
+    in property <[CurvePoint]> points;
+    in property <bool> editable;
+    in property <float> live-x;
+    in property <float> live-y;
+    in property <float> dz-lower;
+    in property <float> dz-upper;
+    in property <color> accent;
+    callback press(float, float);
+    callback drag(float, float);
+    callback release();
+    callback add(float, float);
+    callback remove(float, float);
+
+    background: Theme.surface-2;
+    border-radius: Theme.radius-md;
+    border-width: 1px;
+    border-color: Theme.border;
+    clip: true;
+    accessible-role: image;
+
+    // dead-zone shading on the input axis
+    Rectangle {
+        x: 0;
+        width: parent.width * root.dz-lower;
+        background: Theme.text-3.with-alpha(0.12);
+    }
+    Rectangle {
+        x: parent.width * (1 - root.dz-upper);
+        width: parent.width * root.dz-upper;
+        background: Theme.text-3.with-alpha(0.12);
+    }
+    // grid
+    for i in [0.25, 0.5, 0.75]: Rectangle {
+        x: parent.width * i;
+        width: 1px;
+        background: Theme.border;
+    }
+    for i in [0.25, 0.5, 0.75]: Rectangle {
+        y: parent.height * i;
+        height: 1px;
+        background: Theme.border;
+    }
+    // linear reference
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 100;
+        viewbox-height: 100;
+        commands: "M 0 100 L 100 0";
+        stroke: Theme.text-3.with-alpha(0.5);
+        stroke-width: 1px;
+    }
+    Path {
+        width: 100%;
+        height: 100%;
+        viewbox-width: 100;
+        viewbox-height: 100;
+        commands: root.path-commands;
+        stroke: root.accent;
+        stroke-width: 3px;
+    }
+    if root.editable: Rectangle {
+        for p in root.points: Rectangle {
+            x: parent.width * p.x - 7px;
+            y: parent.height * (1 - p.y) - 7px;
+            width: 14px;
+            height: 14px;
+            border-radius: 7px;
+            background: Theme.surface-1;
+            border-width: 3px;
+            // Interactive handles use the brand colour; the curve line keeps
+            // the pedal colour (review R011).
+            border-color: Theme.primary;
+        }
+    }
+    // live position
+    Rectangle {
+        x: parent.width * clamp(root.live-x, 0, 1) - 7px;
+        y: parent.height * (1 - clamp(root.live-y, 0, 1)) - 7px;
+        width: 14px;
+        height: 14px;
+        border-radius: 7px;
+        background: #FFFFFF;
+        border-width: 3px;
+        border-color: Theme.primary;
+        drop-shadow-blur: 10px;
+        drop-shadow-color: Theme.primary.with-alpha(0.6);
+    }
+    TouchArea {
+        enabled: root.editable;
+        mouse-cursor: crosshair;
+        pointer-event(ev) => {
+            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left) {
+                root.press(self.mouse-x / self.width, 1 - self.mouse-y / self.height);
+            }
+            if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.right) {
+                root.remove(self.mouse-x / self.width, 1 - self.mouse-y / self.height);
+            }
+            if (ev.kind == PointerEventKind.up) {
+                root.release();
+            }
+        }
+        moved => {
+            root.drag(self.mouse-x / self.width, 1 - self.mouse-y / self.height);
+        }
+        double-clicked => {
+            root.add(self.mouse-x / self.width, 1 - self.mouse-y / self.height);
+        }
+    }
+}
+
+// Pedal tabs generated from the axis model (names and colours), so devices
+// with any number of axes get the right tabs (review R003).
+export component AxisTabs inherits Rectangle {
+    in property <[AxisLive]> axes;
+    in-out property <int> current;
+    callback selected(int);
+    // 32px hit area per tab inside the 3px padding (inspection R016).
+    height: Theme.control-height-sm + 6px;
+    min-width: row.preferred-width;
+    border-radius: Theme.radius-sm + 3px;
+    background: Theme.surface-2;
+    border-width: fs.has-focus ? 2px : 1px;
+    border-color: fs.has-focus ? Theme.focus : Theme.border;
+    forward-focus: fs;
+    accessible-role: tab-list;
+
+    function pick(i: int) {
+        if (i < 0 || i >= root.axes.length) { return; }
+        root.current = i;
+        root.selected(i);
+    }
+
+    // Keyboard (inspection R013): Tab focuses the tabs, Left/Right move
+    // between pedals, Home/End jump to the ends.
+    fs := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.RightArrow) {
+                if (root.current + 1 < root.axes.length) { root.pick(root.current + 1); }
+                return accept;
+            }
+            if (e.text == Key.LeftArrow) {
+                if (root.current > 0) { root.pick(root.current - 1); }
+                return accept;
+            }
+            if (e.text == Key.Home) {
+                root.pick(0);
+                return accept;
+            }
+            if (e.text == Key.End) {
+                root.pick(root.axes.length - 1);
+                return accept;
+            }
+            return reject;
+        }
+    }
+    row := HorizontalLayout {
+        padding: 3px;
+        spacing: 3px;
+        for a[i] in root.axes: Rectangle {
+            horizontal-stretch: 1;
+            min-width: seg.preferred-width + 24px;
+            border-radius: Theme.radius-sm;
+            background: i == root.current ? Theme.surface-1 : ta.has-hover ? Theme.surface-3 : transparent;
+            border-width: i == root.current ? 1px : 0px;
+            border-color: a.color.with-alpha(0.6);
+            animate background { duration: Theme.motion-fast; }
+            accessible-role: tab;
+            accessible-label: a.name;
+            accessible-item-selected: i == root.current;
+            accessible-action-default => { root.pick(i); }
+            seg := HorizontalLayout {
+                alignment: center;
+                spacing: 7px;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 8px;
+                        height: 8px;
+                        border-radius: 4px;
+                        background: a.color;
+                    }
+                }
+                Text {
+                    text: a.name;
+                    color: i == root.current ? Theme.text : Theme.text-2;
+                    font-size: Theme.font-small;
+                    font-weight: i == root.current ? 600 : 500;
+                    vertical-alignment: center;
+                }
+            }
+            ta := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    fs.focus();
+                    root.pick(i);
+                }
+            }
+        }
+    }
+}

@@ -39,7 +39,10 @@ use crate::options::Options;
 use crate::tray::{self, CloseAction, Tray, TrayAction, TrayTexts};
 use crate::viewmodel;
 use crate::wizard::{self, Step};
-use crate::{AppWindow, AxisLive, CalibRow, CurvePoint, DeviceCard, ProfileRow, Strings};
+use crate::{
+    AppWindow, AxisLive, CalibRow, CalibState, CurvePoint, DeviceCard, EditorState, HubState,
+    PrefsState, ProfileRow, ProfilesState, SetupState, Strings, UpdateState, WizardState,
+};
 
 const TICK: Duration = Duration::from_millis(16);
 const TOAST_FOR: Duration = Duration::from_secs(4);
@@ -861,6 +864,12 @@ impl State {
 
     /// Starts the calibration dialog for the selected pedal set.
     fn start_calibration(&mut self) {
+        // A second start (e.g. a key reaching the button behind the dialog)
+        // must not replace the running session and lose its measurements
+        // (inspection R012).
+        if self.calib.is_some() {
+            return;
+        }
         if self.selected.is_none()
             && let Some(c) = self.hub_model.row_data(0)
         {
@@ -1915,9 +1924,9 @@ impl State {
 #[allow(clippy::too_many_lines)]
 fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
     macro_rules! on {
-        ($setter:ident, |$s:ident $(, $arg:ident)*| $body:block) => {{
+        ($global:ident, $setter:ident, |$s:ident $(, $arg:ident)*| $body:block) => {{
             let st = state.clone();
-            ui.$setter(move |$($arg),*| {
+            ui.global::<$global>().$setter(move |$($arg),*| {
                 if let Ok(mut guard) = st.try_borrow_mut() {
                     let $s = &mut *guard;
                     $body
@@ -1926,7 +1935,7 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         }};
     }
 
-    on!(on_open_device, |s, path| {
+    on!(HubState, on_open_device, |s, path| {
         s.select_device(path.to_string());
         if let Some(ui) = s.ui() {
             ui.set_selected_axis(0);
@@ -1934,13 +1943,13 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         }
         s.refresh_editor();
     });
-    on!(on_select_axis, |s, i| {
+    on!(EditorState, on_select_axis, |s, i| {
         if let Some(ui) = s.ui() {
             ui.set_selected_axis(i);
         }
         s.refresh_editor();
     });
-    on!(on_set_preset, |s, i| {
+    on!(EditorState, on_set_preset, |s, i| {
         let curve = match i {
             0 => ResponseCurve::Linear,
             5 => ResponseCurve::Gamma { gamma: 1.5 },
@@ -1951,37 +1960,37 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         };
         s.edit(|c| c.curve = curve);
     });
-    on!(on_set_gamma, |s, g| {
+    on!(EditorState, on_set_gamma, |s, g| {
         s.edit(|c| {
             c.curve = ResponseCurve::Gamma {
                 gamma: (g * 100.0).round() / 100.0,
             }
         });
     });
-    on!(on_set_dz_lower, |s, v| {
+    on!(EditorState, on_set_dz_lower, |s, v| {
         s.edit(|c| c.deadzone.lower = (v * 1000.0).round() / 1000.0);
     });
-    on!(on_set_dz_upper, |s, v| {
+    on!(EditorState, on_set_dz_upper, |s, v| {
         s.edit(|c| c.deadzone.upper = (v * 1000.0).round() / 1000.0);
     });
-    on!(on_set_out_min, |s, v| {
+    on!(EditorState, on_set_out_min, |s, v| {
         s.edit(|c| c.output.min = (v * 1000.0).round() / 1000.0);
     });
-    on!(on_set_out_max, |s, v| {
+    on!(EditorState, on_set_out_max, |s, v| {
         s.edit(|c| c.output.max = (v * 1000.0).round() / 1000.0);
     });
-    on!(on_set_invert, |s, v| {
+    on!(EditorState, on_set_invert, |s, v| {
         s.edit(|c| c.invert = v);
     });
-    on!(on_set_smoothing, |s, v| {
+    on!(EditorState, on_set_smoothing, |s, v| {
         s.edit(|c| c.smoothing = viewmodel::smoothing_from_amount(v));
     });
-    on!(on_curve_press, |s, x, y| {
+    on!(EditorState, on_curve_press, |s, x, y| {
         s.drag = s
             .current_points()
             .and_then(|p| curve_edit::nearest_point(&p, x, y, curve_edit::GRAB_RADIUS));
     });
-    on!(on_curve_drag, |s, x, y| {
+    on!(EditorState, on_curve_drag, |s, x, y| {
         if let (Some(i), Some(p)) = (s.drag, s.current_points()) {
             let moved = curve_edit::move_point(&p, i, x, y);
             if moved != p {
@@ -1989,10 +1998,10 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
             }
         }
     });
-    on!(on_curve_release, |s| {
+    on!(EditorState, on_curve_release, |s| {
         s.drag = None;
     });
-    on!(on_curve_add, |s, x, y| {
+    on!(EditorState, on_curve_add, |s, x, y| {
         if let Some(p) = s
             .current_points()
             .and_then(|p| curve_edit::add_point(&p, x, y))
@@ -2000,7 +2009,7 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
             s.set_points(p);
         }
     });
-    on!(on_curve_remove, |s, x, y| {
+    on!(EditorState, on_curve_remove, |s, x, y| {
         if let Some(p) = s.current_points()
             && let Some(i) = curve_edit::nearest_point(&p, x, y, curve_edit::GRAB_RADIUS)
             && let Some(r) = curve_edit::remove_point(&p, i)
@@ -2008,7 +2017,7 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
             s.set_points(r);
         }
     });
-    on!(on_undo, |s| {
+    on!(EditorState, on_undo, |s| {
         let dev = s.selected_unit();
         if s.editor_mut().is_some_and(DeviceEditor::undo)
             && let Some(d) = dev
@@ -2017,7 +2026,7 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         }
         s.refresh_editor();
     });
-    on!(on_redo, |s| {
+    on!(EditorState, on_redo, |s| {
         let dev = s.selected_unit();
         if s.editor_mut().is_some_and(DeviceEditor::redo)
             && let Some(d) = dev
@@ -2026,7 +2035,7 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         }
         s.refresh_editor();
     });
-    on!(on_revert, |s| {
+    on!(EditorState, on_revert, |s| {
         let dev = s.selected_unit();
         if let Some(ed) = s.editor_mut() {
             ed.revert();
@@ -2036,43 +2045,43 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         }
         s.refresh_editor();
     });
-    on!(on_save, |s| {
+    on!(EditorState, on_save, |s| {
         s.save();
     });
-    on!(on_select_profile, |s, i| {
+    on!(EditorState, on_select_profile, |s, i| {
         if let Ok(i) = usize::try_from(i) {
             s.select_profile(i);
         }
     });
-    on!(on_set_backend, |s, i| {
+    on!(EditorState, on_set_backend, |s, i| {
         s.set_backend(i);
     });
 
     // calibration
-    on!(on_calib_start, |s| {
+    on!(CalibState, on_calib_start, |s| {
         s.start_calibration();
     });
-    on!(on_wizard_next, |s| {
+    on!(WizardState, on_wizard_next, |s| {
         s.wizard_next();
     });
-    on!(on_wizard_back, |s| {
+    on!(WizardState, on_wizard_back, |s| {
         s.wizard_back();
     });
-    on!(on_wizard_skip, |s| {
+    on!(WizardState, on_wizard_skip, |s| {
         s.close_wizard();
     });
-    on!(on_wizard_calibrate, |s| {
+    on!(WizardState, on_wizard_calibrate, |s| {
         s.start_calibration();
     });
-    on!(on_open_wizard, |s| {
+    on!(WizardState, on_open_wizard, |s| {
         s.open_wizard();
     });
-    on!(on_calib_finish, |s| {
+    on!(CalibState, on_calib_finish, |s| {
         if let Some(c) = &s.calib {
             let _ = s.engine.send(&c.path, SessionCommand::FinishCalibration);
         }
     });
-    on!(on_calib_cancel, |s| {
+    on!(CalibState, on_calib_cancel, |s| {
         if let Some(c) = s.calib.take()
             && c.results.is_none()
         {
@@ -2082,12 +2091,12 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
             ui.set_calib_open(false);
         }
     });
-    on!(on_calib_save, |s, to_profile| {
+    on!(CalibState, on_calib_save, |s, to_profile| {
         s.save_calibration(to_profile);
     });
 
     // profiles
-    on!(on_profile_new, |s, name| {
+    on!(ProfilesState, on_profile_new, |s, name| {
         let Some(dev) = s.selected_device_id() else {
             return;
         };
@@ -2102,7 +2111,7 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         s.refresh_profiles();
         s.refresh_editor();
     });
-    on!(on_profile_duplicate, |s, i, name| {
+    on!(ProfilesState, on_profile_duplicate, |s, i, name| {
         let Some(dev) = s.selected_device_id() else {
             return;
         };
@@ -2117,7 +2126,7 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         }
         s.refresh_profiles();
     });
-    on!(on_profile_rename, |s, i, name| {
+    on!(ProfilesState, on_profile_rename, |s, i, name| {
         let Some(dev) = s.selected_device_id() else {
             return;
         };
@@ -2139,7 +2148,7 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         s.refresh_profiles();
         s.refresh_editor();
     });
-    on!(on_profile_delete, |s, i| {
+    on!(ProfilesState, on_profile_delete, |s, i| {
         let Some(dev) = s.selected_device_id() else {
             return;
         };
@@ -2185,7 +2194,7 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         s.refresh_profiles();
         s.refresh_editor();
     });
-    on!(on_profile_set_default, |s, i| {
+    on!(ProfilesState, on_profile_set_default, |s, i| {
         let Some(dev) = s.selected_device_id() else {
             return;
         };
@@ -2200,7 +2209,7 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         }
         s.refresh_profiles();
     });
-    on!(on_profile_export, |s, i| {
+    on!(ProfilesState, on_profile_export, |s, i| {
         let Some(dev) = s.selected_device_id() else {
             return;
         };
@@ -2228,7 +2237,7 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
             }
         }
     });
-    on!(on_profile_import, |s| {
+    on!(ProfilesState, on_profile_import, |s| {
         if let Some(src) = rfd::FileDialog::new()
             .add_filter("OpenPedal profile", &["toml"])
             .pick_file()
@@ -2248,49 +2257,49 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
     });
 
     // setup
-    on!(on_set_check_updates, |s, on| {
+    on!(UpdateState, on_set_check_updates, |s, on| {
         s.settings.check_updates = on;
         s.save_settings();
         if on {
             s.start_update_check(false);
         }
     });
-    on!(on_check_updates_now, |s| {
+    on!(UpdateState, on_check_updates_now, |s| {
         s.start_update_check(true);
     });
-    on!(on_install_update, |s| {
+    on!(UpdateState, on_install_update, |s| {
         s.start_update_install();
     });
-    on!(on_skip_update, |s| {
+    on!(UpdateState, on_skip_update, |s| {
         s.skip_update();
     });
-    on!(on_open_release_page, |s| {
+    on!(UpdateState, on_open_release_page, |s| {
         let url = s.update_available.as_ref().map_or_else(
             || format!("{}/releases", update::REPOSITORY),
             |m| m.notes_url.clone(),
         );
         s.open_link(&url);
     });
-    on!(on_open_repository, |s| {
+    on!(UpdateState, on_open_repository, |s| {
         s.open_link(update::REPOSITORY);
     });
-    on!(on_open_licenses, |s| {
+    on!(UpdateState, on_open_licenses, |s| {
         s.open_licenses();
     });
-    on!(on_open_vjoy, |s| {
+    on!(SetupState, on_open_vjoy, |s| {
         if let Err(e) = openpedal_windows::open_url(openpedal_windows::VJOY_RELEASES_URL) {
             s.toast(&e.to_string(), true);
         }
     });
-    on!(on_open_hidhide, |s| {
+    on!(SetupState, on_open_hidhide, |s| {
         if let Err(e) = openpedal_windows::open_url(openpedal_windows::HIDHIDE_RELEASES_URL) {
             s.toast(&e.to_string(), true);
         }
     });
-    on!(on_refresh_deps, |s| {
+    on!(SetupState, on_refresh_deps, |s| {
         s.redetect_deps();
     });
-    on!(on_install_driver, |s, which| {
+    on!(SetupState, on_install_driver, |s, which| {
         let pkg = if which == 0 {
             installer::VJOY
         } else {
@@ -2298,12 +2307,12 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         };
         s.start_install(pkg);
     });
-    on!(on_unhide_all, |s| {
+    on!(SetupState, on_unhide_all, |s| {
         s.unhide_all();
     });
 
     // settings
-    on!(on_set_language, |s, i| {
+    on!(PrefsState, on_set_language, |s, i| {
         s.settings.language = match i {
             1 => Language::En,
             2 => Language::Es,
@@ -2319,7 +2328,7 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         s.refresh_profiles();
         s.refresh_editor();
     });
-    on!(on_set_theme, |s, i| {
+    on!(PrefsState, on_set_theme, |s, i| {
         s.settings.theme = viewmodel::theme_from_index(i);
         if s.settings.theme == Theme::System
             && let (Some(ui), Some(dark)) = (s.ui(), system_prefers_dark())
@@ -2328,7 +2337,7 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         }
         s.save_settings();
     });
-    on!(on_set_autostart, |s, on| {
+    on!(PrefsState, on_set_autostart, |s, on| {
         let res = std::env::current_exe()
             .map_err(|e| e.to_string())
             .and_then(|exe| {
@@ -2352,11 +2361,11 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
             }
         }
     });
-    on!(on_set_start_minimized, |s, on| {
+    on!(PrefsState, on_set_start_minimized, |s, on| {
         s.settings.start_minimized = on;
         s.save_settings();
     });
-    on!(on_copy_diagnostics, |s| {
+    on!(PrefsState, on_copy_diagnostics, |s| {
         s.write_diagnostics();
     });
 }

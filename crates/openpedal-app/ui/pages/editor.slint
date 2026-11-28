@@ -1,0 +1,344 @@
+// Pedal editor: live meters, response curve, adjustments and a sticky
+// action bar.
+import { ScrollView } from "std-widgets.slint";
+import { Theme } from "../tokens/theme.slint";
+import { Icons } from "../tokens/icons.slint";
+import { Card, Panel, Muted, Caption, Overline, Divider, Icon } from "../components/basics.slint";
+import { Button, Toggle, Slider, SegmentedControl, Chip, Select } from "../components/controls.slint";
+import { Banner, EmptyState } from "../components/feedback.slint";
+import { PageHeader } from "../components/layout.slint";
+import { PedalMeter, CurveEditor, AxisTabs } from "../components/pedals.slint";
+import { EditorState, CalibState } from "../state.slint";
+
+// Label + value line above a slider.
+component ValueLabel inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> value;
+    Text {
+        text: root.label;
+        color: Theme.text;
+        font-size: Theme.font-small;
+        horizontal-stretch: 1;
+    }
+    Text {
+        text: root.value;
+        color: Theme.text-2;
+        font-size: Theme.font-small;
+        font-weight: 600;
+        horizontal-alignment: right;
+    }
+}
+
+export component EditorPage inherits Rectangle {
+    property <color> axis-color: EditorState.editor-axes.length > EditorState.selected-axis
+        ? EditorState.editor-axes[EditorState.selected-axis].color : Theme.primary;
+
+    if !EditorState.has-device: EmptyState {
+        illustration: Icons.no-pedals;
+        title: @tr("No pedal set selected");
+        text: @tr("Select a device on the Devices page to edit it.");
+    }
+
+    if EditorState.has-device: VerticalLayout {
+        ScrollView {
+            vertical-stretch: 1;
+            VerticalLayout {
+                padding: Theme.space-8;
+                padding-bottom: Theme.space-4;
+                spacing: Theme.space-5;
+                alignment: start;
+                PageHeader {
+                    title: EditorState.device-name;
+                    subtitle: EditorState.device-status + "  ·  " + @tr("Processing latency: {}", EditorState.latency-text);
+                    Select {
+                        width: 200px;
+                        model: EditorState.profile-names;
+                        label: @tr("Profile");
+                        current-index <=> EditorState.profile-index;
+                        selected(i) => { EditorState.select-profile(i); }
+                    }
+                    SegmentedControl {
+                        model: [@tr("Monitor only"), @tr("Virtual device")];
+                        label: @tr("Output mode");
+                        current-index <=> EditorState.backend-index;
+                        selected(i) => { EditorState.set-backend(i); }
+                    }
+                }
+                if EditorState.device-placeholder: Banner {
+                    icon: Icons.warning;
+                    tone: Theme.warning;
+                    text: @tr("This device definition has not been verified on real hardware yet.");
+                }
+                HorizontalLayout {
+                    spacing: Theme.space-5;
+                    // ---- live meters ----
+                    Panel {
+                        title: @tr("Live");
+                        subtitle: @tr("Faint: after calibration · Solid: sent to games");
+                        horizontal-stretch: 0;
+                        HorizontalLayout {
+                            spacing: Theme.space-3;
+                            alignment: center;
+                            min-height: 300px;
+                            for a[i] in EditorState.editor-axes: PedalMeter {
+                                axis: a;
+                                selected: i == EditorState.selected-axis;
+                                clicked => { EditorState.select-axis(i); }
+                            }
+                        }
+                        Button {
+                            text: @tr("Calibrate…");
+                            icon: Icons.calibrate;
+                            has-icon: true;
+                            clicked => { CalibState.calib-start(); }
+                        }
+                    }
+                    // ---- curve ----
+                    Panel {
+                        title: @tr("Response curve");
+                        subtitle: EditorState.curve-kind == 0 ? @tr("Drag points · double-click to add · right-click to remove") : @tr("Gamma curve");
+                        horizontal-stretch: 1;
+                        AxisTabs {
+                            axes: EditorState.editor-axes;
+                            current <=> EditorState.selected-axis;
+                            selected(i) => { EditorState.select-axis(i); }
+                        }
+                        curve-box := Rectangle {
+                            min-height: 260px;
+                            vertical-stretch: 1;
+                            CurveEditor {
+                                width: min(parent.width, parent.height);
+                                height: self.width;
+                                x: (parent.width - self.width) / 2;
+                                y: 0;
+                                path-commands: EditorState.curve-path;
+                                points: EditorState.curve-points;
+                                editable: EditorState.curve-kind == 0;
+                                live-x: EditorState.editor-axes.length > EditorState.selected-axis ? EditorState.editor-axes[EditorState.selected-axis].curve-input : 0;
+                                live-y: EditorState.out-max > EditorState.out-min && EditorState.editor-axes.length > EditorState.selected-axis
+                                    ? (EditorState.editor-axes[EditorState.selected-axis].output - EditorState.out-min) / (EditorState.out-max - EditorState.out-min)
+                                    : 0;
+                                dz-lower: EditorState.dz-lower;
+                                dz-upper: EditorState.dz-upper;
+                                accent: root.axis-color;
+                                press(x, y) => { EditorState.curve-press(x, y); }
+                                drag(x, y) => { EditorState.curve-drag(x, y); }
+                                release => { EditorState.curve-release(); }
+                                add(x, y) => { EditorState.curve-add(x, y); }
+                                remove(x, y) => { EditorState.curve-remove(x, y); }
+                            }
+                        }
+                        Overline { text: @tr("PRESETS"); }
+                        HorizontalLayout {
+                            spacing: Theme.space-2;
+                            alignment: start;
+                            Chip {
+                                label: @tr("Linear");
+                                active: EditorState.preset-index == 0;
+                                clicked => { EditorState.set-preset(0); }
+                            }
+                            Chip {
+                                label: @tr("Progressive");
+                                active: EditorState.preset-index == 1;
+                                clicked => { EditorState.set-preset(1); }
+                            }
+                            Chip {
+                                label: @tr("Aggressive");
+                                active: EditorState.preset-index == 2;
+                                clicked => { EditorState.set-preset(2); }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: Theme.space-2;
+                            alignment: start;
+                            Chip {
+                                label: @tr("S-curve");
+                                active: EditorState.preset-index == 3;
+                                clicked => { EditorState.set-preset(3); }
+                            }
+                            Chip {
+                                label: @tr("Brake soft start");
+                                active: EditorState.preset-index == 4;
+                                clicked => { EditorState.set-preset(4); }
+                            }
+                            Chip {
+                                label: @tr("Gamma");
+                                active: EditorState.curve-kind == 1;
+                                clicked => { EditorState.set-preset(5); }
+                            }
+                        }
+                        if EditorState.curve-kind == 1: VerticalLayout {
+                            spacing: 4px;
+                            ValueLabel {
+                                label: @tr("Gamma");
+                                value: round(EditorState.gamma * 100) / 100;
+                            }
+                            Slider {
+                                minimum: 0.2;
+                                maximum: 4.0;
+                                label: @tr("Gamma");
+                                value <=> EditorState.gamma;
+                                changed(v) => { EditorState.set-gamma(v); }
+                            }
+                        }
+                    }
+                    // ---- adjustments ----
+                    Panel {
+                        title: @tr("Adjustments");
+                        subtitle: @tr("For the selected pedal");
+                        width: 300px;
+                        VerticalLayout {
+                            spacing: 4px;
+                            ValueLabel {
+                                label: @tr("Dead zone at rest");
+                                value: round(EditorState.dz-lower * 100) + " %";
+                            }
+                            Slider {
+                                minimum: 0;
+                                maximum: 0.4;
+                                label: @tr("Dead zone at rest");
+                                value <=> EditorState.dz-lower;
+                                changed(v) => { EditorState.set-dz-lower(v); }
+                            }
+                        }
+                        VerticalLayout {
+                            spacing: 4px;
+                            ValueLabel {
+                                label: @tr("Dead zone at full press");
+                                value: round(EditorState.dz-upper * 100) + " %";
+                            }
+                            Slider {
+                                minimum: 0;
+                                maximum: 0.4;
+                                label: @tr("Dead zone at full press");
+                                value <=> EditorState.dz-upper;
+                                changed(v) => { EditorState.set-dz-upper(v); }
+                            }
+                        }
+                        Divider { }
+                        VerticalLayout {
+                            spacing: 4px;
+                            ValueLabel {
+                                label: @tr("Output range");
+                                value: round(EditorState.out-min * 100) + " – " + round(EditorState.out-max * 100) + " %";
+                            }
+                            Caption { text: @tr("Minimum"); }
+                            Slider {
+                                minimum: 0;
+                                maximum: 0.5;
+                                label: @tr("Minimum output");
+                                value <=> EditorState.out-min;
+                                changed(v) => { EditorState.set-out-min(v); }
+                            }
+                            Caption { text: @tr("Maximum"); }
+                            Slider {
+                                minimum: 0.5;
+                                maximum: 1;
+                                label: @tr("Maximum output");
+                                value <=> EditorState.out-max;
+                                changed(v) => { EditorState.set-out-max(v); }
+                            }
+                        }
+                        Divider { }
+                        VerticalLayout {
+                            spacing: 4px;
+                            ValueLabel {
+                                label: @tr("Smoothing");
+                                value: EditorState.smoothing-latency;
+                            }
+                            Slider {
+                                minimum: 0;
+                                maximum: 0.95;
+                                label: @tr("Smoothing");
+                                value <=> EditorState.smoothing;
+                                changed(v) => { EditorState.set-smoothing(v); }
+                            }
+                        }
+                        Divider { }
+                        Toggle {
+                            text: @tr("Invert axis");
+                            checked <=> EditorState.invert;
+                            toggled(on) => { EditorState.set-invert(on); }
+                        }
+                    }
+                }
+            }
+        }
+        // ---- sticky action bar ----
+        Rectangle {
+            height: 64px;
+            background: Theme.surface-1;
+            Rectangle {
+                y: 0;
+                height: 1px;
+                background: Theme.border;
+            }
+            HorizontalLayout {
+                padding-left: Theme.space-8;
+                padding-right: Theme.space-8;
+                spacing: Theme.space-2;
+                VerticalLayout {
+                    alignment: center;
+                    horizontal-stretch: 1;
+                    HorizontalLayout {
+                        spacing: Theme.space-2;
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 8px;
+                                height: 8px;
+                                border-radius: 4px;
+                                background: EditorState.read-only ? Theme.warning : EditorState.dirty ? Theme.warning : Theme.success;
+                            }
+                        }
+                        Text {
+                            text: EditorState.read-only ? @tr("Read-only profile (newer version)")
+                                : EditorState.dirty ? @tr("Unsaved changes") : @tr("All changes saved");
+                            color: EditorState.dirty || EditorState.read-only ? Theme.warning : Theme.text-2;
+                            font-size: Theme.font-small;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    HorizontalLayout {
+                        spacing: Theme.space-2;
+                        Button {
+                            text: @tr("Undo");
+                            kind: "ghost";
+                            icon: Icons.undo;
+                            has-icon: true;
+                            enabled: EditorState.can-undo;
+                            clicked => { EditorState.undo(); }
+                        }
+                        Button {
+                            text: @tr("Redo");
+                            kind: "ghost";
+                            icon: Icons.redo;
+                            has-icon: true;
+                            enabled: EditorState.can-redo;
+                            clicked => { EditorState.redo(); }
+                        }
+                        Button {
+                            text: @tr("Revert");
+                            kind: "secondary";
+                            icon: Icons.revert;
+                            has-icon: true;
+                            enabled: EditorState.dirty;
+                            clicked => { EditorState.revert(); }
+                        }
+                        Button {
+                            text: @tr("Save");
+                            kind: "primary";
+                            icon: Icons.save;
+                            has-icon: true;
+                            enabled: EditorState.dirty && !EditorState.read-only;
+                            clicked => { EditorState.save(); }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

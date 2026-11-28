@@ -1,876 +1,197 @@
-import { AboutSlint, Button, Slider, Switch, ComboBox, LineEdit, ScrollView, Palette } from "std-widgets.slint";
-import { Theme } from "theme.slint";
+// Application shell: navigation rail, pages, dialogs and toast.
+//
+// State lives in one global per feature (state.slint). This window keeps the
+// historical property and callback names as two-way aliases (`<=>`), so the
+// Rust controller (src/app.rs) talks to `AppWindow` exactly as before.
+//
+// Adding a feature: a new global in state.slint, a page in pages/, one
+// NavEntry below and one `if ShellState.page == ...` line.
+import { Palette } from "std-widgets.slint";
+import { Theme } from "tokens/theme.slint";
+import { Icons } from "tokens/icons.slint";
 import { Strings } from "strings.slint";
-import { AxisLive, CurvePoint, Card, Title, Muted, Body, LiveBar, PedalColumn, NavItem, Chip, CurveEditor } from "widgets.slint";
+import { NavRail, NavEntry } from "components/layout.slint";
+import { Toast } from "components/feedback.slint";
+import {
+    AxisLive, CurvePoint, DeviceCard, CalibRow, ProfileRow, Pages,
+    ShellState, HubState, EditorState, CalibState, ProfilesState,
+    SetupState, PrefsState, UpdateState, WizardState,
+} from "state.slint";
+import { HubPage } from "pages/hub.slint";
+import { EditorPage } from "pages/editor.slint";
+import { ProfilesPage } from "pages/profiles.slint";
+import { SetupPage } from "pages/setup.slint";
+import { SettingsPage } from "pages/settings.slint";
+import { WizardDialog, CalibrationDialog } from "pages/dialogs.slint";
 
-export { AxisLive, CurvePoint, Theme, Strings }
-
-export struct DeviceCard {
-    path: string,
-    name: string,
-    status: string,
-    healthy: bool,
-    backend: string,
-    placeholder: bool,
-    axes: [AxisLive],
-}
-
-export struct CalibRow {
-    name: string,
-    color: color,
-    progress: float,
-    range: string,
-    ok: bool,
-}
-
-export struct ProfileRow {
-    name: string,
-    is-default: bool,
-    read-only: bool,
-    corrupt: bool,
-}
+export { AxisLive, CurvePoint, DeviceCard, CalibRow, ProfileRow, Theme, Strings }
+// Feature globals: the Rust controller registers its callbacks on these.
+export { HubState, EditorState, CalibState, ProfilesState, SetupState, PrefsState, UpdateState, WizardState }
 
 export component AppWindow inherits Window {
     title: "OpenPedal";
     icon: @image-url("../../../assets/icons/openpedal-256.png");
-    preferred-width: 1180px;
-    preferred-height: 760px;
-    min-width: 900px;
-    min-height: 600px;
-    background: Theme.background;
+    preferred-width: 1280px;
+    preferred-height: 800px;
+    min-width: 1024px;
+    min-height: 680px;
+    background: Theme.bg;
+    default-font-family: Theme.font-family;
     default-font-size: Theme.font-body;
 
     // ---------- navigation ----------
-    in-out property <int> page: 0;
-    in property <string> version: "0.1.0";
-    in property <string> toast;
-    in property <bool> toast-error;
+    in-out property <int> page <=> ShellState.page;
+    in-out property <string> version <=> ShellState.version;
+    in-out property <string> toast <=> ShellState.toast;
+    in-out property <bool> toast-error <=> ShellState.toast-error;
 
     // ---------- hub ----------
-    in property <[DeviceCard]> devices;
-    in property <[string]> other-devices;
-    in property <bool> simulated;
-    callback open-device(string);
+    in-out property <[DeviceCard]> devices <=> HubState.devices;
+    in-out property <[string]> other-devices <=> HubState.other-devices;
+    in-out property <bool> simulated <=> ShellState.simulated;
 
     // ---------- editor ----------
-    in property <bool> has-device;
-    in property <string> device-name;
-    in property <string> device-status;
-    in property <bool> device-placeholder;
-    in property <[AxisLive]> editor-axes;
-    in-out property <int> selected-axis;
-    in property <string> curve-path;
-    in property <[CurvePoint]> curve-points;
-    in property <int> curve-kind;
-    in property <int> preset-index: -1;
-    in-out property <float> gamma: 1.0;
-    in-out property <float> dz-lower;
-    in-out property <float> dz-upper;
-    in-out property <float> out-min;
-    in-out property <float> out-max: 1.0;
-    in-out property <bool> invert;
-    in-out property <float> smoothing;
-    in property <string> smoothing-latency;
-    in property <string> latency-text;
-    in property <bool> can-undo;
-    in property <bool> can-redo;
-    in property <bool> dirty;
-    in property <bool> read-only;
-    in property <[string]> profile-names;
-    in-out property <int> profile-index;
-    in-out property <int> backend-index;
-    callback select-axis(int);
-    callback set-preset(int);
-    callback set-gamma(float);
-    callback set-dz-lower(float);
-    callback set-dz-upper(float);
-    callback set-out-min(float);
-    callback set-out-max(float);
-    callback set-invert(bool);
-    callback set-smoothing(float);
-    callback curve-press(float, float);
-    callback curve-drag(float, float);
-    callback curve-release();
-    callback curve-add(float, float);
-    callback curve-remove(float, float);
-    callback undo();
-    callback redo();
-    callback revert();
-    callback save();
-    callback select-profile(int);
-    callback set-backend(int);
+    in-out property <bool> has-device <=> EditorState.has-device;
+    in-out property <string> device-name <=> EditorState.device-name;
+    in-out property <string> device-status <=> EditorState.device-status;
+    in-out property <bool> device-placeholder <=> EditorState.device-placeholder;
+    in-out property <[AxisLive]> editor-axes <=> EditorState.editor-axes;
+    in-out property <int> selected-axis <=> EditorState.selected-axis;
+    in-out property <string> curve-path <=> EditorState.curve-path;
+    in-out property <[CurvePoint]> curve-points <=> EditorState.curve-points;
+    in-out property <int> curve-kind <=> EditorState.curve-kind;
+    in-out property <int> preset-index <=> EditorState.preset-index;
+    in-out property <float> gamma <=> EditorState.gamma;
+    in-out property <float> dz-lower <=> EditorState.dz-lower;
+    in-out property <float> dz-upper <=> EditorState.dz-upper;
+    in-out property <float> out-min <=> EditorState.out-min;
+    in-out property <float> out-max <=> EditorState.out-max;
+    in-out property <bool> invert <=> EditorState.invert;
+    in-out property <float> smoothing <=> EditorState.smoothing;
+    in-out property <string> smoothing-latency <=> EditorState.smoothing-latency;
+    in-out property <string> latency-text <=> EditorState.latency-text;
+    in-out property <bool> can-undo <=> EditorState.can-undo;
+    in-out property <bool> can-redo <=> EditorState.can-redo;
+    in-out property <bool> dirty <=> EditorState.dirty;
+    in-out property <bool> read-only <=> EditorState.read-only;
+    in-out property <[string]> profile-names <=> EditorState.profile-names;
+    in-out property <int> profile-index <=> EditorState.profile-index;
+    in-out property <int> backend-index <=> EditorState.backend-index;
 
     // ---------- calibration ----------
-    in-out property <bool> calib-open;
-    in property <int> calib-step;
-    in property <[CalibRow]> calib-rows;
-    in property <bool> calib-can-finish;
-    callback calib-start();
-    callback calib-finish();
-    callback calib-cancel();
-    callback calib-save(bool);
+    in-out property <bool> calib-open <=> CalibState.calib-open;
+    in-out property <int> calib-step <=> CalibState.calib-step;
+    in-out property <[CalibRow]> calib-rows <=> CalibState.calib-rows;
+    in-out property <bool> calib-can-finish <=> CalibState.calib-can-finish;
 
     // ---------- profiles ----------
-    in property <[ProfileRow]> profiles;
-    in-out property <int> profile-selected;
-    callback profile-new(string);
-    callback profile-duplicate(int, string);
-    callback profile-rename(int, string);
-    callback profile-delete(int);
-    callback profile-set-default(int);
-    callback profile-import();
-    callback profile-export(int);
+    in-out property <[ProfileRow]> profiles <=> ProfilesState.profiles;
+    in-out property <int> profile-selected <=> ProfilesState.profile-selected;
 
     // ---------- setup ----------
-    in property <string> vjoy-status;
-    in property <string> hidhide-status;
-    in property <bool> vjoy-ok;
-    in property <bool> hidhide-ok;
-    callback open-vjoy();
-    callback open-hidhide();
+    in-out property <string> vjoy-status <=> SetupState.vjoy-status;
+    in-out property <string> hidhide-status <=> SetupState.hidhide-status;
+    in-out property <bool> vjoy-ok <=> SetupState.vjoy-ok;
+    in-out property <bool> hidhide-ok <=> SetupState.hidhide-ok;
     // In-app installation (ADR-0014): 0 = vJoy, 1 = HidHide.
-    callback install-driver(int);
-    in property <bool> install-busy;
-    in property <string> install-text;
+    in-out property <bool> install-busy <=> SetupState.install-busy;
+    in-out property <string> install-text <=> SetupState.install-text;
     // 0..1 while downloading, -1 while waiting (verifying / installer open).
-    in property <float> install-progress: -1;
-    callback unhide-all();
-    callback refresh-deps();
+    in-out property <float> install-progress <=> SetupState.install-progress;
 
     // ---------- settings ----------
-    in-out property <int> lang-index;
-    in-out property <int> theme-index;
+    in-out property <int> lang-index <=> PrefsState.lang-index;
+    in-out property <int> theme-index <=> PrefsState.theme-index;
     // Whether Windows apps use the dark theme (used by the "System" theme).
-    in property <bool> system-dark: true;
-    in-out property <bool> start-with-windows;
-    in-out property <bool> start-minimized;
-    callback set-language(int);
-    callback set-theme(int);
-    callback set-autostart(bool);
-    callback set-start-minimized(bool);
-    callback copy-diagnostics();
+    in-out property <bool> system-dark <=> PrefsState.system-dark;
+    in-out property <bool> start-with-windows <=> PrefsState.start-with-windows;
+    in-out property <bool> start-minimized <=> PrefsState.start-minimized;
 
     // ---------- updates & about ----------
-    in-out property <bool> check-updates;
-    in property <string> update-status;
-    in property <bool> update-available;
-    in property <string> update-version;
-    in property <bool> update-can-install;
-    in property <bool> update-busy;
+    in-out property <bool> check-updates <=> UpdateState.check-updates;
+    in-out property <string> update-status <=> UpdateState.update-status;
+    in-out property <bool> update-available <=> UpdateState.update-available;
+    in-out property <string> update-version <=> UpdateState.update-version;
+    in-out property <bool> update-can-install <=> UpdateState.update-can-install;
+    in-out property <bool> update-busy <=> UpdateState.update-busy;
     // 0..1 while downloading, -1 otherwise.
-    in property <float> update-progress: -1;
-    callback set-check-updates(bool);
-    callback check-updates-now();
-    callback install-update();
-    callback skip-update();
-    callback open-release-page();
-    callback open-repository();
-    callback open-licenses();
+    in-out property <float> update-progress <=> UpdateState.update-progress;
 
     // ---------- first-run wizard ----------
-    in-out property <bool> wizard-open;
-    in property <int> wizard-step;
-    in property <bool> wizard-can-next: true;
-    in property <bool> wizard-device-found;
-    in property <string> wizard-device-name;
-    in property <[AxisLive]> wizard-axes;
-    in property <bool> wizard-drivers-ready;
-    in property <bool> wizard-calibrated;
-    in-out property <bool> wizard-use-virtual;
-    callback wizard-next();
-    callback wizard-back();
-    callback wizard-skip();
-    callback wizard-calibrate();
-    callback open-wizard();
+    in-out property <bool> wizard-open <=> WizardState.wizard-open;
+    in-out property <int> wizard-step <=> WizardState.wizard-step;
+    in-out property <bool> wizard-can-next <=> WizardState.wizard-can-next;
+    in-out property <bool> wizard-device-found <=> WizardState.wizard-device-found;
+    in-out property <string> wizard-device-name <=> WizardState.wizard-device-name;
+    in-out property <[AxisLive]> wizard-axes <=> WizardState.wizard-axes;
+    in-out property <bool> wizard-drivers-ready <=> WizardState.wizard-drivers-ready;
+    in-out property <bool> wizard-calibrated <=> WizardState.wizard-calibrated;
+    in-out property <bool> wizard-use-virtual <=> WizardState.wizard-use-virtual;
 
     // Theme index: 0 = dark, 1 = light, 2 = follow Windows.
     function apply-theme() {
-        Theme.dark = root.theme-index == 0 || (root.theme-index == 2 && root.system-dark);
+        Theme.dark = PrefsState.theme-index == 0 || (PrefsState.theme-index == 2 && PrefsState.system-dark);
         Palette.color-scheme = Theme.dark ? ColorScheme.dark : ColorScheme.light;
     }
     init => { root.apply-theme(); }
     changed theme-index => { root.apply-theme(); }
     changed system-dark => { root.apply-theme(); }
 
+    // While a dialog is open the shell behind it is hidden: hidden elements
+    // cannot take keyboard focus, so Tab stays inside the dialog
+    // (inspection R012). The dialog's scrim covers the window anyway.
+    property <bool> dialog-open: WizardState.wizard-open || CalibState.calib-open;
+
     HorizontalLayout {
-        // ======== sidebar ========
-        Rectangle {
-            width: 220px;
-            background: Theme.sidebar;
-            VerticalLayout {
-                padding: 16px;
-                spacing: 6px;
-                HorizontalLayout {
-                    padding-bottom: 18px;
-                    spacing: 10px;
-                    Image {
-                        width: 34px;
-                        height: 34px;
-                        source: @image-url("../../../assets/icons/openpedal-64.png");
-                        accessible-role: none;
-                    }
-                    VerticalLayout {
-                        alignment: center;
-                        Text { text: "OpenPedal"; color: Theme.text; font-size: 17px; font-weight: 700; }
-                        Muted { text: "v" + root.version; }
-                    }
-                }
-                NavItem { label: @tr("Devices"); glyph: "◎"; active: root.page == 0; clicked => { root.page = 0; } }
-                NavItem { label: @tr("Pedal editor"); glyph: "◢"; active: root.page == 1; clicked => { root.page = 1; } }
-                NavItem { label: @tr("Profiles"); glyph: "≡"; active: root.page == 2; clicked => { root.page = 2; } }
-                NavItem { label: @tr("Setup & drivers"); glyph: "◆"; active: root.page == 3; clicked => { root.page = 3; } }
-                NavItem { label: @tr("Settings"); glyph: "●"; active: root.page == 4; clicked => { root.page = 4; } }
-                Rectangle { vertical-stretch: 1; }
-                if root.simulated: Rectangle {
-                    height: 32px;
-                    border-radius: Theme.radius-small;
-                    background: Theme.warning.with-alpha(0.15);
-                    Text { text: @tr("Simulation mode"); color: Theme.warning; font-size: Theme.font-small; horizontal-alignment: center; vertical-alignment: center; }
+        visible: !root.dialog-open;
+        NavRail {
+            items: [
+                { id: Pages.devices, label: @tr("Devices"), icon: Icons.home },
+                { id: Pages.editor, label: @tr("Pedal editor"), icon: Icons.curve },
+                { id: Pages.profiles, label: @tr("Profiles"), icon: Icons.profiles },
+                { id: Pages.setup, label: @tr("Setup & drivers"), icon: Icons.drivers },
+                { id: Pages.settings, label: @tr("Settings"), icon: Icons.settings },
+            ];
+            current <=> ShellState.page;
+            logo: Icons.logo;
+            version: ShellState.version;
+            if ShellState.simulated: Rectangle {
+                height: 32px;
+                border-radius: Theme.radius-sm;
+                background: Theme.warning.with-alpha(0.15);
+                Text {
+                    text: @tr("Simulation mode");
+                    color: Theme.warning;
+                    font-size: Theme.font-small;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
                 }
             }
         }
-
-        // ======== pages ========
         Rectangle {
             horizontal-stretch: 1;
-            // ---- hub ----
-            if root.page == 0: ScrollView {
-                VerticalLayout {
-                    padding: 28px;
-                    spacing: Theme.gap;
-                    alignment: start;
-                    Title { text: @tr("Devices"); }
-                if root.update-available: Card {
-                    height: 56px;
-                    HorizontalLayout {
-                        padding-left: 16px;
-                        padding-right: 10px;
-                        spacing: 10px;
-                        Text { text: "●"; color: Theme.accent; vertical-alignment: center; }
-                        Body { text: @tr("OpenPedal {} is available.", root.update-version); vertical-alignment: center; horizontal-stretch: 1; }
-                        Button { text: @tr("Release notes"); clicked => { root.open-release-page(); } }
-                        Button {
-                            text: root.update-can-install ? @tr("Update to {}", root.update-version) : @tr("Download {}", root.update-version);
-                            primary: true;
-                            enabled: !root.update-busy;
-                            clicked => { root.install-update(); }
-                        }
-                        Button { text: @tr("Skip this version"); clicked => { root.skip-update(); } }
-                    }
-                }
-                    Muted { text: @tr("Connected pedal sets appear here automatically."); }
-                    if root.devices.length == 0: Card {
-                        height: 220px;
-                        VerticalLayout {
-                            alignment: center;
-                            spacing: 10px;
-                            Text { text: "◎"; font-size: 46px; color: Theme.accent; horizontal-alignment: center; }
-                            Text { text: @tr("Plug in your pedals"); color: Theme.text; font-size: 18px; font-weight: 600; horizontal-alignment: center; }
-                            Muted { text: @tr("Supported devices are detected as soon as they are connected."); horizontal-alignment: center; }
-                        }
-                    }
-                    for d in root.devices: Card {
-                        min-height: 150px;
-                        HorizontalLayout {
-                            padding: 20px;
-                            spacing: 24px;
-                            VerticalLayout {
-                                spacing: 6px;
-                                width: 300px;
-                                Text { text: d.name; color: Theme.text; font-size: 18px; font-weight: 700; }
-                                HorizontalLayout {
-                                    spacing: 8px;
-                                    alignment: start;
-                                    Rectangle { width: 10px; height: 10px; y: 4px; border-radius: 5px; background: d.healthy ? Theme.ok : Theme.danger; }
-                                    Muted { text: d.status; }
-                                }
-                                Muted { text: d.backend; }
-                                if d.placeholder: Muted { text: @tr("Unverified device definition (see docs/device-support.md)"); color: Theme.warning; }
-                                Rectangle { vertical-stretch: 1; }
-                                Button {
-                                    text: @tr("Open editor");
-                                    primary: true;
-                                    clicked => { root.open-device(d.path); }
-                                }
-                            }
-                            VerticalLayout {
-                                horizontal-stretch: 1;
-                                spacing: 14px;
-                                alignment: center;
-                                for a in d.axes: HorizontalLayout {
-                                    spacing: 12px;
-                                    Text { text: a.name; color: a.color; width: 70px; font-weight: 600; vertical-alignment: center; }
-                                    LiveBar { value: a.output; fill: a.color; horizontal-stretch: 1; y: 4px; }
-                                    Text { text: a.output-text; color: Theme.text; width: 54px; horizontal-alignment: right; vertical-alignment: center; }
-                                }
-                            }
-                        }
-                    }
-                    if root.other-devices.length > 0: VerticalLayout {
-                        spacing: 6px;
-                        Muted { text: @tr("Other game controllers (not supported yet):"); }
-                        for o in root.other-devices: Body { text: "• " + o; color: Theme.text-muted; }
-                    }
-                }
-            }
-
-            // ---- editor ----
-            if root.page == 1 && !root.has-device: VerticalLayout {
-                alignment: center;
-                Muted { text: @tr("Select a device on the Devices page to edit it."); horizontal-alignment: center; font-size: Theme.font-body; }
-            }
-            if root.page == 1 && root.has-device: ScrollView {
-                VerticalLayout {
-                    padding: 24px;
-                    spacing: Theme.gap;
-                    alignment: start;
-                    // header
-                    HorizontalLayout {
-                        spacing: 12px;
-                        height: 56px;
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            Title { text: root.device-name; }
-                            Muted { text: root.device-status + "  ·  " + @tr("Processing latency: {}", root.latency-text); }
-                        }
-                        VerticalLayout {
-                            alignment: center;
-                            ComboBox {
-                                width: 200px;
-                                model: root.profile-names;
-                                current-index <=> root.profile-index;
-                                selected => { root.select-profile(self.current-index); }
-                            }
-                        }
-                        VerticalLayout {
-                            alignment: center;
-                            ComboBox {
-                                width: 190px;
-                                model: [@tr("Monitor only"), @tr("Virtual device")];
-                                current-index <=> root.backend-index;
-                                selected => { root.set-backend(self.current-index); }
-                            }
-                        }
-                    }
-                    if root.device-placeholder: Rectangle {
-                        height: 34px;
-                        border-radius: Theme.radius-small;
-                        background: Theme.warning.with-alpha(0.12);
-                        Text { text: @tr("This device definition has not been verified on real hardware yet."); color: Theme.warning; horizontal-alignment: center; vertical-alignment: center; font-size: Theme.font-small; }
-                    }
-                    HorizontalLayout {
-                        spacing: Theme.gap;
-                        // live pedals
-                        Card {
-                            width: 270px;
-                            VerticalLayout {
-                                padding: 18px;
-                                spacing: 10px;
-                                alignment: start;
-                                Body { text: @tr("Live input / output"); font-weight: 600; }
-                                Muted { text: @tr("Faint: input after calibration. Solid: output sent to games. Click a pedal to edit it."); }
-                                HorizontalLayout {
-                                    spacing: 12px;
-                                    min-height: 300px;
-                                    for a[i] in root.editor-axes: PedalColumn {
-                                        axis: a;
-                                        selected: i == root.selected-axis;
-                                        clicked => { root.select-axis(i); }
-                                    }
-                                }
-                                HorizontalLayout {
-                                    spacing: 8px;
-                                    Button { text: @tr("Calibrate…"); clicked => { root.calib-start(); } }
-                                }
-                            }
-                        }
-                        // curve + controls
-                        Card {
-                            horizontal-stretch: 1;
-                            VerticalLayout {
-                                padding: 18px;
-                                spacing: 12px;
-                                alignment: start;
-                                HorizontalLayout {
-                                    Body { text: @tr("Response curve"); font-weight: 600; horizontal-stretch: 1; }
-                                    Muted { text: root.curve-kind == 0 ? @tr("Drag points · double-click to add · right-click to remove") : @tr("Gamma curve"); }
-                                }
-                                HorizontalLayout {
-                                    spacing: 18px;
-                                    Rectangle {
-                                        width: 260px;
-                                        height: 260px;
-                                        CurveEditor {
-                                            path-commands: root.curve-path;
-                                            points: root.curve-points;
-                                            editable: root.curve-kind == 0;
-                                            live-x: root.editor-axes[root.selected-axis].curve-input;
-                                            live-y: root.out-max > root.out-min
-                                                ? (root.editor-axes[root.selected-axis].output - root.out-min) / (root.out-max - root.out-min)
-                                                : 0;
-                                            dz-lower: root.dz-lower;
-                                            dz-upper: root.dz-upper;
-                                            accent: root.editor-axes[root.selected-axis].color;
-                                            press(x, y) => { root.curve-press(x, y); }
-                                            drag(x, y) => { root.curve-drag(x, y); }
-                                            release => { root.curve-release(); }
-                                            add(x, y) => { root.curve-add(x, y); }
-                                            remove(x, y) => { root.curve-remove(x, y); }
-                                        }
-                                    }
-                                    VerticalLayout {
-                                        spacing: 8px;
-                                        horizontal-stretch: 1;
-                                        alignment: start;
-                                        Muted { text: @tr("Presets"); }
-                                        HorizontalLayout {
-                                            spacing: 6px;
-                                            alignment: start;
-                                            Chip { label: @tr("Linear"); active: root.preset-index == 0; clicked => { root.set-preset(0); } }
-                                            Chip { label: @tr("Progressive"); active: root.preset-index == 1; clicked => { root.set-preset(1); } }
-                                            Chip { label: @tr("Aggressive"); active: root.preset-index == 2; clicked => { root.set-preset(2); } }
-                                        }
-                                        HorizontalLayout {
-                                            spacing: 6px;
-                                            alignment: start;
-                                            Chip { label: @tr("S-curve"); active: root.preset-index == 3; clicked => { root.set-preset(3); } }
-                                            Chip { label: @tr("Brake soft start"); active: root.preset-index == 4; clicked => { root.set-preset(4); } }
-                                            Chip { label: @tr("Gamma"); active: root.curve-kind == 1; clicked => { root.set-preset(5); } }
-                                        }
-                                        if root.curve-kind == 1: VerticalLayout {
-                                            Muted { text: @tr("Gamma: {}", round(root.gamma * 100) / 100); }
-                                            Slider { minimum: 0.2; maximum: 4.0; value <=> root.gamma; changed(v) => { root.set-gamma(v); } }
-                                        }
-                                        Muted { text: @tr("Dead zone at rest: {}%", round(root.dz-lower * 100)); }
-                                        Slider { minimum: 0; maximum: 0.4; value <=> root.dz-lower; changed(v) => { root.set-dz-lower(v); } }
-                                        Muted { text: @tr("Dead zone at full press: {}%", round(root.dz-upper * 100)); }
-                                        Slider { minimum: 0; maximum: 0.4; value <=> root.dz-upper; changed(v) => { root.set-dz-upper(v); } }
-                                        Muted { text: @tr("Output range: {}% – {}%", round(root.out-min * 100), round(root.out-max * 100)); }
-                                        HorizontalLayout {
-                                            spacing: 8px;
-                                            Slider { minimum: 0; maximum: 0.5; value <=> root.out-min; changed(v) => { root.set-out-min(v); } }
-                                            Slider { minimum: 0.5; maximum: 1; value <=> root.out-max; changed(v) => { root.set-out-max(v); } }
-                                        }
-                                        Muted { text: @tr("Smoothing: {}", root.smoothing-latency); }
-                                        Slider { minimum: 0; maximum: 0.95; value <=> root.smoothing; changed(v) => { root.set-smoothing(v); } }
-                                        Switch { text: @tr("Invert axis"); checked <=> root.invert; toggled => { root.set-invert(self.checked); } }
-                                    }
-                                }
-                                HorizontalLayout {
-                                    spacing: 8px;
-                                    alignment: end;
-                                    if root.dirty: Muted { text: @tr("Unsaved changes"); color: Theme.warning; vertical-alignment: center; }
-                                    if root.read-only: Muted { text: @tr("Read-only profile (newer version)"); color: Theme.warning; vertical-alignment: center; }
-                                    Button { text: @tr("Undo"); enabled: root.can-undo; clicked => { root.undo(); } }
-                                    Button { text: @tr("Redo"); enabled: root.can-redo; clicked => { root.redo(); } }
-                                    Button { text: @tr("Revert"); enabled: root.dirty; clicked => { root.revert(); } }
-                                    Button { text: @tr("Save"); primary: true; enabled: root.dirty && !root.read-only; clicked => { root.save(); } }
-                                }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // ---- profiles ----
-            if root.page == 2: VerticalLayout {
-                padding: 28px;
-                spacing: Theme.gap;
-                alignment: start;
-                Title { text: @tr("Profiles"); }
-                if !root.has-device: Muted { text: @tr("Select a device on the Devices page first."); }
-                if root.has-device: Muted { text: @tr("Profiles for {}", root.device-name); }
-                if root.has-device: HorizontalLayout {
-                    spacing: Theme.gap;
-                    Card {
-                        width: 360px;
-                        height: 420px;
-                        ScrollView {
-                            VerticalLayout {
-                                padding: 8px;
-                                spacing: 4px;
-                                alignment: start;
-                                for p[i] in root.profiles: Rectangle {
-                                    height: 44px;
-                                    border-radius: Theme.radius-small;
-                                    background: i == root.profile-selected ? Theme.accent-soft : ta.has-hover ? Theme.surface-alt : transparent;
-                                    HorizontalLayout {
-                                        padding-left: 12px;
-                                        padding-right: 12px;
-                                        spacing: 8px;
-                                        Text { text: p.name; color: Theme.text; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
-                                        if p.is-default: Text { text: @tr("default"); color: Theme.accent; font-size: Theme.font-small; vertical-alignment: center; }
-                                        if p.read-only: Text { text: @tr("read-only"); color: Theme.warning; font-size: Theme.font-small; vertical-alignment: center; }
-                                        if p.corrupt: Text { text: @tr("damaged"); color: Theme.danger; font-size: Theme.font-small; vertical-alignment: center; }
-                                    }
-                                    ta := TouchArea { clicked => { root.profile-selected = i; } }
-                                }
-                            }
-                        }
-                    }
-                    VerticalLayout {
-                        spacing: 10px;
-                        horizontal-stretch: 1;
-                        alignment: start;
-                        name-edit := LineEdit { placeholder-text: @tr("Profile name"); }
-                        HorizontalLayout {
-                            spacing: 8px;
-                            alignment: start;
-                            Button { text: @tr("New"); enabled: name-edit.text != ""; clicked => { root.profile-new(name-edit.text); name-edit.text = ""; } }
-                            Button { text: @tr("Duplicate"); enabled: name-edit.text != "" && root.profile-selected >= 0; clicked => { root.profile-duplicate(root.profile-selected, name-edit.text); name-edit.text = ""; } }
-                            Button { text: @tr("Rename"); enabled: name-edit.text != "" && root.profile-selected >= 0; clicked => { root.profile-rename(root.profile-selected, name-edit.text); name-edit.text = ""; } }
-                        }
-                        HorizontalLayout {
-                            spacing: 8px;
-                            alignment: start;
-                            Button { text: @tr("Set as default"); enabled: root.profile-selected >= 0; clicked => { root.profile-set-default(root.profile-selected); } }
-                            Button { text: @tr("Export…"); enabled: root.profile-selected >= 0; clicked => { root.profile-export(root.profile-selected); } }
-                            Button { text: @tr("Import…"); clicked => { root.profile-import(); } }
-                        }
-                        Button { text: @tr("Delete"); enabled: root.profile-selected >= 0; clicked => { root.profile-delete(root.profile-selected); } }
-                        Muted { text: @tr("Profiles are stored as TOML files and can be shared."); }
-                    }
-                }
-            }
-
-            // ---- setup ----
-            if root.page == 3: VerticalLayout {
-                padding: 28px;
-                spacing: Theme.gap;
-                alignment: start;
-                Title { text: @tr("Setup & drivers"); }
-                Muted { text: @tr("To let games see your tuned pedals, OpenPedal publishes a virtual joystick (vJoy) and hides the physical pedals from games (HidHide). Nothing is installed without your consent: “Install” downloads the official, digitally signed installer, checks it and opens its wizard."); }
-                for row in [
-                    { name: "vJoy", why: @tr("Virtual joystick that games read."), status: root.vjoy-status, ok: root.vjoy-ok, which: 0 },
-                    { name: "HidHide", why: @tr("Hides the physical pedals from games so they do not read them twice."), status: root.hidhide-status, ok: root.hidhide-ok, which: 1 },
-                ]: Card {
-                    height: 86px;
-                    HorizontalLayout {
-                        padding: 18px;
-                        spacing: 14px;
-                        Text { text: "●"; color: row.ok ? Theme.ok : Theme.danger; font-size: 20px; vertical-alignment: center; }
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            alignment: center;
-                            Body { text: row.name + " — " + row.status; font-weight: 600; }
-                            Muted { text: row.why; }
-                        }
-                        if !row.ok: Button {
-                            text: @tr("Install…");
-                            primary: true;
-                            enabled: !root.install-busy;
-                            clicked => { root.install-driver(row.which); }
-                        }
-                        Button {
-                            text: @tr("Official page");
-                            clicked => { if (row.which == 0) { root.open-vjoy(); } else { root.open-hidhide(); } }
-                        }
-                    }
-                }
-                if root.install-busy: Card {
-                    height: 64px;
-                    VerticalLayout {
-                        padding: 14px;
-                        spacing: 8px;
-                        Body { text: root.install-text; }
-                        if root.install-progress >= 0: LiveBar { value: root.install-progress; fill: Theme.accent; }
-                    }
-                }
-                HorizontalLayout {
-                    spacing: 8px;
-                    alignment: start;
-                    Button { text: @tr("Check again"); enabled: !root.install-busy; clicked => { root.refresh-deps(); } }
-                    Button { text: @tr("Unhide all pedals"); clicked => { root.unhide-all(); } }
-                }
-                Muted { text: @tr("Use “Unhide all pedals” if a pedal stays invisible to games after OpenPedal closed unexpectedly."); }
-            }
-
-            // ---- settings ----
-            if root.page == 4: ScrollView {
-                VerticalLayout {
-                    padding: 28px;
-                    spacing: Theme.gap;
-                    alignment: start;
-                    Title { text: @tr("Settings"); }
-                    Card {
-                        height: 330px;
-                        VerticalLayout {
-                            padding: 20px;
-                            spacing: 14px;
-                            HorizontalLayout {
-                                Body { text: @tr("Language"); vertical-alignment: center; horizontal-stretch: 1; }
-                                ComboBox {
-                                    width: 220px;
-                                    model: [@tr("System"), "English", "Español"];
-                                    current-index <=> root.lang-index;
-                                    selected => { root.set-language(self.current-index); }
-                                }
-                            }
-                            HorizontalLayout {
-                                Body { text: @tr("Theme"); vertical-alignment: center; horizontal-stretch: 1; }
-                                ComboBox {
-                                    width: 220px;
-                                    model: [@tr("Dark"), @tr("Light"), @tr("System")];
-                                    current-index <=> root.theme-index;
-                                    selected => { root.set-theme(self.current-index); }
-                                }
-                            }
-                            Switch { text: @tr("Start with Windows"); checked <=> root.start-with-windows; toggled => { root.set-autostart(self.checked); } }
-                            Switch { text: @tr("Start minimized"); checked <=> root.start-minimized; toggled => { root.set-start-minimized(self.checked); } }
-                            Button { text: @tr("Run the setup wizard"); clicked => { root.open-wizard(); } }
-                            Button { text: @tr("Save diagnostics"); clicked => { root.copy-diagnostics(); } }
-                        }
-                    }
-
-                    // updates
-                    Card {
-                        height: root.update-busy ? 230px : 190px;
-                        VerticalLayout {
-                            padding: 20px;
-                            spacing: 12px;
-                            Body { text: @tr("Updates"); font-weight: 700; }
-                            Switch {
-                                text: @tr("Check for updates automatically");
-                                checked <=> root.check-updates;
-                                toggled => { root.set-check-updates(self.checked); }
-                            }
-                            Muted { text: @tr("When on, OpenPedal asks GitHub once a day whether a new version exists. Nothing else is sent."); wrap: word-wrap; }
-                            Body { text: root.update-status; color: root.update-available ? Theme.accent : Theme.text-muted; }
-                            if root.update-busy && root.update-progress >= 0: LiveBar { value: root.update-progress; fill: Theme.accent; }
-                            HorizontalLayout {
-                                spacing: 8px;
-                                alignment: start;
-                                Button { text: @tr("Check now"); enabled: !root.update-busy; clicked => { root.check-updates-now(); } }
-                                if root.update-available: Button {
-                                    text: root.update-can-install ? @tr("Update to {}", root.update-version) : @tr("Download {}", root.update-version);
-                                    primary: true;
-                                    enabled: !root.update-busy;
-                                    clicked => { root.install-update(); }
-                                }
-                                if root.update-available: Button { text: @tr("Release notes"); clicked => { root.open-release-page(); } }
-                            }
-                        }
-                    }
-
-                    // about
-                    Card {
-                        height: 330px;
-                        VerticalLayout {
-                            padding: 20px;
-                            spacing: 10px;
-                            Body { text: @tr("About OpenPedal"); font-weight: 700; }
-                            Muted { text: @tr("Version {}", root.version); }
-                            Muted { text: @tr("Free software under MIT OR Apache-2.0. Thrustmaster and T3PM are trademarks of their owners; OpenPedal is not affiliated with them."); wrap: word-wrap; }
-                            HorizontalLayout {
-                                spacing: 8px;
-                                alignment: start;
-                                Button { text: @tr("Source code"); clicked => { root.open-repository(); } }
-                                Button { text: @tr("Third-party licenses"); clicked => { root.open-licenses(); } }
-                            }
-                            // Attribution required by the Slint Royalty-free License 2.0.
-                            HorizontalLayout {
-                                alignment: start;
-                                AboutSlint { height: 140px; }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // ---- toast ----
-            if root.toast != "": Rectangle {
-                x: (parent.width - self.width) / 2;
-                y: parent.height - self.height - 20px;
-                width: min(parent.width - 40px, toast-text.preferred-width + 40px);
-                height: 44px;
-                border-radius: 22px;
-                background: root.toast-error ? Theme.danger : Theme.surface-alt;
-                border-width: 1px;
-                border-color: Theme.border;
-                toast-text := Text { text: root.toast; color: root.toast-error ? #ffffff : Theme.text; horizontal-alignment: center; vertical-alignment: center; }
-            }
-
-            // ---- first-run setup wizard (drawn under the calibration dialog) ----
-            if root.wizard-open: Rectangle {
-                background: #000000aa;
-                TouchArea { }
-                Card {
-                    width: min(parent.width - 40px, 640px);
-                    height: min(parent.height - 40px, 500px);
-                    VerticalLayout {
-                        padding: 26px;
-                        spacing: 14px;
-                        HorizontalLayout {
-                            Title { text: @tr("Set up OpenPedal"); horizontal-stretch: 1; }
-                            Muted { text: @tr("Step {0} of {1}", root.wizard-step + 1, 5); vertical-alignment: center; }
-                        }
-                        HorizontalLayout {
-                            spacing: 6px;
-                            for i in 5: Rectangle {
-                                height: 4px;
-                                border-radius: 2px;
-                                background: i <= root.wizard-step ? Theme.accent : Theme.surface-alt;
-                            }
-                        }
-
-                        // 0. welcome
-                        if root.wizard-step == 0: VerticalLayout {
-                            spacing: 10px;
-                            Body { text: @tr("OpenPedal lets you calibrate your pedals and shape their response, and makes games see the result."); wrap: word-wrap; }
-                            Body { text: @tr("In four short steps we will: find your pedals, install the two drivers games need (vJoy and HidHide), calibrate, and turn the output on."); wrap: word-wrap; }
-                            Muted { text: @tr("You can skip any step and come back later from Settings."); }
-                        }
-
-                        // 1. pedals
-                        if root.wizard-step == 1: VerticalLayout {
-                            spacing: 10px;
-                            if !root.wizard-device-found: VerticalLayout {
-                                spacing: 8px;
-                                Body { text: @tr("Waiting for your pedals… Plug them in (for the T3PM, through the T.RJ12 USB adapter)."); wrap: word-wrap; }
-                                Muted { text: @tr("Supported pedals appear here automatically."); }
-                            }
-                            if root.wizard-device-found: VerticalLayout {
-                                spacing: 8px;
-                                HorizontalLayout {
-                                    spacing: 8px;
-                                    alignment: start;
-                                    Text { text: "●"; color: Theme.ok; vertical-alignment: center; }
-                                    Body { text: @tr("Found: {}", root.wizard-device-name); font-weight: 600; }
-                                }
-                                Muted { text: @tr("Press each pedal: its bar should move."); }
-                                for a in root.wizard-axes: HorizontalLayout {
-                                    spacing: 12px;
-                                    Text { text: a.name; color: a.color; width: 90px; font-weight: 600; vertical-alignment: center; }
-                                    LiveBar { value: a.output; fill: a.color; horizontal-stretch: 1; y: 4px; }
-                                    Text { text: a.output-text; color: Theme.text; width: 54px; horizontal-alignment: right; vertical-alignment: center; }
-                                }
-                            }
-                        }
-
-                        // 2. drivers
-                        if root.wizard-step == 2: VerticalLayout {
-                            spacing: 10px;
-                            Body { text: @tr("Games read a virtual joystick (vJoy) with your tuned pedals, while HidHide hides the physical ones so they are not read twice."); wrap: word-wrap; }
-                            for row in [
-                                { name: "vJoy", status: root.vjoy-status, ok: root.vjoy-ok, which: 0 },
-                                { name: "HidHide", status: root.hidhide-status, ok: root.hidhide-ok, which: 1 },
-                            ]: HorizontalLayout {
-                                spacing: 10px;
-                                height: 40px;
-                                Text { text: "●"; color: row.ok ? Theme.ok : Theme.danger; vertical-alignment: center; }
-                                Body { text: row.name + " — " + row.status; vertical-alignment: center; horizontal-stretch: 1; }
-                                if !row.ok: Button {
-                                    text: @tr("Install…");
-                                    primary: true;
-                                    enabled: !root.install-busy;
-                                    clicked => { root.install-driver(row.which); }
-                                }
-                            }
-                            if root.install-busy: VerticalLayout {
-                                spacing: 6px;
-                                Body { text: root.install-text; }
-                                if root.install-progress >= 0: LiveBar { value: root.install-progress; fill: Theme.accent; }
-                            }
-                            Muted { text: @tr("Without them OpenPedal still works in “Monitor only” mode: you see and tune the pedals, but games read them unprocessed."); wrap: word-wrap; }
-                        }
-
-                        // 3. calibration
-                        if root.wizard-step == 3: VerticalLayout {
-                            spacing: 10px;
-                            Body { text: @tr("Calibration measures the real travel of each pedal, so 0 % and 100 % match your feet. It takes about 20 seconds."); wrap: word-wrap; }
-                            HorizontalLayout {
-                                alignment: start;
-                                Button {
-                                    text: @tr("Calibrate now");
-                                    primary: !root.wizard-calibrated;
-                                    enabled: root.wizard-device-found;
-                                    clicked => { root.wizard-calibrate(); }
-                                }
-                            }
-                            if root.wizard-calibrated: HorizontalLayout {
-                                spacing: 8px;
-                                alignment: start;
-                                Text { text: "●"; color: Theme.ok; vertical-alignment: center; }
-                                Body { text: @tr("Calibration saved."); }
-                            }
-                            if !root.wizard-device-found: Muted { text: @tr("Connect your pedals to calibrate them."); }
-                        }
-
-                        // 4. output
-                        if root.wizard-step == 4: VerticalLayout {
-                            spacing: 10px;
-                            if root.wizard-drivers-ready: VerticalLayout {
-                                spacing: 10px;
-                                Body { text: @tr("Everything is ready. Turn on the virtual output so games see your tuned pedals."); wrap: word-wrap; }
-                                Switch { text: @tr("Use the virtual output"); checked <=> root.wizard-use-virtual; }
-                                Muted { text: @tr("In the game, assign the axes of “vJoy Device”, not of the pedals."); wrap: word-wrap; }
-                            }
-                            Switch {
-                                text: @tr("Check for updates automatically");
-                                checked <=> root.check-updates;
-                                toggled => { root.set-check-updates(self.checked); }
-                            }
-                            if !root.wizard-drivers-ready: VerticalLayout {
-                                spacing: 10px;
-                                Body { text: @tr("OpenPedal will start in “Monitor only” mode. Install the drivers from “Setup & drivers” whenever you want games to see your tuned pedals."); wrap: word-wrap; }
-                            }
-                        }
-
-                        Rectangle { vertical-stretch: 1; }
-                        HorizontalLayout {
-                            spacing: 8px;
-                            Button { text: @tr("Skip setup"); clicked => { root.wizard-skip(); } }
-                            Rectangle { horizontal-stretch: 1; }
-                            if root.wizard-step > 0: Button { text: @tr("Back"); enabled: !root.install-busy; clicked => { root.wizard-back(); } }
-                            Button {
-                                text: root.wizard-step == 4 ? @tr("Finish") : @tr("Next");
-                                primary: true;
-                                enabled: root.wizard-can-next;
-                                clicked => { root.wizard-next(); }
-                            }
-                        }
-                    }
-                }
-            }
-
-            // ---- calibration wizard ----
-            if root.calib-open: Rectangle {
-                background: #000000aa;
-                TouchArea { }
-                Card {
-                    width: 520px;
-                    height: 420px;
-                    VerticalLayout {
-                        padding: 24px;
-                        spacing: 14px;
-                        Title { text: @tr("Calibration"); }
-                        if root.calib-step == 0: Body { text: @tr("Press each pedal all the way down and release it, slowly, three times. The bars fill as enough travel is detected."); }
-                        if root.calib-step == 1: Body { text: @tr("Calibration measured. Where do you want to save it?"); }
-                        for r in root.calib-rows: VerticalLayout {
-                            spacing: 4px;
-                            HorizontalLayout {
-                                Text { text: r.name; color: r.color; font-weight: 600; horizontal-stretch: 1; }
-                                Text { text: r.range; color: r.ok ? Theme.text : Theme.text-muted; font-size: Theme.font-small; }
-                            }
-                            LiveBar { value: r.progress; fill: r.ok ? r.color : Theme.text-muted; }
-                        }
-                        Rectangle { vertical-stretch: 1; }
-                        if root.calib-step == 0: HorizontalLayout {
-                            spacing: 8px;
-                            alignment: end;
-                            Button { text: @tr("Cancel"); clicked => { root.calib-cancel(); } }
-                            Button { text: @tr("Finish"); primary: true; enabled: root.calib-can-finish; clicked => { root.calib-finish(); } }
-                        }
-                        if root.calib-step == 1: HorizontalLayout {
-                            spacing: 8px;
-                            alignment: end;
-                            Button { text: @tr("Discard"); clicked => { root.calib-cancel(); } }
-                            Button { text: @tr("Only this profile"); clicked => { root.calib-save(true); } }
-                            Button { text: @tr("Device default"); primary: true; clicked => { root.calib-save(false); } }
-                        }
-                    }
-                }
-            }
+            if ShellState.page == Pages.devices: HubPage { }
+            if ShellState.page == Pages.editor: EditorPage { }
+            if ShellState.page == Pages.profiles: ProfilesPage { }
+            if ShellState.page == Pages.setup: SetupPage { }
+            if ShellState.page == Pages.settings: SettingsPage { }
         }
+    }
+
+    // Dialogs cover the whole window, rail included. The wizard is drawn
+    // under the calibration dialog, which it can open.
+    // The calibration dialog can open from the wizard: the wizard is then
+    // hidden too, for the same reason.
+    if WizardState.wizard-open: WizardDialog {
+        visible: !CalibState.calib-open;
+    }
+    if CalibState.calib-open: CalibrationDialog { }
+    if ShellState.toast != "": Toast {
+        x: root.width - self.width - 24px;
+        y: root.height - self.height - 24px;
+        text: ShellState.toast;
+        error: ShellState.toast-error;
+        icon: ShellState.toast-error ? Icons.warning : Icons.check;
     }
 }

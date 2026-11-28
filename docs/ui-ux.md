@@ -1,29 +1,79 @@
 # UI / UX Design
 
-## Design language
+## Design language (v0.3.0)
 
-- **Dark theme by default**, with a light theme and an option to follow the
-  system setting. One accent color (default electric teal) plus semantic
-  colors: throttle = green, brake = red, clutch = blue. These are used
-  consistently in every chart.
-- Large, readable live bars and numeric readouts, visible from a sitting race
-  position.
-- Rounded cards, generous spacing, subtle animations at 60 fps, kept under
-  150 ms.
-- Fully usable with the keyboard. Every control has an accessible label.
-- All copy goes through `@tr()` and is available in English and Spanish from
-  v1.
+![Pedal editor](images/02-editor.png)
+
+- **Racing red is the brand colour.** It marks the primary action on each
+  screen, the active navigation item, selections, focus rings and progress.
+  Pedals keep their own colours everywhere: throttle green `#22C55E`, brake
+  red `#FF3B3B`, clutch blue `#3B82F6`.
+- **Dark theme by default**, with a light theme and *follow Windows*. Each
+  colour is a token with a dark and a light value, so both themes stay
+  consistent.
+- **Premium, quiet surfaces:** a near-black background, layered card
+  surfaces with thin borders, 6/10/14 px radii, a 4 px spacing scale, Segoe
+  UI Variable, and short 120 to 180 ms transitions.
+- **Large, stable live readouts.** Every pedal meter has a fixed width, so
+  the bars never shift while a pedal is pressed (a 0.2.x bug). A headless
+  test checks the meters' size and position for any mix of values
+  (`crates/openpedal-app/src/ui_tests.rs`).
+- **Usable with the keyboard.** Tab reaches every control and focus is
+  visible. Sliders, toggles, the segmented control and drop-downs respond to
+  the arrow keys, Home/End, Enter/Space and Escape. Every interactive target
+  is at least 32 px high, and every control has an accessible label.
+  Sliders and drop-downs expose the increment, decrement, set-value and
+  expand actions to assistive technology.
+- **Dialogs are modal for the keyboard too.** When the wizard or the
+  calibration dialog opens it takes focus, and the window behind it is
+  hidden, so Tab cycles inside the dialog. Long content scrolls while the
+  footer buttons stay in view.
+- **Own controls instead of std-widgets.** The Fluent widgets take the
+  Windows accent colour, so OpenPedal draws its own Button, Toggle, Slider,
+  SegmentedControl, Chip, TextField and Select in the brand palette.
+  `ScrollView` and `AboutSlint` still come from std-widgets.
+- Icons are original 24 px line SVGs with a 1.75 px stroke, tinted at
+  runtime (`assets/ui-icons/`). There is one illustration for the empty
+  state (`assets/ui-illustrations/`).
+- All copy goes through `@tr()` and is available in English and Spanish.
+
+## UI architecture (scalable by design)
+
+```
+crates/openpedal-app/ui/
+├─ tokens/      theme.slint (colours, spacing, type, motion), icons.slint
+├─ components/  basics · controls · feedback · layout · pedals
+├─ pages/       hub · editor · profiles · setup · settings · dialogs
+├─ state.slint  one global per feature (HubState, EditorState, …)
+└─ app.slint    shell: NavRail + pages + modals + toast
+```
+
+- Pages read and write their **feature global** directly. `AppWindow`
+  keeps the historical property names as two-way aliases, so the Rust
+  controller keeps calling `ui.set_*()`. Callbacks are registered on the
+  exported globals: `ui.global::<EditorState>().on_save(...)`.
+- **Adding a feature:** add a global in `state.slint`, a page in `pages/`,
+  a `NavEntry` in the rail's model (icon and label) and one
+  `if ShellState.page == …` line in `app.slint`. No existing page changes.
+- Meters, pedal tabs and calibration rows are generated from the axis
+  models, so pedal sets with any number of axes work.
+- Translations: the msgctxt is the enclosing component.
+  `tools/check_translations.py` scans `ui/` recursively, and when a string
+  moves to another component, `--update` carries its translation over by
+  msgid.
 
 ## Information architecture
 
 ```
-┌ Sidebar ──────────┐┌ Main area ──────────────────────────────────────┐
-│ ● Devices         ││                                                 │
-│   T3PM  (running) ││   Device Hub  /  Pedal Editor  /  Setup / ...   │
-│ ● Profiles        ││                                                 │
-│ ● Setup & drivers ││                                                 │
-│ ● Settings        ││                                                 │
-└───────────────────┘└─────────────────────────────────────────────────┘
+┌ Navigation rail ──┐┌ Page ──────────────────────────────────────────┐
+│ ▣ OpenPedal v…    ││ Title                      [primary actions]   │
+│ ▌Devices          ││ subtitle                                       │
+│  Pedal editor     ││ ┌ Panel ─────────┐ ┌ Panel ─────────────────┐  │
+│  Profiles         ││ │ icon · title    │ │ …                      │  │
+│  Setup & drivers  ││ └─────────────────┘ └────────────────────────┘  │
+│  Settings         ││ (editor) sticky bar: status · Undo Redo Save   │
+│ [Simulation mode] ││                                                │
+└───────────────────┘└────────────────────────────────────────────────┘
 ```
 
 ### 1. Device Hub (home)
@@ -75,9 +125,10 @@ A modal, step-by-step flow:
 - Pedal hiding status, plus an emergency **"Unhide all pedals"** button.
 
 ### 6. Settings
-Language, theme (dark, light, or follow Windows), accent color, start with
-Windows, start minimized to the tray, update check (opt-in), log level, and
-"Save diagnostics" (writes a report file).
+Four panels: **General** (language, theme: dark, light or follow Windows,
+start with Windows, start minimized to the tray), **Assistance** (run the
+setup wizard, save diagnostics), **Updates** (opt-in daily check, *Check
+now*, install) and **About** (version, licences, Slint attribution).
 
 ## First-run flow
 
@@ -114,15 +165,17 @@ the pedals so games see them directly, without changing the saved backend
 preference; choosing a backend in the editor ends the pause. The first time
 closing keeps the app in the tray, a dialog explains why.
 
-## Assets to produce
+## Assets
 
-- **Done:** app logo (`assets/logo.svg`) and icon (`assets/icons/`, ICO with
-  sizes 16 to 256 px). The motif is a white response curve with the
-  live-position marker on a teal rounded square. `tools/make_icons.py`
-  renders every size from one geometry definition, and CI checks that the
-  files are up to date.
-- **To do:** pedal glyphs for throttle/brake/clutch and an empty-state
-  illustration.
+- **App logo and icon** (`assets/logo.svg`, `assets/icons/`, ICO with sizes
+  16 to 256 px): a white response curve with the live-position marker on a
+  racing-red rounded square. `tools/make_icons.py` renders every size from
+  one geometry definition, and CI checks that the files are up to date.
+- **UI icons** (`assets/ui-icons/*.svg`, 30 icons): 24 px grid, 1.75 px
+  round stroke, `currentColor`, tinted by `Icon { tint: … }`. They are
+  listed once in `ui/tokens/icons.slint`.
+- **Empty-state illustration** (`assets/ui-illustrations/no-pedals.svg`).
 
-All artwork is original. No Thrustmaster trademarks or product photos are
-used.
+The v0.3.0 icons, illustration and logo were drawn with OpenAI Codex as
+original SVG artwork, then reviewed. All artwork is original. No
+Thrustmaster trademarks or product photos are used.

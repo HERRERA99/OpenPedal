@@ -37,6 +37,8 @@ winresource = "0.1.34"
 
 [dev-dependencies]
 tempfile.workspace = true
+# Headless Slint backend for the UI geometry tests (src/ui_tests.rs).
+i-slint-backend-testing = "1.19"
 
 [lints]
 workspace = true

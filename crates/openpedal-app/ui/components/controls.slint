@@ -1,0 +1,767 @@
+// Interactive controls drawn with the brand palette. They replace the
+// std-widgets Button/Switch/Slider, whose accent follows the Windows accent
+// colour and cannot be changed.
+import { Theme } from "../tokens/theme.slint";
+import { Icon } from "basics.slint";
+
+// Focus ring drawn around a control when it has keyboard focus.
+component FocusRing inherits Rectangle {
+    in property <bool> visible-ring;
+    in property <length> radius;
+    // Callers place it 3px outside their own bounds (see `FocusRing {` uses).
+    border-radius: root.radius + 3px;
+    border-width: root.visible-ring ? 2px : 0px;
+    border-color: Theme.focus;
+}
+
+// kind: "primary" | "secondary" | "ghost" | "danger"
+export component Button inherits Rectangle {
+    in property <string> text;
+    in property <image> icon;
+    in property <bool> has-icon: false;
+    in property <string> kind: "secondary";
+    in property <bool> enabled: true;
+    in property <bool> compact: false;
+    callback clicked();
+
+    property <bool> hovered: ta.has-hover && root.enabled;
+    property <bool> down: ta.pressed && root.enabled;
+    property <color> fg: !root.enabled ? Theme.text-3
+        : root.kind == "primary" ? Theme.on-primary
+        : root.kind == "danger" ? Theme.danger
+        : Theme.text;
+
+    height: root.compact ? Theme.control-height-sm : Theme.control-height;
+    min-width: row.preferred-width + (root.compact ? 20px : 28px);
+    border-radius: Theme.radius-sm;
+    background: !root.enabled ? (root.kind == "primary" ? Theme.primary.with-alpha(0.30) : Theme.surface-2)
+        : root.kind == "primary" ? (root.down ? Theme.primary-pressed : root.hovered ? Theme.primary-hover : Theme.primary)
+        : root.kind == "danger" ? (root.hovered ? Theme.danger.with-alpha(0.20) : Theme.danger.with-alpha(0.10))
+        : root.kind == "ghost" ? (root.hovered ? Theme.surface-3 : transparent)
+        : (root.down ? Theme.border-strong : root.hovered ? Theme.surface-3 : Theme.surface-2);
+    border-width: root.kind == "secondary" ? 1px : 0px;
+    border-color: Theme.border-strong;
+    animate background { duration: Theme.motion-fast; }
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+
+    FocusRing {
+        x: -3px;
+        y: -3px;
+        width: parent.width + 6px;
+        height: parent.height + 6px;
+        visible-ring: fs.has-focus;
+        radius: Theme.radius-sm;
+    }
+    row := HorizontalLayout {
+        alignment: center;
+        spacing: 8px;
+        if root.has-icon: VerticalLayout {
+            alignment: center;
+            Icon {
+                source: root.icon;
+                tint: root.fg;
+                width: root.compact ? 14px : 16px;
+                height: root.compact ? 14px : 16px;
+            }
+        }
+        if root.text != "": Text {
+            text: root.text;
+            color: root.fg;
+            font-size: root.compact ? Theme.font-caption : Theme.font-small;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+    }
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+        ta := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: root.enabled ? pointer : default;
+            clicked => {
+                fs.focus();
+                root.clicked();
+            }
+        }
+    }
+}
+
+// Square icon-only button (toolbar actions).
+export component IconButton inherits Rectangle {
+    in property <image> icon;
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <bool> active: false;
+    callback clicked();
+    width: Theme.control-height;
+    height: Theme.control-height;
+    border-radius: Theme.radius-sm;
+    background: root.active ? Theme.primary-soft : ta.has-hover && root.enabled ? Theme.surface-3 : transparent;
+    animate background { duration: Theme.motion-fast; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+    Icon {
+        source: root.icon;
+        tint: !root.enabled ? Theme.text-3 : root.active ? Theme.primary-text : Theme.text-2;
+        width: 18px;
+        height: 18px;
+    }
+    ta := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: root.enabled ? pointer : default;
+        clicked => { root.clicked(); }
+    }
+}
+
+// On/off switch with an optional label on its right.
+export component Toggle inherits Rectangle {
+    in-out property <bool> checked;
+    in property <string> text;
+    in property <bool> enabled: true;
+    callback toggled(bool);
+    // 32px hit target (minimum interactive size); the track is centred.
+    height: 32px;
+    min-width: row.preferred-width;
+    accessible-role: switch;
+    accessible-label: root.text;
+    accessible-checked: root.checked;
+    accessible-action-default => { root.flip(); }
+
+    function flip() {
+        if (!root.enabled) { return; }
+        root.checked = !root.checked;
+        root.toggled(root.checked);
+    }
+
+    row := HorizontalLayout {
+        spacing: Theme.space-3;
+        alignment: start;
+        VerticalLayout {
+            alignment: center;
+            track := Rectangle {
+                width: 40px;
+                height: 22px;
+                border-radius: 11px;
+                background: !root.enabled ? Theme.surface-2 : root.checked ? Theme.primary : Theme.surface-3;
+                border-width: root.checked ? 0px : 1px;
+                border-color: Theme.border-strong;
+                animate background { duration: Theme.motion-fast; }
+                FocusRing {
+                    x: -3px;
+                    y: -3px;
+                    width: parent.width + 6px;
+                    height: parent.height + 6px;
+                    visible-ring: fs.has-focus;
+                    radius: 11px;
+                }
+                Rectangle {
+                    width: 16px;
+                    height: 16px;
+                    y: 3px;
+                    x: root.checked ? parent.width - self.width - 3px : 3px;
+                    border-radius: 8px;
+                    background: #FFFFFF;
+                    drop-shadow-blur: 3px;
+                    drop-shadow-color: #00000055;
+                    animate x { duration: Theme.motion-fast; easing: ease-out; }
+                }
+            }
+        }
+        if root.text != "": Text {
+            text: root.text;
+            color: root.enabled ? Theme.text : Theme.text-3;
+            font-size: Theme.font-body;
+            vertical-alignment: center;
+        }
+    }
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (e.text == " " || e.text == Key.Return) {
+                root.flip();
+                return accept;
+            }
+            return reject;
+        }
+        TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: root.enabled ? pointer : default;
+            clicked => {
+                fs.focus();
+                root.flip();
+            }
+        }
+    }
+}
+
+// Horizontal slider with a red fill and thumb. Arrow keys change the value
+// by 1/50 of the range (1/10 with Page Up/Down).
+export component Slider inherits Rectangle {
+    in-out property <float> value;
+    in property <float> minimum: 0;
+    in property <float> maximum: 1;
+    in property <bool> enabled: true;
+    in property <color> accent: Theme.primary;
+    // What the slider adjusts, for screen readers.
+    in property <string> label;
+    callback changed(float);
+
+    property <float> ratio: root.maximum > root.minimum
+        ? clamp((root.value - root.minimum) / (root.maximum - root.minimum), 0, 1) : 0;
+    property <float> step: (root.maximum - root.minimum) / 50;
+    // 32px hit target; the 4px track and 16px thumb are centred inside it.
+    height: 32px;
+    min-width: 80px;
+    forward-focus: fs;
+    accessible-role: slider;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-value: root.value;
+    accessible-value-minimum: root.minimum;
+    accessible-value-maximum: root.maximum;
+    accessible-value-step: root.step;
+    // Assistive technology adjusts through the same path as mouse and keys
+    // (inspection R014).
+    accessible-action-increment => { if (root.enabled) { root.set(root.value + root.step); } }
+    accessible-action-decrement => { if (root.enabled) { root.set(root.value - root.step); } }
+    accessible-action-set-value(v) => { if (root.enabled) { root.set(v.to-float()); } }
+
+    function set(v: float) {
+        root.value = clamp(v, root.minimum, root.maximum);
+        root.changed(root.value);
+    }
+    function set-from-x(x: length) {
+        root.set(root.minimum + (x - 8px) / max(1px, root.width - 16px) * (root.maximum - root.minimum));
+    }
+
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.surface-3;
+    }
+    Rectangle {
+        x: 0;
+        y: (parent.height - self.height) / 2;
+        width: 8px + (parent.width - 16px) * root.ratio;
+        height: 4px;
+        border-radius: 2px;
+        background: root.enabled ? root.accent : Theme.text-3;
+    }
+    thumb := Rectangle {
+        width: 16px;
+        height: 16px;
+        y: (parent.height - self.height) / 2;
+        x: (parent.width - self.width) * root.ratio;
+        border-radius: 8px;
+        background: #FFFFFF;
+        border-width: 3px;
+        border-color: root.enabled ? root.accent : Theme.text-3;
+        drop-shadow-blur: ta.has-hover || ta.pressed ? 8px : 3px;
+        drop-shadow-color: root.accent.with-alpha(0.45);
+        FocusRing {
+            x: -3px;
+            y: -3px;
+            width: parent.width + 6px;
+            height: parent.height + 6px;
+            visible-ring: fs.has-focus;
+            radius: 8px;
+        }
+    }
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (e.text == Key.RightArrow || e.text == Key.UpArrow) {
+                root.set(root.value + (root.maximum - root.minimum) / 50);
+                return accept;
+            }
+            if (e.text == Key.LeftArrow || e.text == Key.DownArrow) {
+                root.set(root.value - (root.maximum - root.minimum) / 50);
+                return accept;
+            }
+            if (e.text == Key.PageUp) {
+                root.set(root.value + (root.maximum - root.minimum) / 10);
+                return accept;
+            }
+            if (e.text == Key.PageDown) {
+                root.set(root.value - (root.maximum - root.minimum) / 10);
+                return accept;
+            }
+            return reject;
+        }
+        ta := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: root.enabled ? pointer : default;
+            pointer-event(ev) => {
+                if (ev.kind == PointerEventKind.down && ev.button == PointerEventButton.left) {
+                    fs.focus();
+                    root.set-from-x(self.mouse-x);
+                }
+            }
+            moved => {
+                if (self.pressed) {
+                    root.set-from-x(self.mouse-x);
+                }
+            }
+        }
+    }
+}
+
+// Mutually exclusive options in one pill (e.g. output mode).
+// `dots` optionally gives a colour dot per option. Keyboard (review R007):
+// Tab focuses the control, Left/Right (or Up/Down) move the selection,
+// Home/End jump to the ends.
+export component SegmentedControl inherits Rectangle {
+    in property <[string]> model;
+    in property <[color]> dots;
+    in-out property <int> current-index;
+    in property <bool> enabled: true;
+    // What the choice is about, for screen readers.
+    in property <string> label;
+    callback selected(int);
+    // Each segment keeps a 32px hit area inside the 3px padding
+    // (inspection R016).
+    height: Theme.control-height-sm + 6px;
+    min-width: row.preferred-width;
+    border-radius: Theme.radius-sm + 3px;
+    background: Theme.surface-2;
+    border-width: 1px;
+    border-color: Theme.border;
+    forward-focus: fs;
+    accessible-role: tab-list;
+    accessible-label: root.label;
+
+    // Explicit activation (click, accessibility action) always reports the
+    // choice, even for the segment already shown: the app uses it to
+    // confirm a choice, e.g. "Monitor only" while the virtual output is
+    // paused from the tray (review R009).
+    function pick(i: int) {
+        if (!root.enabled || i < 0 || i >= root.model.length) { return; }
+        root.current-index = i;
+        root.selected(i);
+    }
+    // Keyboard movement only reports real changes (arrows at an end do not).
+    function move-to(i: int) {
+        if (i != root.current-index) { root.pick(i); }
+    }
+
+    FocusRing {
+        x: -3px;
+        y: -3px;
+        width: parent.width + 6px;
+        height: parent.height + 6px;
+        visible-ring: fs.has-focus;
+        radius: Theme.radius-sm + 3px;
+    }
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (e.text == Key.RightArrow || e.text == Key.DownArrow) {
+                root.move-to(root.current-index + 1);
+                return accept;
+            }
+            if (e.text == Key.LeftArrow || e.text == Key.UpArrow) {
+                root.move-to(root.current-index - 1);
+                return accept;
+            }
+            if (e.text == Key.Home) {
+                root.move-to(0);
+                return accept;
+            }
+            if (e.text == Key.End) {
+                root.move-to(root.model.length - 1);
+                return accept;
+            }
+            if (e.text == " " || e.text == Key.Return) {
+                root.pick(root.current-index);
+                return accept;
+            }
+            return reject;
+        }
+    }
+    row := HorizontalLayout {
+        padding: 3px;
+        spacing: 3px;
+        for item[i] in root.model: Rectangle {
+            horizontal-stretch: 1;
+            min-width: seg.preferred-width + 24px;
+            border-radius: Theme.radius-sm;
+            background: i == root.current-index ? Theme.primary : ta.has-hover && root.enabled ? Theme.surface-3 : transparent;
+            animate background { duration: Theme.motion-fast; }
+            accessible-role: tab;
+            accessible-label: item;
+            accessible-item-selected: i == root.current-index;
+            accessible-action-default => { root.pick(i); }
+            seg := HorizontalLayout {
+                alignment: center;
+                spacing: 7px;
+                if i < root.dots.length: VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 8px;
+                        height: 8px;
+                        border-radius: 4px;
+                        background: root.dots[i];
+                        border-width: i == root.current-index ? 1px : 0px;
+                        border-color: #FFFFFF;
+                    }
+                }
+                Text {
+                    text: item;
+                    color: i == root.current-index ? Theme.on-primary : root.enabled ? Theme.text-2 : Theme.text-3;
+                    font-size: Theme.font-small;
+                    font-weight: i == root.current-index ? 600 : 500;
+                    vertical-alignment: center;
+                }
+            }
+            ta := TouchArea {
+                enabled: root.enabled;
+                mouse-cursor: root.enabled ? pointer : default;
+                clicked => {
+                    fs.focus();
+                    root.pick(i);
+                }
+            }
+        }
+    }
+}
+
+// Selectable pill (curve presets).
+export component Chip inherits Rectangle {
+    in property <string> label;
+    in property <bool> active;
+    in property <bool> enabled: true;
+    callback clicked();
+    height: Theme.control-height-sm;
+    min-width: txt.preferred-width + 24px;
+    border-radius: Theme.radius-pill;
+    background: root.active ? Theme.primary-soft : ta.has-hover && root.enabled ? Theme.surface-3 : Theme.surface-2;
+    border-width: 1px;
+    border-color: root.active ? Theme.primary : Theme.border;
+    animate background, border-color { duration: Theme.motion-fast; }
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-checked: root.active;
+    accessible-action-default => { root.clicked(); }
+    txt := Text {
+        text: root.label;
+        color: root.active ? Theme.primary-text : root.enabled ? Theme.text : Theme.text-3;
+        font-size: Theme.font-small;
+        font-weight: root.active ? 600 : 500;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+    }
+    // Keyboard: Tab reaches it, Enter/Space activates (inspection R013).
+    FocusRing {
+        x: -3px;
+        y: -3px;
+        width: parent.width + 6px;
+        height: parent.height + 6px;
+        visible-ring: fs.has-focus;
+        radius: Theme.radius-pill;
+    }
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (e.text == Key.Return || e.text == " ") {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+        ta := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: root.enabled ? pointer : default;
+            clicked => {
+                fs.focus();
+                root.clicked();
+            }
+        }
+    }
+}
+
+// Single-line text field with red focus border and selection
+// (replaces std LineEdit, whose accent follows Windows).
+export component TextField inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder;
+    in property <bool> enabled: true;
+    callback edited(string);
+    callback accepted(string);
+    height: Theme.control-height;
+    min-width: 120px;
+    border-radius: Theme.radius-sm;
+    background: root.enabled ? Theme.surface-2 : Theme.surface-1;
+    border-width: input.has-focus ? 2px : 1px;
+    border-color: input.has-focus ? Theme.primary : Theme.border-strong;
+    animate border-color { duration: Theme.motion-fast; }
+    // The inner TextInput is the accessible element.
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        Rectangle {
+            input := TextInput {
+                width: 100%;
+                height: 100%;
+                text <=> root.text;
+                enabled: root.enabled;
+                single-line: true;
+                accessible-label: root.placeholder;
+                color: Theme.text;
+                font-size: Theme.font-body;
+                vertical-alignment: center;
+                selection-background-color: Theme.primary.with-alpha(0.45);
+                selection-foreground-color: Theme.text;
+                edited => { root.edited(self.text); }
+                accepted => { root.accepted(self.text); }
+            }
+            if root.text == "": Text {
+                width: 100%;
+                height: 100%;
+                text: root.placeholder;
+                color: Theme.text-3;
+                font-size: Theme.font-body;
+                vertical-alignment: center;
+            }
+        }
+    }
+}
+
+// Drop-down list with a red selection (replaces std ComboBox, whose
+// selection uses the Windows accent).
+//
+// The popup shows at most `max-visible-rows` rows and scrolls beyond that
+// (review R006: profile lists have no size limit). Keyboard (review R007):
+// with the control focused, Up/Down change the value directly and
+// Enter/Space open the popup; inside the popup Up/Down/Home/End move the
+// highlight, Enter/Space pick it and Escape closes. Focus then returns to the
+// control.
+export component Select inherits Rectangle {
+    in property <[string]> model;
+    in-out property <int> current-index;
+    in property <bool> enabled: true;
+    in property <int> max-visible-rows: 8;
+    // What the choice is about, for screen readers.
+    in property <string> label;
+    callback selected(int);
+
+    property <length> row-height: 32px;
+    property <length> row-step: 34px;
+    property <int> highlight: -1;
+    property <int> visible-rows: min(root.model.length, root.max-visible-rows);
+
+    height: Theme.control-height;
+    min-width: 160px;
+    border-radius: Theme.radius-sm;
+    background: !root.enabled ? Theme.surface-1 : ta.has-hover ? Theme.surface-3 : Theme.surface-2;
+    border-width: fs.has-focus ? 2px : 1px;
+    border-color: fs.has-focus ? Theme.primary : Theme.border-strong;
+    animate background { duration: Theme.motion-fast; }
+    accessible-role: combobox;
+    accessible-value: root.current-index >= 0 && root.current-index < root.model.length ? root.model[root.current-index] : "";
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-expandable: true;
+    // Opening goes through the same path as Enter/Space (inspection R014).
+    accessible-action-expand => { root.open(); }
+    forward-focus: fs;
+
+    function pick(i: int) {
+        if (i < 0 || i >= root.model.length) { return; }
+        root.current-index = i;
+        root.selected(i);
+    }
+    function open() {
+        if (!root.enabled || root.model.length == 0) { return; }
+        root.highlight = max(0, root.current-index);
+        popup.show();
+    }
+    function close-and-focus() {
+        popup.close();
+        fs.focus();
+    }
+
+    HorizontalLayout {
+        padding-left: 12px;
+        padding-right: 12px;
+        spacing: 8px;
+        Text {
+            text: root.current-index >= 0 && root.current-index < root.model.length ? root.model[root.current-index] : "";
+            color: root.enabled ? Theme.text : Theme.text-3;
+            font-size: Theme.font-small;
+            vertical-alignment: center;
+            horizontal-stretch: 1;
+            overflow: elide;
+        }
+        VerticalLayout {
+            alignment: center;
+            Path {
+                width: 10px;
+                height: 6px;
+                viewbox-width: 10;
+                viewbox-height: 6;
+                commands: "M 1 1 L 5 5 L 9 1";
+                stroke: Theme.text-2;
+                stroke-width: 1.5px;
+            }
+        }
+    }
+    fs := FocusScope {
+        enabled: root.enabled;
+        key-pressed(e) => {
+            if (e.text == Key.DownArrow) {
+                root.pick(root.current-index + 1);
+                return accept;
+            }
+            if (e.text == Key.UpArrow) {
+                root.pick(root.current-index - 1);
+                return accept;
+            }
+            if (e.text == " " || e.text == Key.Return) {
+                root.open();
+                return accept;
+            }
+            return reject;
+        }
+        ta := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: root.enabled ? pointer : default;
+            clicked => {
+                fs.focus();
+                root.open();
+            }
+        }
+    }
+    popup := PopupWindow {
+        x: 0;
+        y: root.height + 4px;
+        width: root.width;
+        height: root.visible-rows * root.row-step + 10px;
+        Rectangle {
+            background: Theme.surface-3;
+            border-radius: Theme.radius-md;
+            border-width: 1px;
+            border-color: Theme.border-strong;
+            drop-shadow-blur: 20px;
+            drop-shadow-color: #00000066;
+            clip: true;
+            list := Flickable {
+                x: 5px;
+                y: 5px;
+                width: parent.width - 10px;
+                height: parent.height - 10px;
+                content-height: root.model.length * root.row-step;
+                // Scrolled imperatively by `popup-keys.reveal-highlight()`:
+                // Slint drops a binding on content-y as soon as the user
+                // scrolls with the wheel or drags (review R010).
+                for item[i] in root.model: Rectangle {
+                    y: i * root.row-step;
+                    height: root.row-height;
+                    width: parent.width;
+                    border-radius: Theme.radius-sm;
+                    background: i == root.current-index ? Theme.primary-soft : i == root.highlight || ita.has-hover ? Theme.surface-2 : transparent;
+                    border-width: i == root.highlight ? 1px : 0px;
+                    border-color: Theme.focus;
+                    accessible-role: list-item;
+                    accessible-label: item;
+                    accessible-item-selectable: true;
+                    accessible-item-selected: i == root.current-index;
+                    accessible-item-index: i;
+                    accessible-item-count: root.model.length;
+                    accessible-action-default => {
+                        root.pick(i);
+                        root.close-and-focus();
+                    }
+                    HorizontalLayout {
+                        padding-left: 10px;
+                        padding-right: 10px;
+                        Text {
+                            text: item;
+                            color: i == root.current-index ? Theme.primary-text : Theme.text;
+                            font-size: Theme.font-small;
+                            font-weight: i == root.current-index ? 600 : 400;
+                            vertical-alignment: center;
+                            overflow: elide;
+                        }
+                    }
+                    ita := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.pick(i);
+                            root.close-and-focus();
+                        }
+                    }
+                }
+            }
+            // Scroll indicator when not every row fits.
+            if root.model.length > root.visible-rows: Rectangle {
+                x: parent.width - 6px;
+                width: 3px;
+                border-radius: 1.5px;
+                height: (parent.height - 10px) * root.visible-rows / root.model.length;
+                y: 5px + (parent.height - 10px) * (-list.content-y / list.content-height);
+                background: Theme.border-strong;
+            }
+            popup-keys := FocusScope {
+                width: 0px;
+                height: 0px;
+                // Scroll the list just enough to show the highlighted row,
+                // starting from wherever the user left it.
+                function reveal-highlight() {
+                    let top = root.highlight * root.row-step;
+                    let bottom = top + root.row-height;
+                    if (top < -list.content-y) {
+                        list.content-y = -top;
+                    } else if (bottom > -list.content-y + list.height) {
+                        list.content-y = -(bottom - list.height);
+                    }
+                }
+                function highlight-row(i: int) {
+                    root.highlight = clamp(i, 0, root.model.length - 1);
+                    self.reveal-highlight();
+                }
+                init => {
+                    self.focus();
+                    self.reveal-highlight();
+                }
+                key-pressed(e) => {
+                    if (e.text == Key.DownArrow) {
+                        self.highlight-row(root.highlight + 1);
+                        return accept;
+                    }
+                    if (e.text == Key.UpArrow) {
+                        self.highlight-row(root.highlight - 1);
+                        return accept;
+                    }
+                    if (e.text == Key.Home) {
+                        self.highlight-row(0);
+                        return accept;
+                    }
+                    if (e.text == Key.End) {
+                        self.highlight-row(root.model.length - 1);
+                        return accept;
+                    }
+                    if (e.text == Key.Return || e.text == " ") {
+                        root.pick(root.highlight);
+                        root.close-and-focus();
+                        return accept;
+                    }
+                    if (e.text == Key.Escape) {
+                        root.close-and-focus();
+                        return accept;
+                    }
+                    return reject;
+                }
+            }
+        }
+    }
+}

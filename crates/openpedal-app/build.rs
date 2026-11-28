@@ -4,7 +4,10 @@
 fn main() {
     let config = slint_build::CompilerConfiguration::new()
         .with_style("fluent".into())
-        .with_bundled_translations("../../i18n");
+        .with_bundled_translations("../../i18n")
+        // Element metadata for `slint::testing::ElementHandle`, used by the
+        // UI geometry tests. Release builds stay lean.
+        .with_debug_info(std::env::var("PROFILE").as_deref() != Ok("release"));
     slint_build::compile_with_config("ui/app.slint", config).expect("Slint UI must compile");
     println!("cargo:rerun-if-changed=../../i18n");
     println!("cargo:rerun-if-changed=../../assets/icons/openpedal.ico");

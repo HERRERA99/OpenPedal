@@ -1,0 +1,160 @@
+// Settings: general preferences, assistance, updates and about.
+import { ScrollView, AboutSlint } from "std-widgets.slint";
+import { Theme } from "../tokens/theme.slint";
+import { Icons } from "../tokens/icons.slint";
+import { Panel, Muted, Body, Divider, LevelBar } from "../components/basics.slint";
+import { Button, Toggle, Select } from "../components/controls.slint";
+import { PageHeader, SettingRow } from "../components/layout.slint";
+import { ShellState, PrefsState, UpdateState, WizardState } from "../state.slint";
+
+export component SettingsPage inherits Rectangle {
+    ScrollView {
+        VerticalLayout {
+            padding: Theme.space-8;
+            spacing: Theme.space-5;
+            alignment: start;
+            PageHeader {
+                title: @tr("Settings");
+            }
+            HorizontalLayout {
+                spacing: Theme.space-5;
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: Theme.space-5;
+                    alignment: start;
+                    Panel {
+                        title: @tr("General");
+                        icon: Icons.settings;
+                        has-icon: true;
+                        SettingRow {
+                            label: @tr("Language");
+                            Select {
+                                width: 220px;
+                                model: [@tr("System"), "English", "Español"];
+                                label: @tr("Language");
+                                current-index <=> PrefsState.lang-index;
+                                selected(i) => { PrefsState.set-language(i); }
+                            }
+                        }
+                        SettingRow {
+                            label: @tr("Theme");
+                            Select {
+                                width: 220px;
+                                model: [@tr("Dark"), @tr("Light"), @tr("System")];
+                                label: @tr("Theme");
+                                current-index <=> PrefsState.theme-index;
+                                selected(i) => { PrefsState.set-theme(i); }
+                            }
+                        }
+                        Divider { }
+                        Toggle {
+                            text: @tr("Start with Windows");
+                            checked <=> PrefsState.start-with-windows;
+                            toggled(on) => { PrefsState.set-autostart(on); }
+                        }
+                        Toggle {
+                            text: @tr("Start minimized");
+                            checked <=> PrefsState.start-minimized;
+                            toggled(on) => { PrefsState.set-start-minimized(on); }
+                        }
+                    }
+                    Panel {
+                        title: @tr("Assistance");
+                        icon: Icons.wizard;
+                        has-icon: true;
+                        SettingRow {
+                            label: @tr("Run the setup wizard");
+                            description: @tr("Find your pedals, install the drivers and calibrate, step by step.");
+                            Button {
+                                text: @tr("Open");
+                                icon: Icons.wizard;
+                                has-icon: true;
+                                clicked => { WizardState.open-wizard(); }
+                            }
+                        }
+                        SettingRow {
+                            label: @tr("Save diagnostics");
+                            description: @tr("A text report to attach to a bug report.");
+                            Button {
+                                text: @tr("Save");
+                                icon: Icons.save;
+                                has-icon: true;
+                                clicked => { PrefsState.copy-diagnostics(); }
+                            }
+                        }
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    spacing: Theme.space-5;
+                    alignment: start;
+                    Panel {
+                        title: @tr("Updates");
+                        icon: Icons.update;
+                        has-icon: true;
+                        Toggle {
+                            text: @tr("Check for updates automatically");
+                            checked <=> UpdateState.check-updates;
+                            toggled(on) => { UpdateState.set-check-updates(on); }
+                        }
+                        Muted { text: @tr("When on, OpenPedal asks GitHub once a day whether a new version exists. Nothing else is sent."); }
+                        if UpdateState.update-status != "": Body {
+                            text: UpdateState.update-status;
+                            color: UpdateState.update-available ? Theme.primary-text : Theme.text-2;
+                        }
+                        if UpdateState.update-busy && UpdateState.update-progress >= 0: LevelBar { value: UpdateState.update-progress; }
+                        HorizontalLayout {
+                            spacing: Theme.space-2;
+                            alignment: start;
+                            Button {
+                                text: @tr("Check now");
+                                enabled: !UpdateState.update-busy;
+                                clicked => { UpdateState.check-updates-now(); }
+                            }
+                            if UpdateState.update-available: Button {
+                                text: UpdateState.update-can-install ? @tr("Update to {}", UpdateState.update-version) : @tr("Download {}", UpdateState.update-version);
+                                kind: "primary";
+                                icon: Icons.update;
+                                has-icon: true;
+                                enabled: !UpdateState.update-busy;
+                                clicked => { UpdateState.install-update(); }
+                            }
+                            if UpdateState.update-available: Button {
+                                text: @tr("Release notes");
+                                kind: "ghost";
+                                clicked => { UpdateState.open-release-page(); }
+                            }
+                        }
+                    }
+                    Panel {
+                        title: @tr("About OpenPedal");
+                        subtitle: @tr("Version {}", ShellState.version);
+                        icon: Icons.info;
+                        has-icon: true;
+                        Muted { text: @tr("Free software under MIT OR Apache-2.0. Thrustmaster and T3PM are trademarks of their owners; OpenPedal is not affiliated with them."); }
+                        HorizontalLayout {
+                            spacing: Theme.space-2;
+                            alignment: start;
+                            Button {
+                                text: @tr("Source code");
+                                icon: Icons.external;
+                                has-icon: true;
+                                clicked => { UpdateState.open-repository(); }
+                            }
+                            Button {
+                                text: @tr("Third-party licenses");
+                                kind: "ghost";
+                                clicked => { UpdateState.open-licenses(); }
+                            }
+                        }
+                        // Attribution required by the Slint Royalty-free License 2.0.
+                        HorizontalLayout {
+                            alignment: start;
+                            AboutSlint { height: 140px; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
