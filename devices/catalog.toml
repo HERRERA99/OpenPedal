@@ -1,0 +1,179 @@
+# Known USB pedal sets (names and USB ids only).
+#
+# OpenPedal uses this list to recognise a pedal set by name on the Devices
+# page. Axis layouts are NOT known for these devices: the in-app "Pedal
+# setup" learns them by asking the user to press each pedal, and writes a
+# regular, unverified device definition (docs/device-support.md).
+#
+# Seeded from the community simracing hwdb collection
+# (https://github.com/JacKeTUs/simracing-hwdb), which lists USB ids of
+# sim-racing devices. Only pedal sets that connect to the PC directly over
+# USB belong here; pedals that plug into a wheel base appear as part of the
+# wheel and need a custom driver.
+#
+# To add a pedal set: one [[pedals]] entry with its exact USB ids (from
+# `openpedal-cli probe`, Device Manager or a trustworthy list) and where
+# they come from.
+
+schema_version = 1
+
+[[pedals]]
+vendor = "Asetek"
+name = "Asetek Forte Pedals"
+vid = 0x2433
+pid = 0xF101
+source = "simracing-hwdb"
+
+[[pedals]]
+vendor = "Asetek"
+name = "Asetek Invicta Pedals"
+vid = 0x2433
+pid = 0xF100
+source = "simracing-hwdb"
+
+[[pedals]]
+vendor = "Cammus"
+name = "Cammus CP5 Pedals"
+vid = 0x3416
+pid = 0x1018
+source = "simracing-hwdb"
+
+[[pedals]]
+vendor = "Cammus"
+name = "Cammus LC100 Pedals"
+vid = 0x3416
+pid = 0x1019
+source = "simracing-hwdb"
+
+[[pedals]]
+vendor = "Fanatec"
+name = "Fanatec CSL Elite Pedals LC (V1)"
+vid = 0x0EB7
+pid = 0x6204
+source = "simracing-hwdb"
+
+[[pedals]]
+vendor = "Fanatec"
+name = "Fanatec CSL Pedals"
+vid = 0x0EB7
+pid = 0x6205
+source = "simracing-hwdb"
+
+[[pedals]]
+vendor = "Fanatec"
+name = "Fanatec CSL Elite Pedals V2"
+vid = 0x0EB7
+pid = 0x6206
+source = "simracing-hwdb"
+
+[[pedals]]
+vendor = "Heusinkveld"
+name = "Heusinkveld Sprint Pedals"
+vid = 0x30B7
+pid = 0x1001
+source = "simracing-hwdb"
+
+[[pedals]]
+vendor = "Heusinkveld"
+name = "Heusinkveld Ultimate Pedals"
+vid = 0x30B7
+pid = 0x1003
+source = "simracing-hwdb"
+
+[[pedals]]
+vendor = "Leo Bodnar"
+name = "Leo Bodnar Pedals Controller"
+vid = 0x1DD2
+pid = 0x100C
+source = "simracing-hwdb"
+
+[[pedals]]
+vendor = "Leo Bodnar"
+name = "Leo Bodnar Load Cell Pedals Controller"
+vid = 0x1DD2
+pid = 0x22D0
+source = "simracing-hwdb"
+
+[[pedals]]
+vendor = "Logitech"
+name = "Logitech RS Pedals (USB)"
+vid = 0x046D
+pid = 0xC277
+source = "simracing-hwdb"
+
+[[pedals]]
+vendor = "PXN"
+name = "PXN A30 Pedals"
+vid = 0x11FF
+pid = 0xA301
+source = "simracing-hwdb"
+
+[[pedals]]
+vendor = "SIMJACK"
+name = "SIMJACK PRO Pedals"
+vid = 0x2497
+pid = 0x5757
+source = "simracing-hwdb"
+
+[[pedals]]
+vendor = "Simgrade"
+name = "Simgrade VX-Pro Pedals"
+vid = 0x1209
+pid = 0x3115
+source = "simracing-hwdb"
+
+[[pedals]]
+vendor = "Simnet Racing"
+name = "Simnet Racing SP Pedals"
+vid = 0xCAFE
+pid = 0xA301
+source = "simracing-hwdb"
+
+[[pedals]]
+vendor = "SimRuito"
+name = "SimRuito Pedals"
+vid = 0x5487
+pid = 0x5401
+source = "simracing-hwdb"
+
+[[pedals]]
+vendor = "Simsonn"
+name = "Simsonn Pedals"
+vid = 0xDDFD
+pid = 0x5008
+source = "simracing-hwdb"
+
+[[pedals]]
+vendor = "Simsonn"
+name = "Simsonn Pedals Plus X"
+vid = 0xDDFD
+pid = 0x6011
+source = "simracing-hwdb"
+
+[[pedals]]
+vendor = "SIMTRECS"
+name = "SIMTRECS ProPedal GT (Mk1)"
+vid = 0x03EB
+pid = 0x2406
+source = "simracing-hwdb"
+
+[[pedals]]
+vendor = "Thrustmaster"
+name = "Thrustmaster T-LCM Pedals"
+vid = 0x044F
+pid = 0xB371
+source = "simracing-hwdb"
+
+[[pedals]]
+vendor = "Thrustmaster"
+name = "Thrustmaster TPR Rudder Pedals"
+vid = 0x044F
+pid = 0xB68F
+source = "simracing-hwdb"
+
+[[pedals]]
+vendor = "VRS"
+name = "VRS DirectForce Pro Pedals"
+vid = 0x0483
+pid = 0xA3BE
+source = "simracing-hwdb"
