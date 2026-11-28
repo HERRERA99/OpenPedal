@@ -315,32 +315,92 @@ pub fn is_installed_copy(exe: &Path, installed: &Path) -> bool {
 }
 
 /// PowerShell run by the detached helper: wait for the app to exit, install
-/// the MSI per user with a progress window, start the new version, delete
-/// the MSI. Values come from environment variables, never from the text.
-const HELPER_SCRIPT: &str = "Wait-Process -Id ([int]$env:OPENPEDAL_PID) -Timeout 60 -ErrorAction SilentlyContinue; \
-     $p = Start-Process msiexec.exe -ArgumentList @('/i', ('\"' + $env:OPENPEDAL_MSI + '\"'), '/passive', '/norestart') -Wait -PassThru; \
-     if ($p.ExitCode -eq 0 -or $p.ExitCode -eq 3010) { Start-Process -FilePath $env:OPENPEDAL_APP }; \
-     Remove-Item -LiteralPath $env:OPENPEDAL_MSI -ErrorAction SilentlyContinue";
+/// the MSI per user with a progress window (and an MSI log), start the new
+/// version, delete the MSI. Everything is written to a transcript so a failed
+/// update can be diagnosed. Values come from environment variables, never
+/// from the script text.
+const HELPER_SCRIPT: &str = "Start-Transcript -LiteralPath $env:OPENPEDAL_LOG -Append | Out-Null; \
+     try { \
+       Wait-Process -Id ([int]$env:OPENPEDAL_PID) -Timeout 60 -ErrorAction SilentlyContinue; \
+       $p = Start-Process msiexec.exe -ArgumentList @('/i', ('\"' + $env:OPENPEDAL_MSI + '\"'), '/passive', '/norestart', '/l*v', ('\"' + $env:OPENPEDAL_MSI_LOG + '\"')) -Wait -PassThru; \
+       Write-Output ('msiexec exit ' + $p.ExitCode); \
+       if ($p.ExitCode -eq 0 -or $p.ExitCode -eq 3010) { Start-Process -FilePath $env:OPENPEDAL_APP } \
+     } catch { Write-Output ('update helper failed: ' + $_) } \
+     finally { Remove-Item -LiteralPath $env:OPENPEDAL_MSI -ErrorAction SilentlyContinue; Stop-Transcript | Out-Null }";
 
-/// Starts the detached update helper. The caller must then quit the app.
-pub fn launch_installer(msi: &Path, app: &Path) -> Result<(), WindowsError> {
-    use std::os::windows::process::CommandExt as _;
-    const DETACHED_PROCESS: u32 = 0x0000_0008;
+/// `-EncodedCommand` form of a PowerShell script: Base64 of its UTF-16LE
+/// bytes. Passing the script this way avoids every command-line quoting
+/// problem (with `-Command`, the quotes inside the helper script were
+/// mangled and PowerShell never ran it).
+pub fn encode_command(script: &str) -> String {
+    const B64: &[u8; 64] = b"ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789+/";
+    let bytes: Vec<u8> = script.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    let mut out = String::with_capacity(bytes.len().div_ceil(3) * 4);
+    for chunk in bytes.chunks(3) {
+        let b = [
+            chunk[0],
+            *chunk.get(1).unwrap_or(&0),
+            *chunk.get(2).unwrap_or(&0),
+        ];
+        let n = (u32::from(b[0]) << 16) | (u32::from(b[1]) << 8) | u32::from(b[2]);
+        for i in 0..4 {
+            if i <= chunk.len() {
+                out.push(B64[((n >> (18 - 6 * i)) & 63) as usize] as char);
+            } else {
+                out.push('=');
+            }
+        }
+    }
+    out
+}
+
+/// Process creation flags for the helper: a hidden console
+/// (`CREATE_NO_WINDOW`) in its own process group, and, when the app runs in a
+/// job object that allows it, outside that job so it outlives the app.
+///
+/// Not `DETACHED_PROCESS`: Windows PowerShell started without a console
+/// exits without running its script. That was the bug that stopped updates
+/// from installing in 0.2.0 (found on 2026-11-28).
+pub fn helper_flags(breakaway: bool) -> u32 {
+    const CREATE_NEW_PROCESS_GROUP: u32 = 0x0000_0200;
+    const CREATE_BREAKAWAY_FROM_JOB: u32 = 0x0100_0000;
     const CREATE_NO_WINDOW: u32 = 0x0800_0000;
-    std::process::Command::new("powershell.exe")
-        .args([
-            "-NoProfile",
-            "-NonInteractive",
-            "-ExecutionPolicy",
-            "Bypass",
-            "-Command",
-            HELPER_SCRIPT,
-        ])
-        .env("OPENPEDAL_PID", std::process::id().to_string())
-        .env("OPENPEDAL_MSI", msi)
-        .env("OPENPEDAL_APP", app)
-        .creation_flags(DETACHED_PROCESS | CREATE_NO_WINDOW)
-        .spawn()
+    let base = CREATE_NO_WINDOW | CREATE_NEW_PROCESS_GROUP;
+    if breakaway {
+        base | CREATE_BREAKAWAY_FROM_JOB
+    } else {
+        base
+    }
+}
+
+/// Starts the detached update helper; logs go to `log_dir`
+/// (`update-helper.log`, `update-msi.log`). The caller must then quit the
+/// app.
+pub fn launch_installer(msi: &Path, app: &Path, log_dir: &Path) -> Result<(), WindowsError> {
+    use std::os::windows::process::CommandExt as _;
+    let _ = std::fs::create_dir_all(log_dir);
+    let spawn = |flags: u32| {
+        std::process::Command::new("powershell.exe")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-EncodedCommand",
+                &encode_command(HELPER_SCRIPT),
+            ])
+            .env("OPENPEDAL_PID", std::process::id().to_string())
+            .env("OPENPEDAL_MSI", msi)
+            .env("OPENPEDAL_APP", app)
+            .env("OPENPEDAL_LOG", log_dir.join("update-helper.log"))
+            .env("OPENPEDAL_MSI_LOG", log_dir.join("update-msi.log"))
+            .creation_flags(flags)
+            .spawn()
+    };
+    // A job that forbids breakaway makes CreateProcess fail with access
+    // denied: then start the helper inside the job as a fallback.
+    spawn(helper_flags(true))
+        .or_else(|_| spawn(helper_flags(false)))
         .map(drop)
         .map_err(|source| WindowsError::Io {
             context: "starting the update helper".into(),
@@ -549,6 +609,81 @@ mod tests {
             download(&signed_m, d.path(), &f, &NoShell, &mut |_, _| {}),
             Err(UpdateError::Mismatch(_))
         ));
+    }
+
+    #[test]
+    fn helper_flags_keep_a_hidden_console() {
+        for b in [true, false] {
+            let f = helper_flags(b);
+            assert_eq!(
+                f & 0x08,
+                0,
+                "never DETACHED_PROCESS: PowerShell would not run"
+            );
+            assert_eq!(f & 0x0800_0000, 0x0800_0000, "no window");
+        }
+        assert_eq!(helper_flags(true) & 0x0100_0000, 0x0100_0000);
+        assert_eq!(helper_flags(false) & 0x0100_0000, 0);
+        assert!(HELPER_SCRIPT.contains("$env:OPENPEDAL_MSI_LOG"));
+        assert!(HELPER_SCRIPT.contains("Stop-Transcript"));
+    }
+
+    /// Regression test for the 0.2.0 bug: PowerShell started the way the
+    /// helper is started must actually run its script.
+    #[test]
+    fn powershell_runs_with_the_helper_flags() {
+        use std::os::windows::process::CommandExt as _;
+        let d = tempfile::tempdir().unwrap();
+        let out = d.path().join("ran.txt");
+        let script = "Set-Content -LiteralPath $env:OPENPEDAL_LOG -Value 'ran'";
+        let mut child = std::process::Command::new("powershell.exe")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-ExecutionPolicy",
+                "Bypass",
+                "-EncodedCommand",
+            ])
+            .arg(encode_command(script))
+            .env("OPENPEDAL_LOG", &out)
+            .creation_flags(helper_flags(false))
+            .spawn()
+            .unwrap();
+        assert!(child.wait().unwrap().success());
+        assert_eq!(std::fs::read_to_string(&out).unwrap().trim(), "ran");
+    }
+
+    #[test]
+    fn encoded_command_is_utf16le_base64() {
+        // "dir" -> the UTF-16LE bytes of dir -> ZABpAHIA
+        assert_eq!(encode_command("dir"), "ZABpAHIA");
+        assert_eq!(encode_command(""), "");
+        // Padding: one UTF-16 unit (2 bytes) -> 4 chars with one '='.
+        assert_eq!(encode_command("A"), "QQA=");
+    }
+
+    /// The real PowerShell must parse the helper script as it is passed.
+    #[test]
+    fn powershell_parses_the_helper_script() {
+        let quoted = HELPER_SCRIPT.replace('\'', "''");
+        let probe = format!(
+            "$ErrorActionPreference = 'Stop'; [void][ScriptBlock]::Create('{quoted}'); 'parsed'"
+        );
+        let out = std::process::Command::new("powershell.exe")
+            .args([
+                "-NoProfile",
+                "-NonInteractive",
+                "-EncodedCommand",
+                &encode_command(&probe),
+            ])
+            .output()
+            .expect("powershell runs");
+        let stdout = String::from_utf8_lossy(&out.stdout);
+        assert!(
+            out.status.success() && stdout.contains("parsed"),
+            "{stdout} {}",
+            String::from_utf8_lossy(&out.stderr)
+        );
     }
 
     #[test]
