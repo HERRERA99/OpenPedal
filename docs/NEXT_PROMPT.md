@@ -6,17 +6,7 @@ Copia y pega esto en una sesión nueva de Claude Code abierta en este repositori
 
 Continúa con OpenPedal (https://github.com/HERRERA99/OpenPedal, público). Lee `README.md`, `CHANGELOG.md` (0.2.0), `docs/release/releasing.md`, `docs/adr/0015-self-update-signed-manifest.md` y `docs/testing/manual-checklist.md`.
 
-Estado: versión **0.2.0** preparada en commits locales **sin push** (el usuario debe autorizar el push y la etiqueta). Está hecho:
-- asistente de primer arranque;
-- instalación de drivers con un clic;
-- T3PM real;
-- actualizador automático con manifiesto Ed25519;
-- workflow de publicación (`.github/workflows/release.yml`);
-- avisos de terceros;
-- atribución de Slint (`AboutSlint` en Ajustes → Acerca de);
-- CONTRIBUTING, SECURITY, CODE_OF_CONDUCT, plantillas y guía de usuario ES/EN.
-
-368 tests en verde y clippy limpio. "Comprobar ahora" está probado en la app: devuelve un 404 controlado porque aún no existe ninguna Release.
+Estado (2026-11-28): `main` está subida con la versión **0.2.0**. La CI de `main` está en verde tras la PR #1 (la comprobación de iconos ahora compara píxeles). La PR #2 (borrar "Iniciar con Windows" al desinstalar) está abierta: si ya está fusionada, sigue. Todavía no hay etiqueta `v0.2.0` ni Releases. No he podido crear el secreto: el entorno bloquea subir la clave privada, así que lo tiene que hacer el usuario.
 
 Clave de firma de actualizaciones: la pública está en `assets/update-public-key.txt` y la privada en `%USERPROFILE%\.openpedal\update-signing.key` (no la leas ni la imprimas).
 
@@ -27,7 +17,7 @@ Tareas, en este orden:
 3. Prueba real de actualización: instala el MSI 0.2.0, publica una 0.2.1 estable de prueba (las pre-releases no las ve el actualizador) y comprueba descargar → instalar → reiniciar desde la app.
 4. Pendiente con hardware: el embrague por vJoy (eje Y), una sesión real en un juego y el cierre a la bandeja con la salida virtual activa.
 5. Firma de código: solicita SignPath Foundation (`docs/release/code-signing.md`) y añade sus pasos en `release.yml` donde está marcado. Cuando las versiones vayan firmadas, pasa `--signer-cn` a `release manifest`.
-6. Al desinstalar, limpiar el valor `Run` (ADR-0012). Después, perfiles automáticos por juego (la siguiente funcionalidad propuesta).
+6. Pide al usuario la comprobación manual de "Iniciar con Windows" al desinstalar (`docs/testing/manual-checklist.md`). Después, perfiles automáticos por juego (la siguiente funcionalidad propuesta).
 
 Pruebas visuales: en la segunda pantalla ("LED MONITOR"). Con computer use, pide acceso a la ruta completa del exe, pulsa `super+shift+right` y usa `switch_display`. Usa `--data-dir` con una carpeta temporal.
 
