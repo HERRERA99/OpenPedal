@@ -47,13 +47,9 @@ export component Button inherits Rectangle {
     accessible-action-default => { root.clicked(); }
 
     FocusRing {
-
         x: -3px;
-
         y: -3px;
-
         width: parent.width + 6px;
-
         height: parent.height + 6px;
         visible-ring: fs.has-focus;
         radius: Theme.radius-sm;
@@ -326,20 +322,24 @@ export component SegmentedControl inherits Rectangle {
     border-color: Theme.border;
     accessible-role: tab-list;
 
+    // Explicit activation (click, accessibility action) always reports the
+    // choice, even for the segment already shown: the app uses it to
+    // confirm a choice, e.g. "Monitor only" while the virtual output is
+    // paused from the tray (review R009).
     function pick(i: int) {
-        if (!root.enabled || i < 0 || i >= root.model.length || i == root.current-index) { return; }
+        if (!root.enabled || i < 0 || i >= root.model.length) { return; }
         root.current-index = i;
         root.selected(i);
     }
+    // Keyboard movement only reports real changes (arrows at an end do not).
+    function move-to(i: int) {
+        if (i != root.current-index) { root.pick(i); }
+    }
 
     FocusRing {
-
         x: -3px;
-
         y: -3px;
-
         width: parent.width + 6px;
-
         height: parent.height + 6px;
         visible-ring: fs.has-focus;
         radius: Theme.radius-sm + 3px;
@@ -348,19 +348,23 @@ export component SegmentedControl inherits Rectangle {
         enabled: root.enabled;
         key-pressed(e) => {
             if (e.text == Key.RightArrow || e.text == Key.DownArrow) {
-                root.pick(root.current-index + 1);
+                root.move-to(root.current-index + 1);
                 return accept;
             }
             if (e.text == Key.LeftArrow || e.text == Key.UpArrow) {
-                root.pick(root.current-index - 1);
+                root.move-to(root.current-index - 1);
                 return accept;
             }
             if (e.text == Key.Home) {
-                root.pick(0);
+                root.move-to(0);
                 return accept;
             }
             if (e.text == Key.End) {
-                root.pick(root.model.length - 1);
+                root.move-to(root.model.length - 1);
+                return accept;
+            }
+            if (e.text == " " || e.text == Key.Return) {
+                root.pick(root.current-index);
                 return accept;
             }
             return reject;
@@ -608,9 +612,9 @@ export component Select inherits Rectangle {
                 width: parent.width - 10px;
                 height: parent.height - 10px;
                 content-height: root.model.length * root.row-step;
-                // Scroll so the highlighted row stays visible.
-                content-y: -max(0px, min((root.highlight - root.visible-rows + 1) * root.row-step,
-                    (root.model.length - root.visible-rows) * root.row-step));
+                // Scrolled imperatively by `popup-keys.reveal-highlight()`:
+                // Slint drops a binding on content-y as soon as the user
+                // scrolls with the wheel or drags (review R010).
                 for item[i] in root.model: Rectangle {
                     y: i * root.row-step;
                     height: root.row-height;
@@ -649,25 +653,43 @@ export component Select inherits Rectangle {
                 y: 5px + (parent.height - 10px) * (-list.content-y / list.content-height);
                 background: Theme.border-strong;
             }
-            FocusScope {
+            popup-keys := FocusScope {
                 width: 0px;
                 height: 0px;
-                init => { self.focus(); }
+                // Scroll the list just enough to show the highlighted row,
+                // starting from wherever the user left it.
+                function reveal-highlight() {
+                    let top = root.highlight * root.row-step;
+                    let bottom = top + root.row-height;
+                    if (top < -list.content-y) {
+                        list.content-y = -top;
+                    } else if (bottom > -list.content-y + list.height) {
+                        list.content-y = -(bottom - list.height);
+                    }
+                }
+                function highlight-row(i: int) {
+                    root.highlight = clamp(i, 0, root.model.length - 1);
+                    self.reveal-highlight();
+                }
+                init => {
+                    self.focus();
+                    self.reveal-highlight();
+                }
                 key-pressed(e) => {
                     if (e.text == Key.DownArrow) {
-                        root.highlight = min(root.model.length - 1, root.highlight + 1);
+                        self.highlight-row(root.highlight + 1);
                         return accept;
                     }
                     if (e.text == Key.UpArrow) {
-                        root.highlight = max(0, root.highlight - 1);
+                        self.highlight-row(root.highlight - 1);
                         return accept;
                     }
                     if (e.text == Key.Home) {
-                        root.highlight = 0;
+                        self.highlight-row(0);
                         return accept;
                     }
                     if (e.text == Key.End) {
-                        root.highlight = root.model.length - 1;
+                        self.highlight-row(root.model.length - 1);
                         return accept;
                     }
                     if (e.text == Key.Return || e.text == " ") {

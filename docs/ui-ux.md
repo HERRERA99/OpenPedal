@@ -1,29 +1,73 @@
 # UI / UX Design
 
-## Design language
+## Design language (v0.3.0)
 
-- **Dark theme by default**, with a light theme and an option to follow the
-  system setting. One accent color (default electric teal) plus semantic
-  colors: throttle = green, brake = red, clutch = blue. These are used
-  consistently in every chart.
-- Large, readable live bars and numeric readouts, visible from a sitting race
-  position.
-- Rounded cards, generous spacing, subtle animations at 60 fps, kept under
-  150 ms.
-- Fully usable with the keyboard. Every control has an accessible label.
-- All copy goes through `@tr()` and is available in English and Spanish from
-  v1.
+![Pedal editor](images/02-editor.png)
+
+- **Racing red is the brand colour.** It marks the primary action on each
+  screen, the active navigation item, selections, focus rings and progress.
+  Pedals keep their own colours everywhere: throttle green `#22C55E`, brake
+  red `#FF3B3B`, clutch blue `#3B82F6`.
+- **Dark theme by default**, with a light theme and *follow Windows*. Each
+  colour is a token with a dark and a light value, so both themes stay
+  consistent.
+- **Premium, quiet surfaces:** a near-black background, layered card
+  surfaces with thin borders, 6/10/14 px radii, a 4 px spacing scale, Segoe
+  UI Variable, and short 120 to 180 ms transitions.
+- **Large, stable live readouts.** Every pedal meter has a fixed width, so
+  the bars never shift while a pedal is pressed (a 0.2.x bug). A headless
+  test checks the meters' size and position for any mix of values
+  (`crates/openpedal-app/src/ui_tests.rs`).
+- **Usable with the keyboard.** Tab reaches every control and focus is
+  visible. Sliders, toggles, the segmented control and drop-downs respond to
+  the arrow keys, Home/End, Enter/Space and Escape. Every interactive target
+  is at least 32 px high, and every control has an accessible label.
+- **Own controls instead of std-widgets.** The Fluent widgets take the
+  Windows accent colour, so OpenPedal draws its own Button, Toggle, Slider,
+  SegmentedControl, Chip, TextField and Select in the brand palette.
+  `ScrollView` and `AboutSlint` still come from std-widgets.
+- Icons are original 24 px line SVGs with a 1.75 px stroke, tinted at
+  runtime (`assets/ui-icons/`). There is one illustration for the empty
+  state (`assets/ui-illustrations/`).
+- All copy goes through `@tr()` and is available in English and Spanish.
+
+## UI architecture (scalable by design)
+
+```
+crates/openpedal-app/ui/
+├─ tokens/      theme.slint (colours, spacing, type, motion), icons.slint
+├─ components/  basics · controls · feedback · layout · pedals
+├─ pages/       hub · editor · profiles · setup · settings · dialogs
+├─ state.slint  one global per feature (HubState, EditorState, …)
+└─ app.slint    shell: NavRail + pages + modals + toast
+```
+
+- Pages read and write their **feature global** directly. `AppWindow`
+  keeps the historical property names as two-way aliases, so the Rust
+  controller keeps calling `ui.set_*()`. Callbacks are registered on the
+  exported globals: `ui.global::<EditorState>().on_save(...)`.
+- **Adding a feature:** add a global in `state.slint`, a page in `pages/`,
+  a `NavEntry` in the rail's model (icon and label) and one
+  `if ShellState.page == …` line in `app.slint`. No existing page changes.
+- Meters, pedal tabs and calibration rows are generated from the axis
+  models, so pedal sets with any number of axes work.
+- Translations: the msgctxt is the enclosing component.
+  `tools/check_translations.py` scans `ui/` recursively, and when a string
+  moves to another component, `--update` carries its translation over by
+  msgid.
 
 ## Information architecture
 
 ```
-┌ Sidebar ──────────┐┌ Main area ──────────────────────────────────────┐
-│ ● Devices         ││                                                 │
-│   T3PM  (running) ││   Device Hub  /  Pedal Editor  /  Setup / ...   │
-│ ● Profiles        ││                                                 │
-│ ● Setup & drivers ││                                                 │
-│ ● Settings        ││                                                 │
-└───────────────────┘└─────────────────────────────────────────────────┘
+┌ Navigation rail ──┐┌ Page ──────────────────────────────────────────┐
+│ ▣ OpenPedal v…    ││ Title                      [primary actions]   │
+│ ▌Devices          ││ subtitle                                       │
+│  Pedal editor     ││ ┌ Panel ─────────┐ ┌ Panel ─────────────────┐  │
+│  Profiles         ││ │ icon · title    │ │ …                      │  │
+│  Setup & drivers  ││ └─────────────────┘ └────────────────────────┘  │
+│  Settings         ││ (editor) sticky bar: status · Undo Redo Save   │
+│ [Simulation mode] ││                                                │
+└───────────────────┘└────────────────────────────────────────────────┘
 ```
 
 ### 1. Device Hub (home)
