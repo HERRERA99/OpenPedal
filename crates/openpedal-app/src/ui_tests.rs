@@ -87,13 +87,6 @@ fn press(ui: &AppWindow, key: slint::platform::Key) {
     w.dispatch_event(slint::platform::WindowEvent::KeyReleased { text });
 }
 
-/// Vertical position of the row label `name`, if it is shown.
-fn row_y(ui: &AppWindow, name: &str) -> Option<f32> {
-    ElementHandle::find_by_accessible_label(ui, name)
-        .next()
-        .map(|e| e.absolute_position().y)
-}
-
 /// The profile drop-down with many profiles (reviews R006, R007, R010):
 /// the popup is bounded, works from the keyboard, and keeps the highlighted
 /// row visible even after the list was scrolled with the mouse wheel.
