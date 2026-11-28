@@ -1,4 +1,5 @@
 // Modal flows: first-run setup wizard and calibration.
+import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../tokens/theme.slint";
 import { Icons } from "../tokens/icons.slint";
 import { Body, Muted, Icon, LevelBar, StatusPill } from "../components/basics.slint";
@@ -46,115 +47,123 @@ export component WizardDialog inherits Modal {
         }
     }
 
-    // 0. welcome
-    if WizardState.wizard-step == 0: VerticalLayout {
-        vertical-stretch: 0;
-        spacing: Theme.space-3;
-        Body { text: @tr("OpenPedal lets you calibrate your pedals and shape their response, and makes games see the result."); }
-        Body { text: @tr("In four short steps we will: find your pedals, install the two drivers games need (vJoy and HidHide), calibrate, and turn the output on."); }
-        Muted { text: @tr("You can skip any step and come back later from Settings."); }
-    }
-
-    // 1. pedals
-    if WizardState.wizard-step == 1: VerticalLayout {
-        vertical-stretch: 0;
-        spacing: Theme.space-3;
-        if !WizardState.wizard-device-found: VerticalLayout {
-            spacing: Theme.space-2;
-            Body { text: @tr("Waiting for your pedals… Plug them in (for the T3PM, through the T.RJ12 USB adapter)."); }
-            Muted { text: @tr("Supported pedals appear here automatically."); }
-        }
-        if WizardState.wizard-device-found: VerticalLayout {
-            spacing: Theme.space-3;
-            DoneLine { text: @tr("Found: {}", WizardState.wizard-device-name); }
-            Muted { text: @tr("Press each pedal: its bar should move."); }
-            for a in WizardState.wizard-axes: MeterRow { axis: a; }
-        }
-    }
-
-    // 2. drivers
-    if WizardState.wizard-step == 2: VerticalLayout {
-        vertical-stretch: 0;
-        spacing: Theme.space-3;
-        Body { text: @tr("Games read a virtual joystick (vJoy) with your tuned pedals, while HidHide hides the physical ones so they are not read twice."); }
-        for row in [
-            { name: "vJoy", status: SetupState.vjoy-status, ok: SetupState.vjoy-ok, which: 0 },
-            { name: "HidHide", status: SetupState.hidhide-status, ok: SetupState.hidhide-ok, which: 1 },
-        ]: HorizontalLayout {
-            spacing: Theme.space-3;
-            height: 40px;
-            Text {
-                text: row.name;
-                color: Theme.text;
-                font-size: Theme.font-body;
-                font-weight: 600;
-                width: 90px;
-                vertical-alignment: center;
+    // Variable-length content scrolls; the footer stays in view
+    // (inspection R015: devices may have many axes).
+    ScrollView {
+        vertical-stretch: 1;
+        VerticalLayout {
+            alignment: start;
+            spacing: Theme.space-4;
+            // 0. welcome
+            if WizardState.wizard-step == 0: VerticalLayout {
+                vertical-stretch: 0;
+                spacing: Theme.space-3;
+                Body { text: @tr("OpenPedal lets you calibrate your pedals and shape their response, and makes games see the result."); }
+                Body { text: @tr("In four short steps we will: find your pedals, install the two drivers games need (vJoy and HidHide), calibrate, and turn the output on."); }
+                Muted { text: @tr("You can skip any step and come back later from Settings."); }
             }
-            VerticalLayout {
-                alignment: center;
-                horizontal-stretch: 1;
-                HorizontalLayout {
-                    alignment: start;
-                    StatusPill {
-                        text: row.status;
-                        tone: row.ok ? Theme.success : Theme.danger;
-                    }
+
+            // 1. pedals
+            if WizardState.wizard-step == 1: VerticalLayout {
+                vertical-stretch: 0;
+                spacing: Theme.space-3;
+                if !WizardState.wizard-device-found: VerticalLayout {
+                    spacing: Theme.space-2;
+                    Body { text: @tr("Waiting for your pedals… Plug them in (for the T3PM, through the T.RJ12 USB adapter)."); }
+                    Muted { text: @tr("Supported pedals appear here automatically."); }
+                }
+                if WizardState.wizard-device-found: VerticalLayout {
+                    spacing: Theme.space-3;
+                    DoneLine { text: @tr("Found: {}", WizardState.wizard-device-name); }
+                    Muted { text: @tr("Press each pedal: its bar should move."); }
+                    for a in WizardState.wizard-axes: MeterRow { axis: a; }
                 }
             }
-            if !row.ok: Button {
-                text: @tr("Install…");
-                kind: "primary";
-                enabled: !SetupState.install-busy;
-                clicked => { SetupState.install-driver(row.which); }
-            }
-        }
-        if SetupState.install-busy: InstallProgress { }
-        Muted { text: @tr("Without them OpenPedal still works in “Monitor only” mode: you see and tune the pedals, but games read them unprocessed."); }
-    }
 
-    // 3. calibration
-    if WizardState.wizard-step == 3: VerticalLayout {
-        vertical-stretch: 0;
-        spacing: Theme.space-3;
-        Body { text: @tr("Calibration measures the real travel of each pedal, so 0 % and 100 % match your feet. It takes about 20 seconds."); }
-        HorizontalLayout {
-            alignment: start;
-            Button {
-                text: @tr("Calibrate now");
-                kind: WizardState.wizard-calibrated ? "secondary" : "primary";
-                icon: Icons.calibrate;
-                has-icon: true;
-                enabled: WizardState.wizard-device-found;
-                clicked => { WizardState.wizard-calibrate(); }
+            // 2. drivers
+            if WizardState.wizard-step == 2: VerticalLayout {
+                vertical-stretch: 0;
+                spacing: Theme.space-3;
+                Body { text: @tr("Games read a virtual joystick (vJoy) with your tuned pedals, while HidHide hides the physical ones so they are not read twice."); }
+                for row in [
+                    { name: "vJoy", status: SetupState.vjoy-status, ok: SetupState.vjoy-ok, which: 0 },
+                    { name: "HidHide", status: SetupState.hidhide-status, ok: SetupState.hidhide-ok, which: 1 },
+                ]: HorizontalLayout {
+                    spacing: Theme.space-3;
+                    height: 40px;
+                    Text {
+                        text: row.name;
+                        color: Theme.text;
+                        font-size: Theme.font-body;
+                        font-weight: 600;
+                        width: 90px;
+                        vertical-alignment: center;
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        horizontal-stretch: 1;
+                        HorizontalLayout {
+                            alignment: start;
+                            StatusPill {
+                                text: row.status;
+                                tone: row.ok ? Theme.success : Theme.danger;
+                            }
+                        }
+                    }
+                    if !row.ok: Button {
+                        text: @tr("Install…");
+                        kind: "primary";
+                        enabled: !SetupState.install-busy;
+                        clicked => { SetupState.install-driver(row.which); }
+                    }
+                }
+                if SetupState.install-busy: InstallProgress { }
+                Muted { text: @tr("Without them OpenPedal still works in “Monitor only” mode: you see and tune the pedals, but games read them unprocessed."); }
             }
-        }
-        if WizardState.wizard-calibrated: DoneLine { text: @tr("Calibration saved."); }
-        if !WizardState.wizard-device-found: Muted { text: @tr("Connect your pedals to calibrate them."); }
-    }
 
-    // 4. output
-    if WizardState.wizard-step == 4: VerticalLayout {
-        vertical-stretch: 0;
-        spacing: Theme.space-3;
-        if WizardState.wizard-drivers-ready: VerticalLayout {
-            spacing: Theme.space-3;
-            Body { text: @tr("Everything is ready. Turn on the virtual output so games see your tuned pedals."); }
-            Toggle {
-                text: @tr("Use the virtual output");
-                checked <=> WizardState.wizard-use-virtual;
+            // 3. calibration
+            if WizardState.wizard-step == 3: VerticalLayout {
+                vertical-stretch: 0;
+                spacing: Theme.space-3;
+                Body { text: @tr("Calibration measures the real travel of each pedal, so 0 % and 100 % match your feet. It takes about 20 seconds."); }
+                HorizontalLayout {
+                    alignment: start;
+                    Button {
+                        text: @tr("Calibrate now");
+                        kind: WizardState.wizard-calibrated ? "secondary" : "primary";
+                        icon: Icons.calibrate;
+                        has-icon: true;
+                        enabled: WizardState.wizard-device-found;
+                        clicked => { WizardState.wizard-calibrate(); }
+                    }
+                }
+                if WizardState.wizard-calibrated: DoneLine { text: @tr("Calibration saved."); }
+                if !WizardState.wizard-device-found: Muted { text: @tr("Connect your pedals to calibrate them."); }
             }
-            Muted { text: @tr("In the game, assign the axes of “vJoy Device”, not of the pedals."); }
-        }
-        if !WizardState.wizard-drivers-ready: Body { text: @tr("OpenPedal will start in “Monitor only” mode. Install the drivers from “Setup & drivers” whenever you want games to see your tuned pedals."); }
-        Toggle {
-            text: @tr("Check for updates automatically");
-            checked <=> UpdateState.check-updates;
-            toggled(on) => { UpdateState.set-check-updates(on); }
+
+            // 4. output
+            if WizardState.wizard-step == 4: VerticalLayout {
+                vertical-stretch: 0;
+                spacing: Theme.space-3;
+                if WizardState.wizard-drivers-ready: VerticalLayout {
+                    spacing: Theme.space-3;
+                    Body { text: @tr("Everything is ready. Turn on the virtual output so games see your tuned pedals."); }
+                    Toggle {
+                        text: @tr("Use the virtual output");
+                        checked <=> WizardState.wizard-use-virtual;
+                    }
+                    Muted { text: @tr("In the game, assign the axes of “vJoy Device”, not of the pedals."); }
+                }
+                if !WizardState.wizard-drivers-ready: Body { text: @tr("OpenPedal will start in “Monitor only” mode. Install the drivers from “Setup & drivers” whenever you want games to see your tuned pedals."); }
+                Toggle {
+                    text: @tr("Check for updates automatically");
+                    checked <=> UpdateState.check-updates;
+                    toggled(on) => { UpdateState.set-check-updates(on); }
+                }
+            }
+
         }
     }
-
-    Rectangle { vertical-stretch: 1; }
     HorizontalLayout {
         spacing: Theme.space-2;
         Button {
@@ -184,31 +193,39 @@ export component CalibrationDialog inherits Modal {
     panel-width: 540px;
     panel-height: 440px;
 
-    if CalibState.calib-step == 0: Body { text: @tr("Press each pedal all the way down and release it, slowly, three times. The bars fill as enough travel is detected."); }
-    if CalibState.calib-step == 1: Body { text: @tr("Calibration measured. Where do you want to save it?"); }
-    for r in CalibState.calib-rows: VerticalLayout {
-        vertical-stretch: 0;
-        spacing: 6px;
-        HorizontalLayout {
-            Text {
-                text: r.name;
-                color: r.color;
-                font-size: Theme.font-small;
-                font-weight: 600;
-                horizontal-stretch: 1;
+    // Variable-length content scrolls; the footer stays in view
+    // (inspection R015: devices may have many axes).
+    ScrollView {
+        vertical-stretch: 1;
+        VerticalLayout {
+            alignment: start;
+            spacing: Theme.space-4;
+            if CalibState.calib-step == 0: Body { text: @tr("Press each pedal all the way down and release it, slowly, three times. The bars fill as enough travel is detected."); }
+            if CalibState.calib-step == 1: Body { text: @tr("Calibration measured. Where do you want to save it?"); }
+            for r in CalibState.calib-rows: VerticalLayout {
+                vertical-stretch: 0;
+                spacing: 6px;
+                HorizontalLayout {
+                    Text {
+                        text: r.name;
+                        color: r.color;
+                        font-size: Theme.font-small;
+                        font-weight: 600;
+                        horizontal-stretch: 1;
+                    }
+                    Text {
+                        text: r.range;
+                        color: r.ok ? Theme.text : Theme.text-3;
+                        font-size: Theme.font-small;
+                    }
+                }
+                LevelBar {
+                    value: r.progress;
+                    fill: r.ok ? r.color : Theme.text-3;
+                }
             }
-            Text {
-                text: r.range;
-                color: r.ok ? Theme.text : Theme.text-3;
-                font-size: Theme.font-small;
-            }
-        }
-        LevelBar {
-            value: r.progress;
-            fill: r.ok ? r.color : Theme.text-3;
         }
     }
-    Rectangle { vertical-stretch: 1; }
     if CalibState.calib-step == 0: HorizontalLayout {
         spacing: Theme.space-2;
         alignment: end;

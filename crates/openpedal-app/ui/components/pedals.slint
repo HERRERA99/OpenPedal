@@ -261,13 +261,45 @@ export component AxisTabs inherits Rectangle {
     in property <[AxisLive]> axes;
     in-out property <int> current;
     callback selected(int);
-    height: Theme.control-height;
+    // 32px hit area per tab inside the 3px padding (inspection R016).
+    height: Theme.control-height-sm + 6px;
     min-width: row.preferred-width;
     border-radius: Theme.radius-sm + 3px;
     background: Theme.surface-2;
-    border-width: 1px;
-    border-color: Theme.border;
+    border-width: fs.has-focus ? 2px : 1px;
+    border-color: fs.has-focus ? Theme.focus : Theme.border;
+    forward-focus: fs;
     accessible-role: tab-list;
+
+    function pick(i: int) {
+        if (i < 0 || i >= root.axes.length) { return; }
+        root.current = i;
+        root.selected(i);
+    }
+
+    // Keyboard (inspection R013): Tab focuses the tabs, Left/Right move
+    // between pedals, Home/End jump to the ends.
+    fs := FocusScope {
+        key-pressed(e) => {
+            if (e.text == Key.RightArrow) {
+                if (root.current + 1 < root.axes.length) { root.pick(root.current + 1); }
+                return accept;
+            }
+            if (e.text == Key.LeftArrow) {
+                if (root.current > 0) { root.pick(root.current - 1); }
+                return accept;
+            }
+            if (e.text == Key.Home) {
+                root.pick(0);
+                return accept;
+            }
+            if (e.text == Key.End) {
+                root.pick(root.axes.length - 1);
+                return accept;
+            }
+            return reject;
+        }
+    }
     row := HorizontalLayout {
         padding: 3px;
         spacing: 3px;
@@ -281,6 +313,8 @@ export component AxisTabs inherits Rectangle {
             animate background { duration: Theme.motion-fast; }
             accessible-role: tab;
             accessible-label: a.name;
+            accessible-item-selected: i == root.current;
+            accessible-action-default => { root.pick(i); }
             seg := HorizontalLayout {
                 alignment: center;
                 spacing: 7px;
@@ -304,8 +338,8 @@ export component AxisTabs inherits Rectangle {
             ta := TouchArea {
                 mouse-cursor: pointer;
                 clicked => {
-                    root.current = i;
-                    root.selected(i);
+                    fs.focus();
+                    root.pick(i);
                 }
             }
         }

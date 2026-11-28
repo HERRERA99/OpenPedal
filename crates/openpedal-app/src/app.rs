@@ -864,6 +864,12 @@ impl State {
 
     /// Starts the calibration dialog for the selected pedal set.
     fn start_calibration(&mut self) {
+        // A second start (e.g. a key reaching the button behind the dialog)
+        // must not replace the running session and lose its measurements
+        // (inspection R012).
+        if self.calib.is_some() {
+            return;
+        }
         if self.selected.is_none()
             && let Some(c) = self.hub_model.row_data(0)
         {

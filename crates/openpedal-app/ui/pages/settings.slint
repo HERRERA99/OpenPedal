@@ -31,6 +31,7 @@ export component SettingsPage inherits Rectangle {
                             Select {
                                 width: 220px;
                                 model: [@tr("System"), "English", "Español"];
+                                label: @tr("Language");
                                 current-index <=> PrefsState.lang-index;
                                 selected(i) => { PrefsState.set-language(i); }
                             }
@@ -40,6 +41,7 @@ export component SettingsPage inherits Rectangle {
                             Select {
                                 width: 220px;
                                 model: [@tr("Dark"), @tr("Light"), @tr("System")];
+                                label: @tr("Theme");
                                 current-index <=> PrefsState.theme-index;
                                 selected(i) => { PrefsState.set-theme(i); }
                             }

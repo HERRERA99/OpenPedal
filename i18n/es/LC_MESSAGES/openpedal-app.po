@@ -175,12 +175,20 @@ msgid "Processing latency: {}"
 msgstr "Latencia de procesado: {}"
 
 msgctxt "EditorPage"
+msgid "Profile"
+msgstr "Perfil"
+
+msgctxt "EditorPage"
 msgid "Monitor only"
 msgstr "Solo monitorizar"
 
 msgctxt "EditorPage"
 msgid "Virtual device"
 msgstr "Dispositivo virtual"
+
+msgctxt "EditorPage"
+msgid "Output mode"
+msgstr "Modo de salida"
 
 msgctxt "EditorPage"
 msgid "This device definition has not been verified on real hardware yet."
@@ -263,8 +271,16 @@ msgid "Minimum"
 msgstr "Mínimo"
 
 msgctxt "EditorPage"
+msgid "Minimum output"
+msgstr "Salida mínima"
+
+msgctxt "EditorPage"
 msgid "Maximum"
 msgstr "Máximo"
+
+msgctxt "EditorPage"
+msgid "Maximum output"
+msgstr "Salida máxima"
 
 msgctxt "EditorPage"
 msgid "Smoothing"

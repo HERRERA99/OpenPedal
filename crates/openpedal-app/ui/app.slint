@@ -137,7 +137,13 @@ export component AppWindow inherits Window {
     changed theme-index => { root.apply-theme(); }
     changed system-dark => { root.apply-theme(); }
 
+    // While a dialog is open the shell behind it is hidden: hidden elements
+    // cannot take keyboard focus, so Tab stays inside the dialog
+    // (inspection R012). The dialog's scrim covers the window anyway.
+    property <bool> dialog-open: WizardState.wizard-open || CalibState.calib-open;
+
     HorizontalLayout {
+        visible: !root.dialog-open;
         NavRail {
             items: [
                 { id: Pages.devices, label: @tr("Devices"), icon: Icons.home },
@@ -175,7 +181,11 @@ export component AppWindow inherits Window {
 
     // Dialogs cover the whole window, rail included. The wizard is drawn
     // under the calibration dialog, which it can open.
-    if WizardState.wizard-open: WizardDialog { }
+    // The calibration dialog can open from the wizard: the wizard is then
+    // hidden too, for the same reason.
+    if WizardState.wizard-open: WizardDialog {
+        visible: !CalibState.calib-open;
+    }
     if CalibState.calib-open: CalibrationDialog { }
     if ShellState.toast != "": Toast {
         x: root.width - self.width - 24px;

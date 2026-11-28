@@ -53,11 +53,13 @@ export component EditorPage inherits Rectangle {
                     Select {
                         width: 200px;
                         model: EditorState.profile-names;
+                        label: @tr("Profile");
                         current-index <=> EditorState.profile-index;
                         selected(i) => { EditorState.select-profile(i); }
                     }
                     SegmentedControl {
                         model: [@tr("Monitor only"), @tr("Virtual device")];
+                        label: @tr("Output mode");
                         current-index <=> EditorState.backend-index;
                         selected(i) => { EditorState.set-backend(i); }
                     }
@@ -174,6 +176,7 @@ export component EditorPage inherits Rectangle {
                             Slider {
                                 minimum: 0.2;
                                 maximum: 4.0;
+                                label: @tr("Gamma");
                                 value <=> EditorState.gamma;
                                 changed(v) => { EditorState.set-gamma(v); }
                             }
@@ -193,6 +196,7 @@ export component EditorPage inherits Rectangle {
                             Slider {
                                 minimum: 0;
                                 maximum: 0.4;
+                                label: @tr("Dead zone at rest");
                                 value <=> EditorState.dz-lower;
                                 changed(v) => { EditorState.set-dz-lower(v); }
                             }
@@ -206,6 +210,7 @@ export component EditorPage inherits Rectangle {
                             Slider {
                                 minimum: 0;
                                 maximum: 0.4;
+                                label: @tr("Dead zone at full press");
                                 value <=> EditorState.dz-upper;
                                 changed(v) => { EditorState.set-dz-upper(v); }
                             }
@@ -221,6 +226,7 @@ export component EditorPage inherits Rectangle {
                             Slider {
                                 minimum: 0;
                                 maximum: 0.5;
+                                label: @tr("Minimum output");
                                 value <=> EditorState.out-min;
                                 changed(v) => { EditorState.set-out-min(v); }
                             }
@@ -228,6 +234,7 @@ export component EditorPage inherits Rectangle {
                             Slider {
                                 minimum: 0.5;
                                 maximum: 1;
+                                label: @tr("Maximum output");
                                 value <=> EditorState.out-max;
                                 changed(v) => { EditorState.set-out-max(v); }
                             }
@@ -242,6 +249,7 @@ export component EditorPage inherits Rectangle {
                             Slider {
                                 minimum: 0;
                                 maximum: 0.95;
+                                label: @tr("Smoothing");
                                 value <=> EditorState.smoothing;
                                 changed(v) => { EditorState.set-smoothing(v); }
                             }

@@ -22,6 +22,12 @@
   visible. Sliders, toggles, the segmented control and drop-downs respond to
   the arrow keys, Home/End, Enter/Space and Escape. Every interactive target
   is at least 32 px high, and every control has an accessible label.
+  Sliders and drop-downs expose the increment, decrement, set-value and
+  expand actions to assistive technology.
+- **Dialogs are modal for the keyboard too.** When the wizard or the
+  calibration dialog opens it takes focus, and the window behind it is
+  hidden, so Tab cycles inside the dialog. Long content scrolls while the
+  footer buttons stay in view.
 - **Own controls instead of std-widgets.** The Fluent widgets take the
   Windows accent colour, so OpenPedal draws its own Button, Toggle, Slider,
   SegmentedControl, Chip, TextField and Select in the brand palette.

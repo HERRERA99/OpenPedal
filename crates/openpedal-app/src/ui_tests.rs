@@ -179,3 +179,182 @@ fn clicking_the_shown_output_mode_still_reports_it() {
     assert_eq!(chosen.get(), 0);
     assert_eq!(ui.get_backend_index(), 0);
 }
+
+/// Editor window with `n` pedals, sized like the smallest supported window.
+fn small_editor(n: usize) -> AppWindow {
+    let ui = AppWindow::new().expect("AppWindow");
+    ui.window().set_size(slint::LogicalSize::new(1024.0, 680.0));
+    ui.set_page(1);
+    ui.set_has_device(true);
+    let axes: Vec<AxisLive> = (0..n)
+        .map(|i| axis(&format!("Axis {i}"), 0x00E1_0600, 0.5))
+        .collect();
+    ui.set_editor_axes(ModelRc::from(std::rc::Rc::new(VecModel::from(
+        axes.clone(),
+    ))));
+    ui.set_wizard_axes(ModelRc::from(std::rc::Rc::new(VecModel::from(axes))));
+    ui
+}
+
+/// Lowest bottom edge of every `Button` that is shown.
+fn lowest_button(ui: &AppWindow) -> f32 {
+    ElementHandle::find_by_element_type_name(ui, "Button")
+        .filter(|b| b.computed_opacity() > 0.0 && b.size().height > 0.0)
+        .map(|b| b.absolute_position().y + b.size().height)
+        .fold(0.0, f32::max)
+}
+
+/// Dialogs keep their footer buttons on screen with many axes at the
+/// minimum window size (inspection R015).
+#[test]
+fn dialogs_scroll_instead_of_overflowing() {
+    i_slint_backend_testing::init_no_event_loop();
+    let ui = small_editor(12);
+    let rows: Vec<crate::CalibRow> = (0..12)
+        .map(|i| crate::CalibRow {
+            name: format!("Axis {i}").into(),
+            color: slint::Color::from_rgb_u8(225, 6, 0),
+            progress: 0.5,
+            range: "0 – 65535".into(),
+            ok: false,
+        })
+        .collect();
+    ui.set_calib_rows(ModelRc::from(std::rc::Rc::new(VecModel::from(rows))));
+    ui.set_calib_open(true);
+    assert!(
+        lowest_button(&ui) <= 680.0,
+        "calibration footer: {}",
+        lowest_button(&ui)
+    );
+    ui.set_calib_open(false);
+
+    ui.set_wizard_open(true);
+    ui.set_wizard_step(1);
+    ui.set_wizard_device_found(true);
+    assert!(
+        lowest_button(&ui) <= 680.0,
+        "wizard footer: {}",
+        lowest_button(&ui)
+    );
+}
+
+/// An open dialog takes keyboard focus: Enter no longer reaches the
+/// Calibrate button that opened it (inspection R012).
+#[test]
+fn dialog_takes_focus_from_its_opener() {
+    use slint::platform::Key;
+    i_slint_backend_testing::init_no_event_loop();
+    let ui = small_editor(3);
+    // Tall enough for the Calibrate button to be on screen.
+    ui.window()
+        .set_size(slint::LogicalSize::new(1280.0, 1000.0));
+    let starts = std::rc::Rc::new(std::cell::Cell::new(0));
+    let s = starts.clone();
+    let weak = ui.as_weak();
+    ui.global::<crate::CalibState>().on_calib_start(move || {
+        s.set(s.get() + 1);
+        if let Some(ui) = weak.upgrade() {
+            ui.set_calib_open(true);
+        }
+    });
+    // The Calibrate button is the only Button with the calibrate icon in
+    // the live panel; find it as the one whose click starts calibration.
+    let calibrate = ElementHandle::find_by_element_type_name(&ui, "Button")
+        .find(|b| {
+            let before = starts.get();
+            b.mock_single_click(slint::platform::PointerEventButton::Left);
+            let hit = starts.get() > before;
+            if !hit {
+                ui.set_calib_open(false);
+            }
+            hit
+        })
+        .expect("Calibrate button");
+    let _ = calibrate;
+    assert_eq!(starts.get(), 1);
+    assert!(ui.get_calib_open());
+    press(&ui, Key::Return);
+    press(&ui, Key::Space);
+    assert_eq!(starts.get(), 1, "Enter/Space must not restart calibration");
+}
+
+/// Navigation rail and pedal tabs work from the keyboard (inspection R013).
+#[test]
+fn navigation_and_pedal_tabs_use_the_keyboard() {
+    use slint::platform::Key;
+    i_slint_backend_testing::init_no_event_loop();
+    let ui = small_editor(3);
+    ui.set_page(0);
+    let first = ElementHandle::find_by_element_type_name(&ui, "NavItem")
+        .next()
+        .expect("nav item");
+    first.mock_single_click(slint::platform::PointerEventButton::Left);
+    assert_eq!(ui.get_page(), 0);
+    press(&ui, Key::Tab);
+    press(&ui, Key::Return);
+    assert_eq!(ui.get_page(), 1, "Tab + Enter opens the next destination");
+
+    let axis = std::rc::Rc::new(std::cell::Cell::new(-1));
+    let a = axis.clone();
+    ui.global::<crate::EditorState>()
+        .on_select_axis(move |i| a.set(i));
+    let tab = ElementHandle::find_by_element_type_name(&ui, "AxisTabs")
+        .next()
+        .expect("pedal tabs")
+        .query_descendants()
+        .match_accessible_role(i_slint_backend_testing::AccessibleRole::Tab)
+        .find_first()
+        .expect("first pedal tab");
+    tab.mock_single_click(slint::platform::PointerEventButton::Left);
+    assert_eq!(axis.get(), 0);
+    press(&ui, Key::RightArrow);
+    assert_eq!(axis.get(), 1, "Right selects the next pedal");
+}
+
+/// Slider and Select expose the actions assistive technology needs
+/// (inspection R014), and segments keep a 32 px hit area (R016).
+#[test]
+fn controls_expose_accessibility_actions_and_hit_areas() {
+    i_slint_backend_testing::init_no_event_loop();
+    let ui = small_editor(3);
+    let set = std::rc::Rc::new(std::cell::Cell::new(-1.0_f32));
+    let st = set.clone();
+    ui.global::<crate::EditorState>()
+        .on_set_dz_lower(move |v| st.set(v));
+    let slider = ElementHandle::find_by_element_type_name(&ui, "Slider")
+        .next()
+        .expect("dead zone slider");
+    assert!(slider.accessible_label().is_some_and(|l| !l.is_empty()));
+    slider.invoke_accessible_increment_action();
+    assert!(set.get() > 0.0, "increment reaches set-dz-lower");
+
+    let select = ElementHandle::find_by_element_type_name(&ui, "Select")
+        .next()
+        .expect("profile select");
+    ui.set_profile_names(ModelRc::from(std::rc::Rc::new(VecModel::from(vec![
+        SharedString::from("A"),
+        SharedString::from("B"),
+    ]))));
+    select.invoke_accessible_expand_action();
+    let items = ElementHandle::find_by_element_type_name(&ui, "Rectangle")
+        .filter(|e| e.accessible_role() == Some(i_slint_backend_testing::AccessibleRole::ListItem))
+        .count();
+    assert_eq!(items, 2, "expand opens the list");
+
+    for control in ["SegmentedControl", "AxisTabs"] {
+        let root = ElementHandle::find_by_element_type_name(&ui, control)
+            .next()
+            .expect(control);
+        for t in root
+            .query_descendants()
+            .match_type_name("TouchArea")
+            .find_all()
+        {
+            assert!(
+                t.size().height >= 32.0,
+                "{control} hit area {}",
+                t.size().height
+            );
+        }
+    }
+}

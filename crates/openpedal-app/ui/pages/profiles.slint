@@ -93,9 +93,30 @@ export component ProfilesPage inherits Rectangle {
                                     }
                                 }
                             }
-                            ta := TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => { ProfilesState.profile-selected = i; }
+                            // Keyboard (inspection R013): Tab reaches each row,
+                            // Enter/Space selects it.
+                            border-width: rfs.has-focus ? 2px : 0px;
+                            border-color: Theme.focus;
+                            accessible-role: list-item;
+                            accessible-label: p.name;
+                            accessible-item-selectable: true;
+                            accessible-item-selected: i == ProfilesState.profile-selected;
+                            accessible-action-default => { ProfilesState.profile-selected = i; }
+                            rfs := FocusScope {
+                                key-pressed(e) => {
+                                    if (e.text == Key.Return || e.text == " ") {
+                                        ProfilesState.profile-selected = i;
+                                        return accept;
+                                    }
+                                    return reject;
+                                }
+                                ta := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => {
+                                        rfs.focus();
+                                        ProfilesState.profile-selected = i;
+                                    }
+                                }
                             }
                         }
                     }
