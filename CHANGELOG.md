@@ -6,6 +6,8 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Fixed
+- Uninstalling now removes the "Start with Windows" entry (it was left
+  pointing at the deleted exe). Major upgrades keep it.
 - CI: the icon check compared compressed PNG bytes, which differ between
   zlib builds; it now compares pixels.
 

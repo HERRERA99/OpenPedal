@@ -40,10 +40,10 @@ elevation anyway (ADR-0008/0010).
 ## Consequences
 - Installing and updating need no administrator rights.
 - Uninstalling leaves the user's data (profiles, settings) in place, which is
-  the usual Windows behaviour. If "Start with Windows" was on, the `Run`
-  value stays behind and points to a missing file. Windows ignores such
-  entries, but it should be cleaned up (open item for the uninstaller or a
-  custom action).
+  the usual Windows behaviour. If "Start with Windows" was on, a
+  deferred custom action (`RemoveAutostart`, real uninstall only, never on
+  a major upgrade) deletes the `Run` value so nothing points at a missing
+  file.
 - The MSI is **unsigned** until Q7 is resolved, so SmartScreen and Smart App
   Control will block or warn on download.
 - Component GUIDs in `openpedal.wxs` are fixed and must never change.
