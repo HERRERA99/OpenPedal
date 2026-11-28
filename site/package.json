@@ -1,0 +1,8 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "OpenPedal landing page (no dependencies, no build step)",
+  "scripts": {
+    "test": "node --test"
+  }
+}

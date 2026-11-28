@@ -20,6 +20,16 @@ jobs:
       - run: python -I -m doctest tools/make_icons.py tools/build_msi.py tests/fixtures/make_t3pm_real.py tools/third_party_notices.py tools/package_release.py
       - run: cargo clippy --workspace --all-targets -- -D warnings
       - run: cargo test --workspace
+  site:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+      - run: node --test "site/tests/*.test.mjs"
+      - run: python3 -I -m doctest tools/build_site.py
+      - run: python3 -I tools/build_site.py --out _site
   msrv:
     runs-on: windows-latest
     steps:
