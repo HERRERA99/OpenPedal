@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- CI: the icon check compared compressed PNG bytes, which differ between
+  zlib builds; it now compares pixels.
+
 ## [0.2.0] – 2026-11-27
 
 First public release: setup wizard, one-click drivers, real T3PM support,

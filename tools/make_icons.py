@@ -175,12 +175,76 @@ def outputs() -> dict[Path, bytes]:
     return files
 
 
+def png_pixels(data: bytes) -> bytes | None:
+    """Decompressed image data of a PNG (None if it is not a PNG).
+
+    `--check` compares pixels, not bytes: zlib output differs between zlib
+    builds (e.g. Python versions on CI), while the pixels must not.
+
+    >>> raw = bytes(range(5))
+    >>> png_pixels(png(1, raw)) == raw
+    True
+    >>> png_pixels(b"not a png") is None
+    True
+    """
+    if not data.startswith(b"\x89PNG\r\n\x1a\n"):
+        return None
+    pos, idat = 8, b""
+    while pos + 8 <= len(data):
+        (length,) = struct.unpack(">I", data[pos:pos + 4])
+        kind = data[pos + 4:pos + 8]
+        if kind == b"IDAT":
+            idat += data[pos + 8:pos + 8 + length]
+        pos += 12 + length
+    try:
+        return zlib.decompress(idat)
+    except zlib.error:
+        return None
+
+
+def ico_pixels(data: bytes) -> list[bytes | None] | None:
+    """Decompressed pixels of every PNG entry of an ICO, in order.
+
+    >>> raw = bytes(range(5))
+    >>> ico_pixels(ico({1: png(1, raw)})) == [raw]
+    True
+    """
+    if len(data) < 6:
+        return None
+    _, kind, count = struct.unpack("<HHH", data[:6])
+    if kind != 1:
+        return None
+    out = []
+    for i in range(count):
+        entry = data[6 + 16 * i:6 + 16 * (i + 1)]
+        if len(entry) < 16:
+            return None
+        size, offset = struct.unpack("<II", entry[8:16])
+        out.append(png_pixels(data[offset:offset + size]))
+    return out
+
+
+def same_content(path: Path, expected: bytes) -> bool:
+    """Whether `path` holds `expected`, comparing pixels for PNG and ICO."""
+    if not path.exists():
+        return False
+    actual = path.read_bytes()
+    if actual == expected:
+        return True
+    if path.suffix == ".png":
+        return png_pixels(actual) is not None and png_pixels(actual) == png_pixels(expected)
+    if path.suffix == ".ico":
+        a = ico_pixels(actual)
+        return a is not None and None not in a and a == ico_pixels(expected)
+    return False
+
+
 def main() -> int:
     check = "--check" in sys.argv[1:]
     stale = []
     for path, data in outputs().items():
         if check:
-            if not path.exists() or path.read_bytes() != data:
+            if not same_content(path, data):
                 stale.append(path.relative_to(ROOT))
         else:
             path.parent.mkdir(parents=True, exist_ok=True)
