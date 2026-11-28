@@ -7,6 +7,7 @@ use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Receiver, Sender, bounded, select, tick, unbounded};
 use openpedal_core::{AxisConfig, AxisId, Calibration, CalibrationError};
+use openpedal_devices::catalog::PedalCatalog;
 use openpedal_devices::{DeviceDefinition, DeviceRegistry, HidDeviceInfo};
 use openpedal_hid::HidBackend;
 use openpedal_hid::hotplug::{HotplugEvent, HotplugWatcher};
@@ -145,11 +146,17 @@ struct Shared {
     unsupported: Vec<HidDeviceInfo>,
 }
 
+/// Requests from the [`Engine`] handle to its supervisor thread.
+enum SupervisorCommand {
+    AddDefinition(Box<DeviceDefinition>),
+}
+
 /// Handle to the running engine.
 pub struct Engine {
     shared: Arc<Mutex<Shared>>,
     events: Receiver<EngineEvent>,
     stop: Sender<()>,
+    commands: Sender<SupervisorCommand>,
     handle: Option<JoinHandle<()>>,
 }
 
@@ -174,9 +181,11 @@ impl Engine {
         let shared = Arc::new(Mutex::new(Shared::default()));
         let (etx, erx) = unbounded();
         let (stop_tx, stop_rx) = bounded(1);
+        let (cmd_tx, cmd_rx) = unbounded();
         let sup = Supervisor {
             hid,
             registry,
+            catalog: PedalCatalog::builtin(),
             configs,
             options,
             shared: shared.clone(),
@@ -187,14 +196,24 @@ impl Engine {
         };
         let handle = std::thread::Builder::new()
             .name("openpedal-engine".into())
-            .spawn(move || sup.run(&stop_rx))
+            .spawn(move || sup.run(&stop_rx, &cmd_rx))
             .expect("spawn engine thread");
         Self {
             shared,
             events: erx,
             stop: stop_tx,
+            commands: cmd_tx,
             handle: Some(handle),
         }
+    }
+
+    /// Adds (or replaces, by id) a device definition while running, for
+    /// example one written by the pedal setup. Connected devices it matches
+    /// start, or restart, a session with it.
+    pub fn add_definition(&self, def: DeviceDefinition) {
+        let _ = self
+            .commands
+            .send(SupervisorCommand::AddDefinition(Box::new(def)));
     }
 
     /// Latest telemetry of every known session, sorted by path.
@@ -214,7 +233,8 @@ impl Engine {
             .map(|s| s.info.clone())
     }
 
-    /// Game controllers that no definition matches (for "Other devices").
+    /// Game controllers, and catalogue pedal sets, that no definition
+    /// matches (for "Other devices").
     pub fn unsupported_devices(&self) -> Vec<HidDeviceInfo> {
         lock(&self.shared).unsupported.clone()
     }
@@ -280,6 +300,7 @@ struct Failed {
 struct Supervisor {
     hid: Arc<dyn HidBackend>,
     registry: DeviceRegistry,
+    catalog: PedalCatalog,
     configs: Arc<dyn ConfigProvider>,
     options: EngineOptions,
     shared: Arc<Mutex<Shared>>,
@@ -290,7 +311,7 @@ struct Supervisor {
 }
 
 impl Supervisor {
-    fn run(mut self, stop: &Receiver<()>) {
+    fn run(mut self, stop: &Receiver<()>, commands: &Receiver<SupervisorCommand>) {
         let (watcher, hotplug) =
             HotplugWatcher::start(self.hid.clone(), self.options.poll_interval);
         let maintenance = tick(Duration::from_millis(50));
@@ -302,6 +323,9 @@ impl Supervisor {
                     Err(_) => break,
                 },
                 recv(maintenance) -> _ => self.maintain(),
+                recv(commands) -> cmd => if let Ok(cmd) = cmd {
+                    self.on_command(cmd);
+                },
             }
         }
         watcher.stop();
@@ -317,8 +341,7 @@ impl Supervisor {
                 self.present.insert(info.path.clone());
                 if let Some(def) = self.registry.find(&info).cloned() {
                     self.start_session(&info, &def, self.options.retry_initial);
-                } else if info.is_game_controller() && !info.is_vjoy() {
-                    // vJoy is our own output, not an unsupported pedal.
+                } else if self.is_candidate_pedal(&info) {
                     lock(&self.shared).unsupported.push(info);
                 }
             }
@@ -336,6 +359,54 @@ impl Supervisor {
             }
             HotplugEvent::EnumerationFailed(e) => {
                 let _ = self.events.send(EngineEvent::EnumerationFailed(e));
+            }
+        }
+    }
+
+    /// Whether a device without a definition is worth listing as a possible
+    /// pedal set: a game controller, or a catalogue pedal set exposing a
+    /// Generic Desktop collection. vJoy is our own output, never a pedal.
+    fn is_candidate_pedal(&self, info: &HidDeviceInfo) -> bool {
+        !info.is_vjoy()
+            && (info.is_game_controller()
+                || (info.usage_page == 0x01 && self.catalog.find(info).is_some()))
+    }
+
+    fn on_command(&mut self, cmd: SupervisorCommand) {
+        match cmd {
+            SupervisorCommand::AddDefinition(def) => {
+                let def = *def;
+                self.registry.add(def.clone());
+                let mut targets: Vec<HidDeviceInfo> = {
+                    let mut g = lock(&self.shared);
+                    let (matched, rest): (Vec<_>, Vec<_>) =
+                        g.unsupported.drain(..).partition(|i| def.matches(i));
+                    g.unsupported = rest;
+                    let mut t = matched;
+                    t.extend(
+                        g.sessions
+                            .values()
+                            .filter(|s| def.matches(&s.info))
+                            .map(|s| s.info.clone()),
+                    );
+                    t
+                };
+                targets.extend(
+                    self.failed
+                        .values()
+                        .filter(|f| def.matches(&f.info))
+                        .map(|f| f.info.clone()),
+                );
+                targets.sort_by(|a, b| a.path.cmp(&b.path));
+                targets.dedup_by(|a, b| a.path == b.path);
+                for info in targets {
+                    if !self.present.contains(&info.path) {
+                        continue;
+                    }
+                    self.failed.remove(&info.path);
+                    tracing::info!(path = %info.path, id = %def.id, "device definition added");
+                    self.start_session(&info, &def, self.options.retry_initial);
+                }
             }
         }
     }
@@ -514,6 +585,7 @@ fn failed_telemetry(info: &HidDeviceInfo, def: &DeviceDefinition, error: &str) -
 #[cfg(test)]
 mod tests {
     use super::*;
+    use openpedal_devices::descriptor::build_simple_axes_descriptor;
     use openpedal_hid::{
         HidError, MockHidBackend, ReadStep, SimulatedBackend, simulated_descriptor,
     };
@@ -629,6 +701,103 @@ mod tests {
         let mut provided = seen.lock().unwrap().clone();
         provided.sort();
         assert_eq!(provided, units);
+        e.shutdown();
+    }
+
+    #[test]
+    fn catalogue_pedals_are_listed_even_when_not_a_game_controller() {
+        let m = MockHidBackend::new();
+        // Fanatec CSL Pedals (catalogue) exposing a Generic Desktop
+        // "pointer"-like collection rather than a joystick.
+        m.add_device(
+            HidDeviceInfo {
+                path: "csl".into(),
+                vendor_id: 0x0EB7,
+                product_id: 0x6205,
+                usage_page: 1,
+                usage: 1,
+                ..Default::default()
+            },
+            vec![],
+        );
+        // vJoy is never listed.
+        m.add_device(
+            HidDeviceInfo {
+                path: "vjoy".into(),
+                vendor_id: 0x1234,
+                product_id: 0xBEAD,
+                usage_page: 1,
+                usage: 4,
+                ..Default::default()
+            },
+            vec![],
+        );
+        let e = Engine::start(
+            Arc::new(m.clone()),
+            DeviceRegistry::with_builtins(),
+            no_configs(),
+            options(),
+        );
+        wait_for(|| e.unsupported_devices().len() == 1);
+        assert_eq!(e.unsupported_devices()[0].path, "csl");
+        e.shutdown();
+    }
+
+    #[test]
+    fn added_definition_starts_a_session_for_a_listed_device() {
+        let m = MockHidBackend::new();
+        let pad = HidDeviceInfo {
+            path: "pad".into(),
+            vendor_id: 0x0EB7,
+            product_id: 0x6205,
+            usage_page: 1,
+            usage: 4,
+            ..Default::default()
+        };
+        m.add_device(pad.clone(), build_simple_axes_descriptor(&[0x32, 0x35]));
+        let e = Engine::start(
+            Arc::new(m.clone()),
+            DeviceRegistry::with_builtins(),
+            no_configs(),
+            options(),
+        );
+        wait_for(|| e.unsupported_devices().len() == 1);
+        let cands = openpedal_devices::learn::candidate_axes(
+            &openpedal_devices::descriptor::parse(&build_simple_axes_descriptor(&[0x32, 0x35]))
+                .unwrap(),
+        );
+        let learned = [openpedal_devices::learn::LearnedAxis {
+            id: AxisId::Brake,
+            axis: 1,
+            invert: false,
+        }];
+        let (_, text) = openpedal_devices::learn::build_definition(
+            &pad,
+            "Fanatec",
+            "Fanatec CSL Pedals",
+            &cands,
+            &learned,
+        )
+        .unwrap();
+        let def = DeviceDefinition::from_toml(&text).unwrap();
+        e.add_definition(def.clone());
+        let ev = next_event(&e, |ev| matches!(ev, EngineEvent::DeviceArrived { .. }));
+        assert_eq!(
+            ev,
+            EngineEvent::DeviceArrived {
+                path: "pad".into(),
+                device_id: "custom-0eb7-6205".into()
+            }
+        );
+        assert!(e.unsupported_devices().is_empty());
+        m.push_reads("pad", [ReadStep::Report(vec![0, 0, 0xFF, 0xFF])]);
+        wait_for(|| e.telemetry().first().is_some_and(|t| t.reports == 1));
+        assert!(e.telemetry()[0].placeholder);
+        // Setting it up again replaces the running session.
+        let opens = m.open_count("pad");
+        e.add_definition(def);
+        next_event(&e, |ev| matches!(ev, EngineEvent::DeviceArrived { .. }));
+        assert_eq!(m.open_count("pad"), opens + 1);
         e.shutdown();
     }
 

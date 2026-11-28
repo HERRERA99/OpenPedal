@@ -105,19 +105,23 @@ pub enum StepStatus {
 }
 
 /// Watches every candidate axis during one step.
+///
+/// Values are `Option`s because many pedal sets only send a report while
+/// something moves: an axis without a value yet takes its first reading as
+/// its rest position.
 #[derive(Debug, Clone)]
 pub struct PedalLearner {
-    baseline: Vec<f32>,
-    current: Vec<f32>,
+    baseline: Vec<Option<f32>>,
+    current: Vec<Option<f32>>,
     max_dev: Vec<f32>,
     excluded: Vec<usize>,
 }
 
 impl PedalLearner {
     /// Starts a step. `baseline` holds the normalised value of every
-    /// candidate with all pedals at rest; `excluded` lists axes already
-    /// assigned to another pedal.
-    pub fn new(baseline: Vec<f32>, excluded: &[usize]) -> Self {
+    /// candidate with all pedals at rest (`None` if not known yet);
+    /// `excluded` lists axes already assigned to another pedal.
+    pub fn new(baseline: Vec<Option<f32>>, excluded: &[usize]) -> Self {
         let n = baseline.len();
         Self {
             current: baseline.clone(),
@@ -128,13 +132,22 @@ impl PedalLearner {
     }
 
     /// Records one sample (normalised values, same order as the baseline).
-    pub fn observe(&mut self, values: &[f32]) {
-        for (i, &v) in values.iter().enumerate().take(self.baseline.len()) {
-            self.current[i] = v;
-            let d = (v - self.baseline[i]).abs();
+    pub fn observe(&mut self, values: &[Option<f32>]) {
+        for (i, v) in values.iter().enumerate().take(self.baseline.len()) {
+            let Some(v) = *v else { continue };
+            let base = *self.baseline[i].get_or_insert(v);
+            self.current[i] = Some(v);
+            let d = (v - base).abs();
             if d > self.max_dev[i] {
                 self.max_dev[i] = d;
             }
+        }
+    }
+
+    fn distance(&self, i: usize) -> f32 {
+        match (self.current[i], self.baseline[i]) {
+            (Some(c), Some(b)) => (c - b).abs(),
+            _ => 0.0,
         }
     }
 
@@ -149,11 +162,11 @@ impl PedalLearner {
     pub fn status(&self) -> StepStatus {
         match self.winner() {
             Some(axis) => {
-                let level = (self.current[axis] - self.baseline[axis]).abs();
+                let level = self.distance(axis);
                 if level <= RETURN_TOLERANCE {
                     StepStatus::Done {
                         axis,
-                        invert: self.baseline[axis] > 0.5,
+                        invert: self.baseline[axis].is_some_and(|b| b > 0.5),
                     }
                 } else {
                     StepStatus::Pressed { axis, level }
@@ -162,7 +175,7 @@ impl PedalLearner {
             None => StepStatus::Waiting {
                 level: (0..self.baseline.len())
                     .filter(|i| !self.excluded.contains(i))
-                    .map(|i| (self.current[i] - self.baseline[i]).abs())
+                    .map(|i| self.distance(i))
                     .fold(0.0, f32::max),
             },
         }
@@ -337,15 +350,19 @@ mod tests {
         assert_eq!(normalize(&field(0x01, 0x30, 8, 5, 5), 5), 0.0);
     }
 
+    fn s(v: &[f32]) -> Vec<Option<f32>> {
+        v.iter().copied().map(Some).collect()
+    }
+
     #[test]
     fn learner_detects_press_and_release() {
-        let mut l = PedalLearner::new(vec![0.0, 0.0, 1.0], &[]);
+        let mut l = PedalLearner::new(s(&[0.0, 0.0, 1.0]), &[]);
         assert!(matches!(l.status(), StepStatus::Waiting { level } if level == 0.0));
-        l.observe(&[0.02, 0.3, 1.0]);
+        l.observe(&s(&[0.02, 0.3, 1.0]));
         assert!(matches!(l.status(), StepStatus::Waiting { level } if (level - 0.3).abs() < 1e-6));
-        l.observe(&[0.03, 0.95, 1.0]);
+        l.observe(&s(&[0.03, 0.95, 1.0]));
         assert!(matches!(l.status(), StepStatus::Pressed { axis: 1, .. }));
-        l.observe(&[0.0, 0.05, 1.0]);
+        l.observe(&s(&[0.0, 0.05, 1.0]));
         assert_eq!(
             l.status(),
             StepStatus::Done {
@@ -357,9 +374,9 @@ mod tests {
 
     #[test]
     fn learner_marks_axes_that_rest_high_as_inverted() {
-        let mut l = PedalLearner::new(vec![0.0, 1.0], &[]);
-        l.observe(&[0.0, 0.1]);
-        l.observe(&[0.0, 0.97]);
+        let mut l = PedalLearner::new(s(&[0.0, 1.0]), &[]);
+        l.observe(&s(&[0.0, 0.1]));
+        l.observe(&s(&[0.0, 0.97]));
         assert_eq!(
             l.status(),
             StepStatus::Done {
@@ -370,11 +387,29 @@ mod tests {
     }
 
     #[test]
+    fn learner_takes_the_first_reading_as_rest_when_unknown() {
+        // Devices that report only on change: nothing is known at the start.
+        let mut l = PedalLearner::new(vec![None, None], &[]);
+        assert!(matches!(l.status(), StepStatus::Waiting { level } if level == 0.0));
+        l.observe(&[Some(0.98), None]);
+        l.observe(&[Some(0.2), Some(0.0)]);
+        assert!(matches!(l.status(), StepStatus::Pressed { axis: 0, .. }));
+        l.observe(&[Some(0.95), Some(0.0)]);
+        assert_eq!(
+            l.status(),
+            StepStatus::Done {
+                axis: 0,
+                invert: true
+            }
+        );
+    }
+
+    #[test]
     fn learner_skips_axes_already_assigned_and_prefers_the_biggest_move() {
-        let mut l = PedalLearner::new(vec![0.0, 0.0, 0.0], &[0]);
-        l.observe(&[1.0, 0.6, 0.9]);
+        let mut l = PedalLearner::new(s(&[0.0, 0.0, 0.0]), &[0]);
+        l.observe(&s(&[1.0, 0.6, 0.9]));
         assert!(matches!(l.status(), StepStatus::Pressed { axis: 2, .. }));
-        l.observe(&[0.0, 0.0, 0.0]);
+        l.observe(&s(&[0.0, 0.0, 0.0]));
         assert_eq!(
             l.status(),
             StepStatus::Done {
@@ -386,10 +421,10 @@ mod tests {
 
     #[test]
     fn small_movements_never_count() {
-        let mut l = PedalLearner::new(vec![0.5, 0.5], &[]);
+        let mut l = PedalLearner::new(s(&[0.5, 0.5]), &[]);
         for _ in 0..10 {
-            l.observe(&[0.6, 0.4]);
-            l.observe(&[0.45, 0.55]);
+            l.observe(&s(&[0.6, 0.4]));
+            l.observe(&s(&[0.45, 0.55]));
         }
         assert!(matches!(l.status(), StepStatus::Waiting { .. }));
     }
