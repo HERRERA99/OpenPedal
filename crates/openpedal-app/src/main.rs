@@ -11,6 +11,8 @@ mod editor;
 mod options;
 mod screenshot;
 mod tray;
+#[cfg(test)]
+mod ui_tests;
 mod undo;
 mod viewmodel;
 mod wizard;
@@ -23,8 +25,8 @@ mod ui {
     slint::include_modules!();
 }
 pub use ui::{
-    AppWindow, AxisLive, CalibRow, CalibState, CurvePoint, DeviceCard, EditorState, HubState, PrefsState,
-    ProfileRow, ProfilesState, SetupState, Strings, UpdateState, WizardState,
+    AppWindow, AxisLive, CalibRow, CalibState, CurvePoint, DeviceCard, EditorState, HubState,
+    PrefsState, ProfileRow, ProfilesState, SetupState, Strings, UpdateState, WizardState,
 };
 
 fn main() -> Result<()> {

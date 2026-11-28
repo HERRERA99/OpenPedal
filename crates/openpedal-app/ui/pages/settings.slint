@@ -96,7 +96,7 @@ export component SettingsPage inherits Rectangle {
                             toggled(on) => { UpdateState.set-check-updates(on); }
                         }
                         Muted { text: @tr("When on, OpenPedal asks GitHub once a day whether a new version exists. Nothing else is sent."); }
-                        Body {
+                        if UpdateState.update-status != "": Body {
                             text: UpdateState.update-status;
                             color: UpdateState.update-available ? Theme.primary-text : Theme.text-2;
                         }

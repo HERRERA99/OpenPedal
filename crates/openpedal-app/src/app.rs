@@ -40,8 +40,8 @@ use crate::tray::{self, CloseAction, Tray, TrayAction, TrayTexts};
 use crate::viewmodel;
 use crate::wizard::{self, Step};
 use crate::{
-    AppWindow, AxisLive, CalibRow, CalibState, CurvePoint, DeviceCard, EditorState, HubState, PrefsState,
-    ProfileRow, ProfilesState, SetupState, Strings, UpdateState, WizardState,
+    AppWindow, AxisLive, CalibRow, CalibState, CurvePoint, DeviceCard, EditorState, HubState,
+    PrefsState, ProfileRow, ProfilesState, SetupState, Strings, UpdateState, WizardState,
 };
 
 const TICK: Duration = Duration::from_millis(16);

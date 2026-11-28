@@ -41,6 +41,12 @@ export component ProfilesPage inherits Rectangle {
                         padding: Theme.space-2;
                         spacing: 2px;
                         alignment: start;
+                        if ProfilesState.profiles.length == 0: Muted {
+                            text: @tr("No profiles yet. Type a name and press New.");
+                            horizontal-alignment: center;
+                            height: 64px;
+                            vertical-alignment: center;
+                        }
                         for p[i] in ProfilesState.profiles: Rectangle {
                             height: 48px;
                             border-radius: Theme.radius-sm;
