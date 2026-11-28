@@ -119,9 +119,10 @@ A modal, step-by-step flow:
 - Pedal hiding status, plus an emergency **"Unhide all pedals"** button.
 
 ### 6. Settings
-Language, theme (dark, light, or follow Windows), accent color, start with
-Windows, start minimized to the tray, update check (opt-in), log level, and
-"Save diagnostics" (writes a report file).
+Four panels: **General** (language, theme: dark, light or follow Windows,
+start with Windows, start minimized to the tray), **Assistance** (run the
+setup wizard, save diagnostics), **Updates** (opt-in daily check, *Check
+now*, install) and **About** (version, licences, Slint attribution).
 
 ## First-run flow
 
@@ -158,15 +159,17 @@ the pedals so games see them directly, without changing the saved backend
 preference; choosing a backend in the editor ends the pause. The first time
 closing keeps the app in the tray, a dialog explains why.
 
-## Assets to produce
+## Assets
 
-- **Done:** app logo (`assets/logo.svg`) and icon (`assets/icons/`, ICO with
-  sizes 16 to 256 px). The motif is a white response curve with the
-  live-position marker on a teal rounded square. `tools/make_icons.py`
-  renders every size from one geometry definition, and CI checks that the
-  files are up to date.
-- **To do:** pedal glyphs for throttle/brake/clutch and an empty-state
-  illustration.
+- **App logo and icon** (`assets/logo.svg`, `assets/icons/`, ICO with sizes
+  16 to 256 px): a white response curve with the live-position marker on a
+  racing-red rounded square. `tools/make_icons.py` renders every size from
+  one geometry definition, and CI checks that the files are up to date.
+- **UI icons** (`assets/ui-icons/*.svg`, 30 icons): 24 px grid, 1.75 px
+  round stroke, `currentColor`, tinted by `Icon { tint: … }`. They are
+  listed once in `ui/tokens/icons.slint`.
+- **Empty-state illustration** (`assets/ui-illustrations/no-pedals.svg`).
 
-All artwork is original. No Thrustmaster trademarks or product photos are
-used.
+The v0.3.0 icons, illustration and logo were drawn with OpenAI Codex as
+original SVG artwork, then reviewed. All artwork is original. No
+Thrustmaster trademarks or product photos are used.

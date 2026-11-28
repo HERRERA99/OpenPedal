@@ -5,6 +5,36 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.3.0] – 2026-11-28
+
+A full redesign of the interface: premium, red, and built to grow.
+
+### Changed
+- **New look.** Racing red is the brand colour. The design has near-black
+  layered surfaces, consistent radii, spacing and type, an original icon
+  set and a red logo. Dark and light themes are both tuned, and the app no
+  longer picks up the Windows accent colour.
+- **Navigation rail** with icons. Pages use a common header and panel
+  layout. The pedal editor has a sticky action bar showing the save state
+  ("All changes saved" / "Unsaved changes").
+- Pedal tabs, meters and calibration rows follow the device's axes.
+- Setup wizard and calibration are proper modal dialogs. Drivers show
+  status pills and progress bars, and toasts appear at the bottom right.
+- **Scalable UI code:** design tokens, a component library, one page file
+  and one state global per feature (`docs/ui-ux.md`). Rust callbacks are
+  registered on the feature globals.
+
+### Fixed
+- **Live bars changed size while a pedal was pressed** (the brake column
+  followed the width of its percentage text). Meters now have a fixed
+  width. A headless UI test checks their size and position.
+
+### Added
+- Full keyboard use of the new controls (arrows, Home/End, Enter, Escape)
+  with visible focus. Every interactive target is at least 32 px high.
+- Profile drop-down that scrolls for long lists.
+- Headless UI tests (`crates/openpedal-app/src/ui_tests.rs`).
+
 ## [0.2.2] – 2026-11-28
 
 ### Fixed
