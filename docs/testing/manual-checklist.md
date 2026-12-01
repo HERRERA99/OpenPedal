@@ -92,3 +92,18 @@ upstream in Slint.
 - The clutch through vJoy (Y axis).
 - A full calibration of the real T3PM through the wizard.
 - An actual game session with the vJoy axes bound.
+
+## Hardware session plan (prepared 2026-12-01)
+
+Needs someone at the pedals. Use the installed app (or a release build)
+with the real T3PM on the T.RJ12 adapter, vJoy and HidHide installed. Fill
+in a new run-log section with the results.
+
+| # | Check | How | Pass when |
+| --- | --- | --- | --- |
+| H1 | **Clutch through vJoy (Q9)** | Virtual output on. Open "vJoy Monitor" (or Windows `joy.cpl` → vJoy Device → Properties). Press the clutch slowly to the floor and release | The Y axis goes from rest to full and back, smoothly and in the same direction as in the editor; throttle Z and brake Rz still work |
+| H2 | **Coexistence with Thrustmaster's drivers (Q5)** | Install Thrustmaster's official T3PM/T.RJ12 driver and control panel. Restart. Start OpenPedal | The T3PM is detected (`044F:B678`); live bars move; virtual output hides it and vJoy reflects it; Thrustmaster's panel shows no error while OpenPedal runs; closing OpenPedal unhides it. Note any conflict and whether the Thrustmaster panel still sees the pedals when OpenPedal is in "Monitor only" |
+| H3 | **Pedal setup flow, end to end** | Hide the built-in definition: start with `--data-dir <temp>` and a copy of `devices/thrustmaster-t3pm.toml` with `pid = 0xFFFF` in `<temp>\data\devices\`. Devices → Other controllers → **Set up as pedals…**; press throttle, brake, clutch in turn; save | Each step detects one axis (throttle/brake/clutch match the T3PM definition: Z / Rz / Y), the summary lists three pedals, the device appears as a pedal set at once with live bars, and `custom-044f-b678.toml` exists in `<temp>\data\devices\`. Then **Set up again** replaces it |
+| H4 | Calibration of the real T3PM through the wizard | Settings → Run the setup wizard | The three pedals reach 100 % and the saved calibration survives a restart |
+| H5 | Close to tray while virtual output is active (item 25) | Virtual output on, close the window | The app stays in the tray, the notice shows once, pedals stay hidden; Quit from the tray unhides them |
+| H6 | A real game session | Bind the vJoy axes in a game, drive a lap. Add the game on the Games page with its own profile | Inputs work in the game; the game's profile is applied when it starts and the previous one comes back when it closes |
