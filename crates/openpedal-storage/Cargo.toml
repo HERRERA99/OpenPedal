@@ -16,6 +16,9 @@ toml.workspace = true
 thiserror.workspace = true
 directories.workspace = true
 time.workspace = true
+# Share codes (share.rs); both are already in the tree through Slint/png.
+miniz_oxide = "0.8"
+base64 = "0.23"
 
 [dev-dependencies]
 tempfile.workspace = true

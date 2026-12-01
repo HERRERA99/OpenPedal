@@ -30,6 +30,8 @@ tracing-appender.workspace = true
 rfd = { version = "0.18", default-features = false }
 png = "0.18"
 tray-icon = { version = "0.27", default-features = false }
+# Profile share codes (already in the tree through Slint's winit backend).
+arboard = { version = "3.7", default-features = false }
 
 [build-dependencies]
 slint-build.workspace = true

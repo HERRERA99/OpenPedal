@@ -562,9 +562,6 @@ msgctxt "ProfilesPage"
 msgid "Delete"
 msgstr "Eliminar"
 
-msgctxt "ProfilesPage"
-msgid "Profiles are stored as TOML files and can be shared."
-msgstr "Los perfiles se guardan como archivos TOML y se pueden compartir."
 
 msgctxt "SettingsPage"
 msgid "Settings"
@@ -1209,3 +1206,23 @@ msgstr "Usa el filtro One Euro."
 msgctxt "Strings"
 msgid "Recommended settings applied to the profile: save it to keep them."
 msgstr "Ajustes recomendados aplicados al perfil: guárdalo para conservarlos."
+
+msgctxt "ProfilesPage"
+msgid "Paste code"
+msgstr "Pegar código"
+
+msgctxt "ProfilesPage"
+msgid "Copy code"
+msgstr "Copiar código"
+
+msgctxt "ProfilesPage"
+msgid "Share a profile as a file (Export) or as a short code (Copy code) to paste in a chat or forum. More profiles from the community: herrera99.github.io/OpenPedal/#gallery"
+msgstr "Comparte un perfil como archivo (Exportar) o como código corto (Copiar código) para pegarlo en un chat o foro. Más perfiles de la comunidad: herrera99.github.io/OpenPedal/#gallery"
+
+msgctxt "Strings"
+msgid "Profile code copied: paste it anywhere to share the profile (calibration not included)."
+msgstr "Código del perfil copiado: pégalo donde quieras para compartir el perfil (sin la calibración)."
+
+msgctxt "Strings"
+msgid "Copy an OpenPedal profile code first, then press Paste code."
+msgstr "Copia primero un código de perfil de OpenPedal y después pulsa Pegar código."

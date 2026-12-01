@@ -12,6 +12,8 @@ on:
       - "assets/icons/**"
       - "assets/ui-icons/**"
       - "tools/build_site.py"
+      - "community/**"
+      - "devices/*.toml"
       - ".github/workflows/pages.yml"
   workflow_dispatch:
 

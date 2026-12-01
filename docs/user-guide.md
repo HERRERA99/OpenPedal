@@ -104,6 +104,11 @@ Create, rename, duplicate, delete, import and export (`.toml`) on the
 **Profiles** page. One profile per pedal set is the default. The tray icon
 menu also switches profiles.
 
+To share a profile in a chat or forum, select it and press **Copy code**;
+whoever receives it copies the code and presses **Paste code**. Calibration
+is not included. Ready-made profiles from the community are on the website:
+<https://herrera99.github.io/OpenPedal/#gallery> ([details](profile-sharing.md)).
+
 ## Games: profiles that switch on their own
 
 On the **Games** page, add the games you play: start a game and pick it

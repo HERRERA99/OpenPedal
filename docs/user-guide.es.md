@@ -107,6 +107,11 @@ En **Perfiles** puedes crear, renombrar, duplicar, eliminar, importar y
 exportar (`.toml`). Uno por juego de pedales es el predeterminado. El menú
 del icono de la bandeja también cambia de perfil.
 
+Para compartir un perfil en un chat o foro, selecciónalo y pulsa **Copiar
+código**; quien lo reciba copia el código y pulsa **Pegar código**. La
+calibración no se incluye. En la web hay perfiles listos de la comunidad:
+<https://herrera99.github.io/OpenPedal/#gallery> ([detalles](profile-sharing.md)).
+
 ## Juegos: perfiles que cambian solos
 
 En la página **Juegos**, añade los juegos a los que juegas: abre el juego y

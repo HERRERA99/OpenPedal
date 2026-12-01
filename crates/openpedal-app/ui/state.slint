@@ -173,6 +173,9 @@ export global ProfilesState {
     callback profile-set-default(int);
     callback profile-import();
     callback profile-export(int);
+    // Share codes (docs/profile-sharing.md).
+    callback profile-copy-code(int);
+    callback profile-paste-code();
 }
 
 // Per-game profiles (docs/game-profiles.md).

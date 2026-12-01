@@ -3504,6 +3504,7 @@ name = "openpedal-app"
 version = "0.4.0"
 dependencies = [
  "anyhow",
+ "arboard",
  "i-slint-backend-testing",
  "openpedal-core",
  "openpedal-devices",
@@ -3606,7 +3607,9 @@ dependencies = [
 name = "openpedal-storage"
 version = "0.4.0"
 dependencies = [
+ "base64",
  "directories",
+ "miniz_oxide 0.8.9",
  "openpedal-core",
  "openpedal-devices",
  "serde",

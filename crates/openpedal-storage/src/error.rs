@@ -6,6 +6,9 @@ use thiserror::Error;
 /// Errors from the storage layer.
 #[derive(Debug, Error)]
 pub enum StorageError {
+    /// A profile share code could not be read.
+    #[error("this is not a valid OpenPedal profile code: {0}")]
+    InvalidShareCode(String),
     /// File-system error.
     #[error("{path}: {source}")]
     Io {

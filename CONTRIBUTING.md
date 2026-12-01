@@ -25,6 +25,8 @@ docs and code.
 - **Name a pedal set:** add its USB ids to
   [devices/catalog.toml](devices/catalog.toml) (vendor, name, VID, PID and
   where the ids come from) so the Devices page shows it by name.
+- **Share a profile:** add a good setup to the website's community gallery,
+  as explained in [community/README.md](community/README.md).
 - **Translate:** the catalogs live in `i18n/<lang>/LC_MESSAGES/`. See
   "Translations" in [docs/development.md](docs/development.md).
 

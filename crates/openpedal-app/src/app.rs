@@ -2915,6 +2915,57 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
             }
         }
     });
+    on!(ProfilesState, on_profile_copy_code, |s, i| {
+        let Some(dev) = s.selected_device_id() else {
+            return;
+        };
+        let Some(slug) = usize::try_from(i)
+            .ok()
+            .and_then(|i| s.profile_slugs.get(i).cloned())
+        else {
+            return;
+        };
+        let result = s
+            .store
+            .share_code(&dev, &slug)
+            .map_err(|e| e.to_string())
+            .and_then(|code| {
+                arboard::Clipboard::new()
+                    .and_then(|mut c| c.set_text(code))
+                    .map_err(|e| e.to_string())
+            });
+        match result {
+            Ok(()) => {
+                let msg = s.ui().map_or_else(String::new, |ui| {
+                    ui.global::<Strings>().get_code_copied().to_string()
+                });
+                s.toast(&msg, false);
+            }
+            Err(e) => s.toast(&e, true),
+        }
+    });
+    on!(ProfilesState, on_profile_paste_code, |s| {
+        let text = arboard::Clipboard::new()
+            .and_then(|mut c| c.get_text())
+            .unwrap_or_default();
+        let defs = s.registry.definitions().to_vec();
+        match s.store.import_share_code(&text, &defs) {
+            Ok(_) => {
+                let msg = s.ui().map_or_else(String::new, |ui| {
+                    ui.global::<Strings>().get_imported().to_string()
+                });
+                s.toast(&msg, false);
+            }
+            Err(openpedal_storage::StorageError::InvalidShareCode(_)) if text.trim().is_empty() => {
+                let msg = s.ui().map_or_else(String::new, |ui| {
+                    ui.global::<Strings>().get_no_code().to_string()
+                });
+                s.toast(&msg, true);
+            }
+            Err(e) => s.toast(&e.to_string(), true),
+        }
+        s.refresh_profiles();
+    });
     on!(ProfilesState, on_profile_import, |s| {
         if let Some(src) = rfd::FileDialog::new()
             .add_filter("OpenPedal profile", &["toml"])

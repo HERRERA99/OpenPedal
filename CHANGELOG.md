@@ -15,6 +15,12 @@ All notable changes to this project are documented here. The format follows
   them (`docs/signal-pipeline.md`).
 - **Curve presets by pedal type**: load-cell brake, potentiometer brake and
   clutch bite point (also in the website demo).
+- **Share profiles as a code.** Profiles → **Copy code** puts a one-line
+  code on the clipboard; **Paste code** imports one (calibration is never
+  shared).
+- **Community gallery** on the website: reviewed profiles from
+  `community/profiles/`, with Copy code and Download
+  (`docs/profile-sharing.md`).
 - **Per-game profiles.** A new **Games** page lists your games and the
   profile each pedal set uses in them. When a game starts, OpenPedal
   switches to its profile; when it closes, the previous profile comes back.

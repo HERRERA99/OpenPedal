@@ -9,15 +9,25 @@ Usage:
     python -I tools/build_site.py                  # build into target/site
     python -I tools/build_site.py --out DIR        # build somewhere else
 
+It also writes gallery.json from community/profiles/ (the community
+profile gallery, docs/profile-sharing.md).
+
 >>> local_refs('<img src="img/a.png"><a href="#x"></a><a href="https://x">'
 ...            '<link href="css/s.css"><a href="mailto:a@b">')
 ['img/a.png', 'css/s.css']
+>>> e = gallery_entries(ROOT)
+>>> all(set(x) == {"device", "deviceName", "path", "name", "notes", "toml"} for x in e)
+True
+>>> [x["deviceName"] for x in e if x["device"] == "thrustmaster-t3pm"][:1]
+['Thrustmaster T3PM']
 """
 import glob
+import json
 import os
 import re
 import shutil
 import sys
+import tomllib
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SITE = os.path.join(ROOT, "site")
@@ -44,6 +54,33 @@ def local_refs(html):
     return out
 
 
+def gallery_entries(root):
+    """Community profiles, sorted by device and name, with their TOML text."""
+    names = {}
+    for f in glob.glob(os.path.join(root, "devices", "*.toml")):
+        with open(f, "rb") as fh:
+            d = tomllib.load(fh)
+        d = d.get("device", d)  # id and name live in [device]
+        if d.get("id") and d.get("name"):
+            names[d["id"]] = d["name"]
+    entries = []
+    for f in glob.glob(os.path.join(root, "community", "profiles", "*", "*.toml")):
+        # Text mode already turns CRLF into LF.
+        with open(f, encoding="utf-8") as fh:
+            text = fh.read()
+        p = tomllib.loads(text)
+        entries.append({
+            "device": p["device"],
+            "deviceName": names.get(p["device"], p["device"]),
+            "path": os.path.relpath(f, root).replace(os.sep, "/"),
+            "name": p["name"],
+            "notes": p.get("notes", ""),
+            "toml": text,
+        })
+    entries.sort(key=lambda e: (e["deviceName"].lower(), e["name"].lower()))
+    return entries
+
+
 def build(out):
     if os.path.isdir(out):
         shutil.rmtree(out)
@@ -55,6 +92,8 @@ def build(out):
         os.makedirs(os.path.join(out, dest), exist_ok=True)
         for f in files:
             shutil.copy2(f, os.path.join(out, dest, os.path.basename(f)))
+    with open(os.path.join(out, "gallery.json"), "w", encoding="utf-8") as f:
+        json.dump(gallery_entries(ROOT), f, ensure_ascii=False, indent=1)
     # Serve files as they are (no Jekyll processing on GitHub Pages).
     open(os.path.join(out, ".nojekyll"), "w").close()
 

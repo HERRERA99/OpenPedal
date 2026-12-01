@@ -9,6 +9,7 @@
 //! * [`DeviceCalibrations`] and [`resolve`] – device-default calibration and
 //!   override precedence.
 //! * [`Settings`] – application settings.
+//! * [`share`] – profile share codes.
 //! * [`HiddenDevicesLedger`] – recovery record for devices hidden via
 //!   HidHide.
 
@@ -20,6 +21,7 @@ pub mod migrate;
 mod paths;
 mod profile;
 mod settings;
+pub mod share;
 
 pub use calibration::{DeviceCalibrations, resolve};
 pub use error::StorageError;

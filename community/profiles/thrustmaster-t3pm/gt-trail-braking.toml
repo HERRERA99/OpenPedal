@@ -1,0 +1,17 @@
+schema_version = 1
+name = "GT trail braking"
+device = "thrustmaster-t3pm"
+created = "2026-12-01T12:00:00Z"
+modified = "2026-12-01T12:00:00Z"
+notes = "Starting point for GT cars: progressive brake for trail braking, a little smoothing that does not slow fast presses, light dead zones. By the OpenPedal maintainers."
+
+[axes.throttle]
+deadzone = { lower = 0.02, upper = 0.02 }
+
+[axes.brake]
+deadzone = { lower = 0.03, upper = 0.03 }
+curve = { kind = "preset", name = "brake-potentiometer" }
+smoothing = { kind = "one-euro", min_cutoff_hz = 1.5, beta = 2.0 }
+
+[axes.clutch]
+deadzone = { lower = 0.05, upper = 0.05 }
