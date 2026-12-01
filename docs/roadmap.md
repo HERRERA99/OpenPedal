@@ -22,7 +22,7 @@
 - More pedals, driven by community device definitions.
 - Combined axes (e.g. a combined throttle/brake axis for old games, rudder mode
   for flight sims).
-- Pedal telemetry graphs and "braking consistency" practice tools.
+- ~~Pedal telemetry graphs and "braking consistency" practice tools.~~ Done in 0.5.0 ([practice.md](practice.md)).
 - A background service mode, so processing runs with no UI process.
 - Linux support (hidraw + uinput, which needs no third-party drivers).
 - Our own signed UMDF virtual HID driver, to drop the vJoy dependency.

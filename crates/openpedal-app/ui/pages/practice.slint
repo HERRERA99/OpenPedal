@@ -1,0 +1,285 @@
+// Practice (docs/practice.md): a live trace of the last seconds of throttle
+// and brake, and a brake-target drill that measures every press.
+import { Theme } from "../tokens/theme.slint";
+import { Icons } from "../tokens/icons.slint";
+import { Card, Panel, Muted, Caption, Overline, Badge, Divider, ValueLabel } from "../components/basics.slint";
+import { Button, Slider } from "../components/controls.slint";
+import { EmptyState } from "../components/feedback.slint";
+import { PageHeader } from "../components/layout.slint";
+import { EditorState, PracticeState } from "../state.slint";
+
+// One line of the statistics: label on the left, value on the right.
+component StatRow inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> value;
+    min-height: 28px;
+    Text {
+        text: root.label;
+        color: Theme.text-2;
+        font-size: Theme.font-small;
+        vertical-alignment: center;
+        horizontal-stretch: 1;
+    }
+    Text {
+        text: root.value;
+        color: Theme.text;
+        font-size: Theme.font-body;
+        font-weight: 600;
+        vertical-alignment: center;
+    }
+}
+
+// Legend chip: coloured line + name.
+component Legend inherits HorizontalLayout {
+    in property <string> text;
+    in property <color> tone;
+    spacing: 6px;
+    VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: 14px;
+            height: 3px;
+            border-radius: 1.5px;
+            background: root.tone;
+        }
+    }
+    Text {
+        text: root.text;
+        color: Theme.text-2;
+        font-size: Theme.font-caption;
+        vertical-alignment: center;
+    }
+}
+
+export component PracticePage inherits Rectangle {
+    if !EditorState.has-device || !PracticeState.has-brake: EmptyState {
+        illustration: Icons.no-pedals;
+        title: @tr("No brake pedal");
+        text: @tr("Connect a pedal set with a brake and select it on the Devices page.");
+    }
+
+    if EditorState.has-device && PracticeState.has-brake: VerticalLayout {
+        padding: Theme.space-8;
+        spacing: Theme.space-5;
+        PageHeader {
+            title: @tr("Practice");
+            subtitle: @tr("Press the brake into the target band and release. Each press is measured from 5 % until you let go; the spread shows how consistent you are.");
+            Button {
+                text: @tr("Reset");
+                icon: Icons.revert;
+                has-icon: true;
+                enabled: PracticeState.stat-count > 0;
+                clicked => { PracticeState.reset(); }
+            }
+        }
+        HorizontalLayout {
+            spacing: Theme.space-5;
+            vertical-stretch: 1;
+            // ---- trace and presses ----
+            VerticalLayout {
+                horizontal-stretch: 1;
+                spacing: Theme.space-4;
+                Card {
+                    vertical-stretch: 1;
+                    VerticalLayout {
+                        padding: Theme.space-5;
+                        spacing: Theme.space-3;
+                        HorizontalLayout {
+                            spacing: Theme.space-4;
+                            Overline {
+                                text: @tr("LAST 6 SECONDS");
+                                vertical-alignment: center;
+                                horizontal-stretch: 1;
+                            }
+                            Legend {
+                                text: @tr("Throttle");
+                                tone: PracticeState.throttle-color;
+                            }
+                            Legend {
+                                text: @tr("Brake");
+                                tone: PracticeState.brake-color;
+                            }
+                            Legend {
+                                text: @tr("Target");
+                                tone: Theme.primary-text;
+                            }
+                        }
+                        chart := Rectangle {
+                            vertical-stretch: 1;
+                            min-height: 200px;
+                            background: Theme.surface-2;
+                            border-radius: Theme.radius-sm;
+                            clip: true;
+                            accessible-role: none;
+                            init => { PracticeState.chart-aspect = self.width / max(1px, self.height); }
+                            changed width => { PracticeState.chart-aspect = self.width / max(1px, self.height); }
+                            changed height => { PracticeState.chart-aspect = self.width / max(1px, self.height); }
+                            // Target band.
+                            Rectangle {
+                                y: parent.height * (1 - min(1, PracticeState.target + PracticeState.tolerance));
+                                height: parent.height * (min(1, PracticeState.target + PracticeState.tolerance) - max(0, PracticeState.target - PracticeState.tolerance));
+                                background: Theme.primary.with-alpha(0.16);
+                            }
+                            Rectangle {
+                                y: parent.height * (1 - PracticeState.target) - 0.5px;
+                                height: 1px;
+                                background: Theme.primary-text.with-alpha(0.7);
+                            }
+                            for i in [0.25, 0.5, 0.75]: Rectangle {
+                                y: parent.height * i;
+                                height: 1px;
+                                background: Theme.border;
+                            }
+                            Path {
+                                width: 100%;
+                                height: 100%;
+                                viewbox-width: 100 * PracticeState.chart-aspect;
+                                viewbox-height: 100;
+                                commands: PracticeState.throttle-path;
+                                stroke: PracticeState.throttle-color;
+                                stroke-width: 2px;
+                            }
+                            Path {
+                                width: 100%;
+                                height: 100%;
+                                viewbox-width: 100 * PracticeState.chart-aspect;
+                                viewbox-height: 100;
+                                commands: PracticeState.brake-path;
+                                stroke: PracticeState.brake-color;
+                                stroke-width: 3px;
+                            }
+                            // Live brake level on the right edge.
+                            Rectangle {
+                                x: parent.width - 8px;
+                                y: parent.height * (1 - PracticeState.brake) - 4px;
+                                width: 8px;
+                                height: 8px;
+                                border-radius: 4px;
+                                background: PracticeState.brake-color;
+                            }
+                        }
+                    }
+                }
+                Card {
+                    height: 130px;
+                    VerticalLayout {
+                        padding: Theme.space-5;
+                        spacing: Theme.space-3;
+                        Overline { text: @tr("RECENT PRESSES"); }
+                        bars := Rectangle {
+                            vertical-stretch: 1;
+                            accessible-role: none;
+                            if PracticeState.attempts.length == 0: Muted {
+                                text: @tr("Your presses will appear here.");
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            Rectangle {
+                                y: parent.height * (1 - PracticeState.target) - 0.5px;
+                                height: 1px;
+                                background: Theme.primary-text.with-alpha(0.6);
+                            }
+                            for a[i] in PracticeState.attempts: Rectangle {
+                                x: i * (parent.width / 20) + 3px;
+                                width: parent.width / 20 - 6px;
+                                y: parent.height * (1 - a.peak);
+                                height: parent.height * a.peak;
+                                border-radius: 3px;
+                                background: a.hit ? Theme.success : Theme.warning;
+                            }
+                        }
+                    }
+                }
+            }
+            // ---- drill ----
+            VerticalLayout {
+                width: 340px;
+                spacing: Theme.space-4;
+                alignment: start;
+                Panel {
+                    title: @tr("Target");
+                    icon: Icons.practice;
+                    has-icon: true;
+                    VerticalLayout {
+                        spacing: 4px;
+                        ValueLabel {
+                            label: @tr("Brake target");
+                            value: round(PracticeState.target * 100) + " %";
+                        }
+                        Slider {
+                            minimum: 0.1;
+                            maximum: 1.0;
+                            label: @tr("Brake target");
+                            accent: PracticeState.brake-color;
+                            value <=> PracticeState.target;
+                            changed(v) => { PracticeState.set-target(v); }
+                        }
+                    }
+                    VerticalLayout {
+                        spacing: 4px;
+                        ValueLabel {
+                            label: @tr("Tolerance");
+                            value: "± " + round(PracticeState.tolerance * 100) + " %";
+                        }
+                        Slider {
+                            minimum: 0.01;
+                            maximum: 0.15;
+                            label: @tr("Tolerance");
+                            value <=> PracticeState.tolerance;
+                            changed(v) => { PracticeState.set-tolerance(v); }
+                        }
+                    }
+                }
+                Panel {
+                    title: @tr("Results");
+                    HorizontalLayout {
+                        spacing: Theme.space-3;
+                        VerticalLayout {
+                            alignment: center;
+                            horizontal-stretch: 1;
+                            Caption { text: @tr("Last press"); }
+                            Text {
+                                text: PracticeState.has-last ? PracticeState.last-peak : "—";
+                                color: Theme.text;
+                                font-size: Theme.font-display;
+                                font-weight: 700;
+                            }
+                        }
+                        if PracticeState.has-last: VerticalLayout {
+                            alignment: center;
+                            Badge {
+                                text: PracticeState.last-hit ? @tr("on target") : @tr("missed");
+                                tone: PracticeState.last-hit ? Theme.success : Theme.warning;
+                            }
+                        }
+                    }
+                    StatRow {
+                        label: @tr("Error (percentage points)");
+                        value: PracticeState.has-last ? PracticeState.last-error : "—";
+                    }
+                    StatRow {
+                        label: @tr("Time to reach the band");
+                        value: PracticeState.has-last ? PracticeState.last-time : "—";
+                    }
+                    Divider { }
+                    StatRow {
+                        label: @tr("Presses on target");
+                        value: PracticeState.stat-hits + " / " + PracticeState.stat-count;
+                    }
+                    StatRow {
+                        label: @tr("Average error (points)");
+                        value: PracticeState.stat-error;
+                    }
+                    StatRow {
+                        label: @tr("Consistency (spread, points)");
+                        value: PracticeState.stat-consistency;
+                    }
+                    StatRow {
+                        label: @tr("Average time to the band");
+                        value: PracticeState.stat-time;
+                    }
+                }
+            }
+        }
+    }
+}

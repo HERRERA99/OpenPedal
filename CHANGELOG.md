@@ -13,6 +13,11 @@ All notable changes to this project are documented here. The format follows
   `.exe`. The first running game in the list wins, a profile picked by hand
   is kept, and unsaved changes are never discarded. Turn it off with
   **Switch automatically** (`docs/game-profiles.md`).
+- **Practice page.** A live trace of the last 6 seconds of throttle and
+  brake, and a brake-target drill: choose a target and a tolerance, press
+  and release, and see each press's peak, error and time to the band, plus
+  presses on target, average error and consistency over the last 20
+  (`docs/practice.md`).
 
 ## [0.4.0] – 2026-11-28
 

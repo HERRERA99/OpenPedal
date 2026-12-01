@@ -63,6 +63,12 @@ export struct GameRow {
     active: bool,
 }
 
+// One brake press of the practice drill (docs/practice.md).
+export struct AttemptBar {
+    peak: float,
+    hit: bool,
+}
+
 // Page ids shown in the navigation rail.
 export global Pages {
     out property <int> devices: 0;
@@ -71,6 +77,7 @@ export global Pages {
     out property <int> setup: 3;
     out property <int> settings: 4;
     out property <int> games: 5;
+    out property <int> practice: 6;
 }
 
 export global ShellState {
@@ -179,6 +186,43 @@ export global GamesState {
     callback remove-game(int);
     // (game index, index in profile-choices)
     callback set-game-profile(int, int);
+}
+
+// Pedal practice (docs/practice.md): live trace and brake-target drill.
+export global PracticeState {
+    // The selected device has a brake.
+    in-out property <bool> has-brake;
+    // Slint Path commands in a (100 * chart-aspect) x 100 view box (last 6
+    // seconds). Path keeps the view box's aspect ratio, so the chart reports
+    // its width / height here.
+    in-out property <float> chart-aspect: 3;
+    in-out property <string> throttle-path;
+    in-out property <string> brake-path;
+    in-out property <float> brake;
+    in-out property <float> throttle;
+    in-out property <color> throttle-color: #3ddc84;
+    in-out property <color> brake-color: #ff5c6c;
+    // Drill: target and half band width (0..1).
+    in-out property <float> target: 0.7;
+    in-out property <float> tolerance: 0.05;
+    in-out property <bool> pressing;
+    // Last press.
+    in-out property <bool> has-last;
+    in-out property <bool> last-hit;
+    in-out property <string> last-peak;
+    in-out property <string> last-error;
+    in-out property <string> last-time;
+    // Recent presses, oldest first.
+    in-out property <[AttemptBar]> attempts;
+    // Session statistics, formatted.
+    in-out property <int> stat-count;
+    in-out property <int> stat-hits;
+    in-out property <string> stat-error;
+    in-out property <string> stat-consistency;
+    in-out property <string> stat-time;
+    callback set-target(float);
+    callback set-tolerance(float);
+    callback reset();
 }
 
 export global SetupState {

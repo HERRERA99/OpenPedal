@@ -40,13 +40,14 @@ use crate::editor::DeviceEditor;
 use crate::games::{self, GameSwitcher, UnitView};
 use crate::options::Options;
 use crate::pedal_setup::{PedalSetup, SetupView};
+use crate::practice::{self, BrakeDrill, Trace};
 use crate::tray::{self, CloseAction, Tray, TrayAction, TrayTexts};
 use crate::viewmodel;
 use crate::wizard::{self, Step};
 use crate::{
-    AppWindow, AxisLive, CalibRow, CalibState, CurvePoint, DeviceCard, EditorState, GameRow,
-    GamesState, HubState, OtherDevice, PedalSetupState, PrefsState, ProfileRow, ProfilesState,
-    SetupRow, SetupState, Strings, UpdateState, WizardState,
+    AppWindow, AttemptBar, AxisLive, CalibRow, CalibState, CurvePoint, DeviceCard, EditorState,
+    GameRow, GamesState, HubState, OtherDevice, PedalSetupState, PracticeState, PrefsState,
+    ProfileRow, ProfilesState, SetupRow, SetupState, Strings, UpdateState, WizardState,
 };
 
 const TICK: Duration = Duration::from_millis(16);
@@ -143,6 +144,12 @@ struct State {
     game_profile_slugs: Vec<String>,
     /// `(exe name, path)` behind `GamesState.running-programs`.
     running_programs: Vec<(String, String)>,
+    /// Practice page (docs/practice.md): trace, drill and their clock.
+    trace: Trace,
+    drill: BrakeDrill,
+    practice_clock: Instant,
+    /// Unit the trace and drill belong to.
+    practice_unit: Option<String>,
 }
 
 /// Messages from the update worker thread.
@@ -270,6 +277,10 @@ pub fn run(opts: &Options, paths: Paths) -> Result<()> {
         games_running: BTreeSet::new(),
         game_profile_slugs: Vec::new(),
         running_programs: Vec::new(),
+        trace: Trace::default(),
+        drill: BrakeDrill::default(),
+        practice_clock: Instant::now(),
+        practice_unit: None,
     }));
     state.borrow_mut().refresh_games_ui();
     state.borrow().refresh_deps_ui();
@@ -1345,6 +1356,7 @@ impl State {
                 ui.set_latency_text(viewmodel::latency_ms(t.latency.p99_us).into());
                 ui.set_device_placeholder(t.placeholder);
                 sync_model(&self.editor_axes_model, live_axes(&ui, &t));
+                self.tick_practice(&ui, &t);
                 ui.set_backend_index(i32::from(t.backend != BackendKind::Null));
                 if ui.get_calib_open() && ui.get_calib_step() == 0 {
                     let rows: Vec<CalibRow> = t
@@ -1970,6 +1982,79 @@ impl State {
             self.settings.backends.insert(dev, pref);
             self.save_settings();
         }
+    }
+
+    // ---------------- practice (docs/practice.md) ----------------
+
+    /// Feeds the trace and the brake drill with the selected device, and
+    /// redraws the Practice page while it is shown.
+    fn tick_practice(&mut self, ui: &AppWindow, t: &DeviceTelemetry) {
+        let output = |id: AxisId| t.axes.iter().find(|a| a.id == Some(id)).map(|a| a.output);
+        let brake = output(AxisId::Brake);
+        let throttle = output(AxisId::Throttle).unwrap_or(0.0);
+        let p = ui.global::<PracticeState>();
+        p.set_has_brake(brake.is_some());
+        let Some(brake) = brake else { return };
+        if self.practice_unit.as_deref() != Some(t.unit.as_str()) {
+            self.practice_unit = Some(t.unit.clone());
+            self.trace.clear();
+            self.drill.reset();
+            self.refresh_practice_results();
+        }
+        let now = self.practice_clock.elapsed().as_secs_f32();
+        self.trace.push(now, throttle, brake);
+        if self.drill.update(now, brake).is_some() {
+            self.refresh_practice_results();
+        }
+        if ui.get_page() == 6 {
+            let width = 100.0 * p.get_chart_aspect();
+            p.set_throttle_path(self.trace.path(now, false, width).into());
+            p.set_brake_path(self.trace.path(now, true, width).into());
+            p.set_brake(brake);
+            p.set_throttle(throttle);
+            p.set_pressing(self.drill.pressing());
+            p.set_throttle_color(axis_color(AxisId::Throttle));
+            p.set_brake_color(axis_color(AxisId::Brake));
+        }
+    }
+
+    /// Pushes the last press, recent presses and statistics.
+    fn refresh_practice_results(&self) {
+        let Some(ui) = self.ui() else { return };
+        let p = ui.global::<PracticeState>();
+        let seconds = |s: Option<f32>| s.map_or_else(|| "—".to_owned(), |s| format!("{s:.2} s"));
+        let last = self.drill.attempts().last().copied();
+        p.set_has_last(last.is_some());
+        if let Some(a) = last {
+            p.set_last_hit(a.hit);
+            p.set_last_peak(viewmodel::percent(a.peak).into());
+            p.set_last_error(practice::signed_points(a.error).into());
+            p.set_last_time(seconds(a.time_to_band).into());
+        }
+        let bars: Vec<AttemptBar> = self
+            .drill
+            .attempts()
+            .map(|a| AttemptBar {
+                peak: a.peak,
+                hit: a.hit,
+            })
+            .collect();
+        p.set_attempts(ModelRc::new(VecModel::from(bars)));
+        let st = self.drill.stats();
+        p.set_stat_count(i32::try_from(st.count).unwrap_or(i32::MAX));
+        p.set_stat_hits(i32::try_from(st.hits).unwrap_or(i32::MAX));
+        let points = |v: f32| {
+            if st.count == 0 {
+                "—".to_owned()
+            } else {
+                format!("{:.1}", v * 100.0)
+            }
+        };
+        p.set_stat_error(points(st.mean_abs_error).into());
+        p.set_stat_consistency(points(st.consistency).into());
+        p.set_stat_time(seconds(st.mean_time_to_band).into());
+        p.set_target(self.drill.target());
+        p.set_tolerance(self.drill.tolerance());
     }
 
     // ---------------- per-game profiles (docs/game-profiles.md) ----------------
@@ -2667,6 +2752,22 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
             }
             s.refresh_profiles();
         }
+    });
+
+    // practice
+    on!(PracticeState, on_set_target, |s, v| {
+        let tol = s.drill.tolerance();
+        s.drill.set_target(v, tol);
+        s.refresh_practice_results();
+    });
+    on!(PracticeState, on_set_tolerance, |s, v| {
+        let target = s.drill.target();
+        s.drill.set_target(target, v);
+        s.refresh_practice_results();
+    });
+    on!(PracticeState, on_reset, |s| {
+        s.drill.reset();
+        s.refresh_practice_results();
     });
 
     // per-game profiles

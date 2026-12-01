@@ -50,6 +50,8 @@ follow the **[user guide](docs/user-guide.md)**
 - Profiles (versioned TOML): import/export, default per device, undo/redo.
 - **Per-game profiles:** each game gets its own profile, switched
   automatically while it runs and restored when it closes.
+- **Practice:** a live throttle/brake trace and a brake-target drill that
+  measures accuracy and consistency.
   Calibration is stored per physical unit.
 - Crash-safe virtual output: pedals hidden by OpenPedal are always restored
   ([ADR-0011](docs/adr/0011-hardware-recovery-and-single-instance.md)).

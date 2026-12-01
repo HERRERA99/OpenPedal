@@ -1021,3 +1021,99 @@ msgstr "{} está abierto, pero el editor de pedales tiene cambios sin guardar. G
 msgctxt "Strings"
 msgid "{} is already in the list"
 msgstr "{} ya está en la lista"
+
+msgctxt "AppWindow"
+msgid "Practice"
+msgstr "Práctica"
+
+msgctxt "PracticePage"
+msgid "No brake pedal"
+msgstr "No hay pedal de freno"
+
+msgctxt "PracticePage"
+msgid "Connect a pedal set with a brake and select it on the Devices page."
+msgstr "Conecta unos pedales con freno y elígelos en la página Dispositivos."
+
+msgctxt "PracticePage"
+msgid "Practice"
+msgstr "Práctica"
+
+msgctxt "PracticePage"
+msgid "Press the brake into the target band and release. Each press is measured from 5 % until you let go; the spread shows how consistent you are."
+msgstr "Pisa el freno hasta la banda objetivo y suelta. Cada frenada se mide desde el 5 % hasta que sueltas; la dispersión indica lo constante que eres."
+
+msgctxt "PracticePage"
+msgid "Reset"
+msgstr "Reiniciar"
+
+msgctxt "PracticePage"
+msgid "LAST 6 SECONDS"
+msgstr "ÚLTIMOS 6 SEGUNDOS"
+
+msgctxt "PracticePage"
+msgid "Throttle"
+msgstr "Acelerador"
+
+msgctxt "PracticePage"
+msgid "Brake"
+msgstr "Freno"
+
+msgctxt "PracticePage"
+msgid "Target"
+msgstr "Objetivo"
+
+msgctxt "PracticePage"
+msgid "RECENT PRESSES"
+msgstr "ÚLTIMAS FRENADAS"
+
+msgctxt "PracticePage"
+msgid "Your presses will appear here."
+msgstr "Aquí aparecerán tus frenadas."
+
+msgctxt "PracticePage"
+msgid "Brake target"
+msgstr "Objetivo de frenada"
+
+msgctxt "PracticePage"
+msgid "Tolerance"
+msgstr "Tolerancia"
+
+msgctxt "PracticePage"
+msgid "Results"
+msgstr "Resultados"
+
+msgctxt "PracticePage"
+msgid "Last press"
+msgstr "Última frenada"
+
+msgctxt "PracticePage"
+msgid "on target"
+msgstr "en el objetivo"
+
+msgctxt "PracticePage"
+msgid "missed"
+msgstr "fallada"
+
+msgctxt "PracticePage"
+msgid "Error (percentage points)"
+msgstr "Error (puntos porcentuales)"
+
+msgctxt "PracticePage"
+msgid "Time to reach the band"
+msgstr "Tiempo hasta la banda"
+
+msgctxt "PracticePage"
+msgid "Presses on target"
+msgstr "Frenadas en el objetivo"
+
+msgctxt "PracticePage"
+msgid "Average error (points)"
+msgstr "Error medio (puntos)"
+
+msgctxt "PracticePage"
+msgid "Consistency (spread, points)"
+msgstr "Constancia (dispersión, puntos)"
+
+msgctxt "PracticePage"
+msgid "Average time to the band"
+msgstr "Tiempo medio hasta la banda"

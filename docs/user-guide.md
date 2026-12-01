@@ -106,6 +106,15 @@ Some games run through a launcher: add the program that runs while you
 drive (Assetto Corsa Competizione is `AC2-Win64-Shipping.exe`). Details:
 [game-profiles.md](game-profiles.md).
 
+## Practice: brake control
+
+The **Practice** page draws the last 6 seconds of throttle and brake, and
+runs a drill: pick a brake target (for example 70 %) and a tolerance, then
+press the brake and release, again and again. Each press shows its peak,
+how far it was from the target and how long it took to get there; the
+session totals show how many presses were on target and how consistent you
+are (the spread of your peaks). Details: [practice.md](practice.md).
+
 ## Tray
 
 With the virtual output on, closing the window keeps OpenPedal in the

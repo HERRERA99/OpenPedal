@@ -588,3 +588,49 @@ fn games_page_lists_games_and_reports_choices() {
     removes[1].mock_single_click(slint::platform::PointerEventButton::Left);
     assert_eq!(removed.get(), 1);
 }
+
+/// The Practice page (docs/practice.md) shows an empty state without a
+/// brake, one bar per press, and reports target changes and Reset.
+#[test]
+fn practice_page_shows_presses_and_reports_changes() {
+    i_slint_backend_testing::init_no_event_loop();
+    let ui = AppWindow::new().expect("AppWindow");
+    ui.window().set_size(slint::LogicalSize::new(1280.0, 800.0));
+    ui.set_has_device(true);
+    ui.set_page(6);
+    let p = ui.global::<crate::PracticeState>();
+    assert_eq!(
+        ElementHandle::find_by_element_type_name(&ui, "Slider").count(),
+        0,
+        "no brake: empty state"
+    );
+    p.set_has_brake(true);
+    p.set_attempts(ModelRc::new(VecModel::from(vec![
+        crate::AttemptBar {
+            peak: 0.7,
+            hit: true,
+        },
+        crate::AttemptBar {
+            peak: 0.9,
+            hit: false,
+        },
+    ])));
+    p.set_stat_count(2);
+    let target = std::rc::Rc::new(std::cell::Cell::new(-1.0_f32));
+    let t = target.clone();
+    p.on_set_target(move |v| t.set(v));
+    let resets = std::rc::Rc::new(std::cell::Cell::new(0));
+    let r = resets.clone();
+    p.on_reset(move || r.set(r.get() + 1));
+
+    let sliders: Vec<_> = ElementHandle::find_by_element_type_name(&ui, "Slider").collect();
+    assert_eq!(sliders.len(), 2, "target and tolerance");
+    sliders[0].invoke_accessible_increment_action();
+    assert!(target.get() > 0.7, "target slider reaches set-target");
+
+    // The reset button is the only Button on the page.
+    let buttons: Vec<_> = ElementHandle::find_by_element_type_name(&ui, "Button").collect();
+    assert_eq!(buttons.len(), 1);
+    buttons[0].mock_single_click(slint::platform::PointerEventButton::Left);
+    assert_eq!(resets.get(), 1);
+}

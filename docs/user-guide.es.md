@@ -108,6 +108,15 @@ Algunos juegos se abren con un lanzador: añade el programa que está abierto
 mientras conduces (Assetto Corsa Competizione es `AC2-Win64-Shipping.exe`).
 Detalles: [game-profiles.md](game-profiles.md).
 
+## Práctica: control del freno
+
+La página **Práctica** dibuja los últimos 6 segundos de acelerador y freno,
+y propone un ejercicio: elige un objetivo de frenada (por ejemplo 70 %) y
+una tolerancia, y pisa y suelta el freno una y otra vez. Cada frenada
+muestra su pico, cuánto se alejó del objetivo y cuánto tardó en llegar; el
+resumen de la sesión indica cuántas frenadas acertaron y lo constante que
+eres (la dispersión de los picos). Detalles: [practice.md](practice.md).
+
 ## Bandeja del sistema
 
 Con la salida virtual activa, cerrar la ventana deja OpenPedal en el área de

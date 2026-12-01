@@ -14,21 +14,22 @@ import { NavRail, NavEntry } from "components/layout.slint";
 import { Toast } from "components/feedback.slint";
 import {
     AxisLive, CurvePoint, DeviceCard, CalibRow, ProfileRow, Pages,
-    OtherDevice, SetupRow, GameRow,
-    ShellState, HubState, EditorState, CalibState, ProfilesState, GamesState,
+    OtherDevice, SetupRow, GameRow, AttemptBar,
+    ShellState, HubState, EditorState, CalibState, ProfilesState, GamesState, PracticeState,
     SetupState, PrefsState, UpdateState, WizardState, PedalSetupState,
 } from "state.slint";
 import { HubPage } from "pages/hub.slint";
 import { EditorPage } from "pages/editor.slint";
 import { ProfilesPage } from "pages/profiles.slint";
 import { GamesPage } from "pages/games.slint";
+import { PracticePage } from "pages/practice.slint";
 import { SetupPage } from "pages/setup.slint";
 import { SettingsPage } from "pages/settings.slint";
 import { WizardDialog, CalibrationDialog, PedalSetupDialog } from "pages/dialogs.slint";
 
-export { AxisLive, CurvePoint, DeviceCard, CalibRow, ProfileRow, OtherDevice, SetupRow, GameRow, Theme, Strings }
+export { AxisLive, CurvePoint, DeviceCard, CalibRow, ProfileRow, OtherDevice, SetupRow, GameRow, AttemptBar, Theme, Strings }
 // Feature globals: the Rust controller registers its callbacks on these.
-export { HubState, EditorState, CalibState, ProfilesState, GamesState, SetupState, PrefsState, UpdateState, WizardState, PedalSetupState }
+export { HubState, EditorState, CalibState, ProfilesState, GamesState, PracticeState, SetupState, PrefsState, UpdateState, WizardState, PedalSetupState }
 
 export component AppWindow inherits Window {
     title: "OpenPedal";
@@ -152,6 +153,7 @@ export component AppWindow inherits Window {
                 { id: Pages.editor, label: @tr("Pedal editor"), icon: Icons.curve },
                 { id: Pages.profiles, label: @tr("Profiles"), icon: Icons.profiles },
                 { id: Pages.games, label: @tr("Games"), icon: Icons.games },
+                { id: Pages.practice, label: @tr("Practice"), icon: Icons.practice },
                 { id: Pages.setup, label: @tr("Setup & drivers"), icon: Icons.drivers },
                 { id: Pages.settings, label: @tr("Settings"), icon: Icons.settings },
             ];
@@ -178,6 +180,7 @@ export component AppWindow inherits Window {
             if ShellState.page == Pages.editor: EditorPage { }
             if ShellState.page == Pages.profiles: ProfilesPage { }
             if ShellState.page == Pages.games: GamesPage { }
+            if ShellState.page == Pages.practice: PracticePage { }
             if ShellState.page == Pages.setup: SetupPage { }
             if ShellState.page == Pages.settings: SettingsPage { }
         }
