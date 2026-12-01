@@ -20,8 +20,7 @@
 
 - ~~Per-game automatic profile switching (watch running processes).~~ Done in 0.5.0 ([game-profiles.md](game-profiles.md)).
 - More pedals, driven by community device definitions.
-- Combined axes (e.g. a combined throttle/brake axis for old games, rudder mode
-  for flight sims).
+- ~~Combined axes (combined throttle/brake for old games, rudder mode for flight sims).~~ Done in 0.5.0 ([combined-axes.md](combined-axes.md)).
 - ~~Pedal telemetry graphs and "braking consistency" practice tools.~~ Done in 0.5.0 ([practice.md](practice.md)).
 - A background service mode, so processing runs with no UI process.
 - Linux support (hidraw + uinput, which needs no third-party drivers).

@@ -113,6 +113,16 @@ impl GameRule {
     }
 }
 
+/// Extra virtual axes of one device (docs/combined-axes.md).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, Default)]
+#[serde(default)]
+pub struct OutputMix {
+    /// Throttle and brake combined on one axis (vJoy X).
+    pub combined: bool,
+    /// Rudder from the clutch and throttle (vJoy Rx).
+    pub rudder: bool,
+}
+
 /// Persistent application settings.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -146,6 +156,8 @@ pub struct Settings {
     /// Games with their own profiles, in priority order (the first running
     /// one wins).
     pub games: Vec<GameRule>,
+    /// Extra virtual axes per device id.
+    pub mixes: BTreeMap<String, OutputMix>,
     /// Set when the file was written by a newer version; such settings are
     /// used but never saved back (review R24).
     #[serde(skip)]
@@ -169,6 +181,7 @@ impl Default for Settings {
             last_update_check: None,
             auto_switch: true,
             games: Vec::new(),
+            mixes: BTreeMap::new(),
             read_only: false,
         }
     }
@@ -213,6 +226,20 @@ impl Settings {
     /// Backend preference for a device (default: monitor only).
     pub fn backend_for(&self, device_id: &str) -> BackendPreference {
         self.backends.get(device_id).copied().unwrap_or_default()
+    }
+
+    /// Extra virtual axes for a device (default: none).
+    pub fn mix_for(&self, device_id: &str) -> OutputMix {
+        self.mixes.get(device_id).copied().unwrap_or_default()
+    }
+
+    /// Sets the extra axes of a device; an empty mix is not stored.
+    pub fn set_mix(&mut self, device_id: &str, mix: OutputMix) {
+        if mix == OutputMix::default() {
+            self.mixes.remove(device_id);
+        } else {
+            self.mixes.insert(device_id.to_owned(), mix);
+        }
     }
 
     /// Index of the rule for an executable, if any.
@@ -336,6 +363,24 @@ mod tests {
         assert_eq!(Language::En.resolve(Some("es")), Language::En);
         assert_eq!(Language::Es.code(), "es");
         assert_eq!(Language::Auto.code(), "en");
+    }
+
+    #[test]
+    fn output_mixes_round_trip_and_default() {
+        let d = tempfile::tempdir().unwrap();
+        let paths = Paths::at(d.path());
+        let mut s = Settings::default();
+        assert_eq!(s.mix_for("t3pm"), OutputMix::default());
+        let mix = OutputMix {
+            combined: true,
+            rudder: false,
+        };
+        s.set_mix("t3pm", mix);
+        s.save(&paths).unwrap();
+        let loaded = Settings::load(&paths).unwrap();
+        assert_eq!(loaded.mix_for("t3pm"), mix);
+        s.set_mix("t3pm", OutputMix::default());
+        assert!(s.mixes.is_empty(), "an empty mix is not stored");
     }
 
     #[test]

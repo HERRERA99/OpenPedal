@@ -22,7 +22,7 @@ use openpedal_engine::{
     SessionCommand, SessionState, VirtualOutputCoordinator,
 };
 use openpedal_hid::{HidApiBackend, HidBackend, SimulatedBackend};
-use openpedal_output::{AxisMapping, BackendKind, NullBackend, OutputLayout, VJoyBackend};
+use openpedal_output::{AxisMapping, AxisMix, BackendKind, NullBackend, OutputLayout, VJoyBackend};
 use openpedal_storage::{
     DeviceCalibrations, GameRule, HiddenDevicesLedger, Language, Paths, Profile, ProfileStatus,
     ProfileStore, Settings, Theme, exe_key, resolve,
@@ -1506,6 +1506,45 @@ impl State {
         }
         self.refresh_profiles();
         self.refresh_editor();
+        self.refresh_mix_ui();
+    }
+
+    /// Shows the extra axes of the selected device.
+    fn refresh_mix_ui(&self) {
+        let (Some(ui), Some(dev)) = (self.ui(), self.selected_device_id()) else {
+            return;
+        };
+        let mix = self.settings.mix_for(&dev);
+        let st = ui.global::<SetupState>();
+        st.set_mix_combined(mix.combined);
+        st.set_mix_rudder(mix.rudder);
+    }
+
+    /// Changes the extra axes of the selected device and, if its virtual
+    /// output is on, restarts it so they take effect.
+    fn change_mix(&mut self, f: impl FnOnce(&mut openpedal_storage::OutputMix)) {
+        let (Some(dev), Some(path)) = (self.selected_device_id(), self.selected.clone()) else {
+            return;
+        };
+        let before = self.settings.mix_for(&dev);
+        let mut mix = before;
+        f(&mut mix);
+        self.settings.set_mix(&dev, mix);
+        if self.virtual_active.contains(&path) {
+            self.deactivate_virtual(&path);
+            self.activate_virtual(&path, &dev);
+            if !self.virtual_active.contains(&path) {
+                // E.g. the axis is disabled in vJoy (the toast says which):
+                // keep the pedals working with the previous axes.
+                self.settings.set_mix(&dev, before);
+                self.activate_virtual(&path, &dev);
+            }
+            if let Some(ui) = self.ui() {
+                ui.set_backend_index(i32::from(self.virtual_active.contains(&path)));
+            }
+        }
+        self.save_settings();
+        self.refresh_mix_ui();
     }
 
     fn load_editor(&mut self, def: &DeviceDefinition, slug: Option<String>) {
@@ -1877,11 +1916,16 @@ impl State {
             .map(|d| d.axes.iter().map(|a| a.id).collect())
             .unwrap_or_default();
         let layout = OutputLayout { axes };
+        let mix = self.settings.mix_for(device_id);
         let mut backend = VJoyBackend::with_dll(
             VJOY_DEVICE,
             AxisMapping::default(),
             self.deps.vjoy_dll.clone(),
-        );
+        )
+        .with_mix(AxisMix {
+            combined: mix.combined,
+            rudder: mix.rudder,
+        });
         let result = match (instance_id_from_path(path), self.coordinator.as_mut()) {
             // Real device: the coordinator opens the backend, then hides the pedal.
             (Some(id), Some(c)) => c
@@ -2752,6 +2796,14 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
             }
             s.refresh_profiles();
         }
+    });
+
+    // extra virtual axes
+    on!(SetupState, on_set_mix_combined, |s, on| {
+        s.change_mix(|m| m.combined = on);
+    });
+    on!(SetupState, on_set_mix_rudder, |s, on| {
+        s.change_mix(|m| m.rudder = on);
     });
 
     // practice

@@ -14,4 +14,4 @@ pub use backend::{
     BackendKind, NullBackend, OutputBackend, OutputError, OutputLayout, RecordingBackend,
     RecordingHandle,
 };
-pub use vjoy::{AxisMapping, VJoyBackend, scale_to_vjoy};
+pub use vjoy::{AxisMapping, AxisMix, VJoyBackend, combined_value, rudder_value, scale_to_vjoy};

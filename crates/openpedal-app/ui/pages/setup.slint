@@ -3,9 +3,9 @@ import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../tokens/theme.slint";
 import { Icons } from "../tokens/icons.slint";
 import { Card, Panel, Muted, Body, Icon, StatusPill, LevelBar, BusyBar } from "../components/basics.slint";
-import { Button } from "../components/controls.slint";
+import { Button, Toggle } from "../components/controls.slint";
 import { PageHeader } from "../components/layout.slint";
-import { SetupState } from "../state.slint";
+import { SetupState, EditorState } from "../state.slint";
 
 // Download / installer progress shared by this page and the wizard.
 export component InstallProgress inherits VerticalLayout {
@@ -123,6 +123,22 @@ export component SetupPage inherits Rectangle {
             if SetupState.install-busy: Card {
                 InstallProgress {
                     padding: Theme.space-5;
+                }
+            }
+            if EditorState.has-device: Panel {
+                title: @tr("Extra axes for {}", EditorState.device-name);
+                subtitle: @tr("Published on the virtual device next to the normal pedal axes, for games that expect them. Changing them restarts the virtual output for a moment.");
+                icon: Icons.virtual;
+                has-icon: true;
+                Toggle {
+                    text: @tr("Combined throttle and brake (vJoy X): centre at rest, throttle up, brake down. For older games.");
+                    checked <=> SetupState.mix-combined;
+                    toggled(on) => { SetupState.set-mix-combined(on); }
+                }
+                Toggle {
+                    text: @tr("Rudder (vJoy Rx): clutch to the left, throttle to the right. For flight simulators.");
+                    checked <=> SetupState.mix-rudder;
+                    toggled(on) => { SetupState.set-mix-rudder(on); }
                 }
             }
             Panel {

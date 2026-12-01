@@ -108,6 +108,20 @@ Algunos juegos se abren con un lanzador: añade el programa que está abierto
 mientras conduces (Assetto Corsa Competizione es `AC2-Win64-Shipping.exe`).
 Detalles: [game-profiles.md](game-profiles.md).
 
+## Ejes adicionales: pedales combinados y timón
+
+Para los juegos que los necesitan, **Instalación y drivers → Ejes
+adicionales** añade dos ejes opcionales al dispositivo virtual de los
+pedales seleccionados:
+
+- **Acelerador y freno combinados** (vJoy X), para juegos antiguos: en
+  reposo queda en el centro, el acelerador lo sube y el freno lo baja.
+- **Timón** (vJoy Rx), para simuladores de vuelo: el embrague gira a la
+  izquierda y el acelerador a la derecha.
+
+Los ejes normales de los pedales siguen funcionando. Detalles:
+[combined-axes.md](combined-axes.md).
+
 ## Práctica: control del freno
 
 La página **Práctica** dibuja los últimos 6 segundos de acelerador y freno,

@@ -91,6 +91,78 @@ impl AxisMapping {
     }
 }
 
+/// Extra axes computed from the pedals and published next to them
+/// (docs/combined-axes.md). The separate pedal axes are always published.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub struct AxisMix {
+    /// Throttle and brake on one axis ([`AxisMix::COMBINED`]), for old games
+    /// that expect "combined pedals": at rest it sits in the centre, the
+    /// throttle moves it to the maximum and the brake to the minimum.
+    pub combined: bool,
+    /// Rudder ([`AxisMix::RUDDER`]) for flight simulators: the clutch (left
+    /// pedal) moves it to the minimum, the throttle (right pedal) to the
+    /// maximum, centred when both rest or both are pressed equally.
+    pub rudder: bool,
+}
+
+impl AxisMix {
+    /// vJoy axis of the combined throttle/brake axis.
+    pub const COMBINED: u32 = usage::X;
+    /// vJoy axis of the rudder.
+    pub const RUDDER: u32 = usage::RX;
+
+    /// Whether any mixed axis is enabled.
+    pub fn is_active(&self) -> bool {
+        self.combined || self.rudder
+    }
+
+    /// `(vJoy usage, value)` of each enabled mixed axis, from the
+    /// `[throttle, brake, clutch]` outputs (`0..=1`).
+    pub fn outputs(&self, [throttle, brake, clutch]: [f32; 3]) -> Vec<(u32, f32)> {
+        let mut out = Vec::with_capacity(2);
+        if self.combined {
+            out.push((Self::COMBINED, combined_value(throttle, brake)));
+        }
+        if self.rudder {
+            out.push((Self::RUDDER, rudder_value(clutch, throttle)));
+        }
+        out
+    }
+}
+
+fn finite01(v: f32) -> f32 {
+    if v.is_finite() {
+        v.clamp(0.0, 1.0)
+    } else {
+        0.0
+    }
+}
+
+/// Combined pedals: `0.5 + (throttle − brake) / 2`, in `0..=1`.
+pub fn combined_value(throttle: f32, brake: f32) -> f32 {
+    (0.5 + (finite01(throttle) - finite01(brake)) / 2.0).clamp(0.0, 1.0)
+}
+
+/// Rudder: `0.5 + (right − left) / 2`, in `0..=1`.
+pub fn rudder_value(left: f32, right: f32) -> f32 {
+    (0.5 + (finite01(right) - finite01(left)) / 2.0).clamp(0.0, 1.0)
+}
+
+/// Display name of a vJoy axis usage.
+pub fn usage_name(u: u32) -> &'static str {
+    match u {
+        usage::X => "X",
+        usage::Y => "Y",
+        usage::Z => "Z",
+        usage::RX => "Rx",
+        usage::RY => "Ry",
+        usage::RZ => "Rz",
+        usage::SL0 => "Slider 0",
+        usage::SL1 => "Slider 1",
+        _ => "?",
+    }
+}
+
 /// vJoy device status (`VjdStat`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum VjdStatus {
@@ -290,6 +362,9 @@ pub struct VJoyBackend {
     api: Option<Box<dyn VjoyApiLike>>,
     acquired: bool,
     usages: Vec<(AxisId, u32)>,
+    mix: AxisMix,
+    /// Last throttle, brake and clutch outputs, for the mixed axes.
+    pedals: [f32; 3],
 }
 
 impl std::fmt::Debug for VJoyBackend {
@@ -327,7 +402,15 @@ impl VJoyBackend {
             api: None,
             acquired: false,
             usages: Vec::new(),
+            mix: AxisMix::default(),
+            pedals: [0.0; 3],
         }
+    }
+
+    /// Also publishes the mixed axes of `mix` (docs/combined-axes.md).
+    pub fn with_mix(mut self, mix: AxisMix) -> Self {
+        self.mix = mix;
+        self
     }
 
     /// Whether the device is currently acquired.
@@ -371,6 +454,19 @@ impl OutputBackend for VJoyBackend {
             api.relinquish(id);
             return Err(OutputError::AxisMissing { device: id, axis });
         }
+        if let Some((usage, _)) = self
+            .mix
+            .outputs([0.0; 3])
+            .into_iter()
+            .find(|&(u, _)| !api.axis_exists(id, u))
+        {
+            api.relinquish(id);
+            return Err(OutputError::UsageMissing {
+                device: id,
+                axis: usage_name(usage),
+            });
+        }
+        self.pedals = [0.0; 3];
         api.reset(id);
         self.usages = usages;
         self.api = Some(api);
@@ -386,6 +482,24 @@ impl OutputBackend for VJoyBackend {
             };
             if !api.set_axis(scale_to_vjoy(y), self.device_id, usage) {
                 return Err(OutputError::Driver(format!("SetAxis failed for `{axis}`")));
+            }
+        }
+        if self.mix.is_active() {
+            for &(axis, y) in frame {
+                match axis {
+                    AxisId::Throttle => self.pedals[0] = y,
+                    AxisId::Brake => self.pedals[1] = y,
+                    AxisId::Clutch => self.pedals[2] = y,
+                    AxisId::Custom(_) => {}
+                }
+            }
+            for (usage, y) in self.mix.outputs(self.pedals) {
+                if !api.set_axis(scale_to_vjoy(y), self.device_id, usage) {
+                    return Err(OutputError::Driver(format!(
+                        "SetAxis failed for the {} axis",
+                        usage_name(usage)
+                    )));
+                }
             }
         }
         Ok(())
@@ -513,6 +627,97 @@ mod tests {
         let c = AxisMapping::from_pairs([(AxisId::Brake, usage::X), (AxisId::Brake, usage::RX)]);
         assert_eq!(c.usage_for(AxisId::Brake), Some(usage::RX));
         assert_eq!(c.usage_for(AxisId::Throttle), None);
+    }
+
+    #[test]
+    fn mixed_axis_values() {
+        assert_eq!(combined_value(0.0, 0.0), 0.5);
+        assert_eq!(combined_value(1.0, 0.0), 1.0);
+        assert_eq!(combined_value(0.0, 1.0), 0.0);
+        assert!((combined_value(0.6, 0.2) - 0.7).abs() < 1e-6);
+        assert_eq!(combined_value(f32::NAN, 2.0), 0.0);
+        assert_eq!(rudder_value(0.0, 0.0), 0.5);
+        assert_eq!(rudder_value(1.0, 0.0), 0.0, "left pedal: full left");
+        assert_eq!(rudder_value(0.0, 1.0), 1.0);
+        assert_eq!(rudder_value(0.5, 0.5), 0.5);
+        let both = AxisMix {
+            combined: true,
+            rudder: true,
+        };
+        assert!(both.is_active() && !AxisMix::default().is_active());
+        assert_eq!(
+            both.outputs([1.0, 0.0, 0.0]),
+            vec![(AxisMix::COMBINED, 1.0), (AxisMix::RUDDER, 1.0)]
+        );
+        assert!(AxisMix::default().outputs([1.0, 1.0, 1.0]).is_empty());
+        assert_eq!(usage_name(AxisMix::RUDDER), "Rx");
+    }
+
+    #[test]
+    fn mixed_axes_are_published_with_the_pedals() {
+        let f = Fake::ready();
+        f.0.lock().unwrap().axes.extend([usage::X, usage::RX]);
+        let mut b = backend(&f).with_mix(AxisMix {
+            combined: true,
+            rudder: true,
+        });
+        b.open(&layout()).unwrap();
+        b.write(&[
+            (AxisId::Throttle, 1.0),
+            (AxisId::Brake, 0.0),
+            (AxisId::Clutch, 0.0),
+        ])
+        .unwrap();
+        // A partial frame keeps the last values of the other pedals.
+        b.write(&[(AxisId::Brake, 1.0)]).unwrap();
+        let values = f.0.lock().unwrap().values.clone();
+        let x: Vec<i32> = values
+            .iter()
+            .filter(|(_, u)| *u == usage::X)
+            .map(|(v, _)| *v)
+            .collect();
+        let rx: Vec<i32> = values
+            .iter()
+            .filter(|(_, u)| *u == usage::RX)
+            .map(|(v, _)| *v)
+            .collect();
+        assert_eq!(
+            x,
+            vec![32768, scale_to_vjoy(0.5)],
+            "throttle, then throttle + brake"
+        );
+        assert_eq!(rx, vec![32768, 32768]);
+        // The separate axes are still published.
+        assert!(values.contains(&(32768, usage::Z)));
+        assert!(values.contains(&(32768, usage::RZ)));
+    }
+
+    #[test]
+    fn mixed_axis_missing_in_vjoy_is_reported() {
+        let f = Fake::ready(); // Y, Z, Rz only
+        let mut b = backend(&f).with_mix(AxisMix {
+            combined: false,
+            rudder: true,
+        });
+        assert_eq!(
+            b.open(&layout()),
+            Err(OutputError::UsageMissing {
+                device: 1,
+                axis: "Rx"
+            })
+        );
+        assert!(!b.is_acquired());
+        assert!(f.calls().contains(&"relinquish 1".to_owned()));
+        // Without a mix nothing extra is needed or written.
+        let mut plain = backend(&f);
+        plain.open(&layout()).unwrap();
+        plain.write(&[(AxisId::Throttle, 0.3)]).unwrap();
+        let values = f.0.lock().unwrap().values.clone();
+        assert!(
+            values
+                .iter()
+                .all(|(_, u)| *u != usage::X && *u != usage::RX)
+        );
     }
 
     #[test]

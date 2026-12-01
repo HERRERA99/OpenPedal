@@ -39,6 +39,14 @@ pub enum OutputError {
         /// Missing axis.
         axis: AxisId,
     },
+    /// The virtual device lacks an axis a mixed output needs.
+    #[error("virtual device {device} has no {axis} axis; enable it in the vJoy configuration")]
+    UsageMissing {
+        /// vJoy device id.
+        device: u32,
+        /// vJoy axis name (`X`, `Rx`).
+        axis: &'static str,
+    },
     /// The axis has no mapping in this backend.
     #[error("axis `{0}` cannot be mapped to an output axis")]
     Unmappable(AxisId),

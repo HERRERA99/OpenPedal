@@ -29,4 +29,4 @@ pub use profile::{
     CURRENT_PROFILE_VERSION, LoadedProfile, MAX_NAME_LEN, Profile, ProfileEntry, ProfileStatus,
     ProfileStore, slugify,
 };
-pub use settings::{GameRule, Language, Settings, Theme, exe_key};
+pub use settings::{GameRule, Language, OutputMix, Settings, Theme, exe_key};

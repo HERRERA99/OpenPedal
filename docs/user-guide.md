@@ -106,6 +106,19 @@ Some games run through a launcher: add the program that runs while you
 drive (Assetto Corsa Competizione is `AC2-Win64-Shipping.exe`). Details:
 [game-profiles.md](game-profiles.md).
 
+## Extra axes: combined pedals and rudder
+
+For games that need them, **Setup & drivers → Extra axes** adds two
+optional axes to the virtual device of the selected pedal set:
+
+- **Combined throttle and brake** (vJoy X), for older games: centre at
+  rest, the throttle moves it up and the brake down.
+- **Rudder** (vJoy Rx), for flight simulators: the clutch steers left and
+  the throttle right.
+
+The normal pedal axes keep working. Details:
+[combined-axes.md](combined-axes.md).
+
 ## Practice: brake control
 
 The **Practice** page draws the last 6 seconds of throttle and brake, and

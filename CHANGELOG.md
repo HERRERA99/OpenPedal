@@ -18,6 +18,10 @@ All notable changes to this project are documented here. The format follows
   and release, and see each press's peak, error and time to the band, plus
   presses on target, average error and consistency over the last 20
   (`docs/practice.md`).
+- **Extra virtual axes.** Per pedal set, publish throttle and brake combined
+  on one axis (vJoy X) for older games, and/or a rudder from the clutch and
+  throttle (vJoy Rx) for flight simulators, next to the normal axes
+  (`docs/combined-axes.md`).
 
 ## [0.4.0] – 2026-11-28
 

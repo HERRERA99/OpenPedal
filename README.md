@@ -52,6 +52,8 @@ follow the **[user guide](docs/user-guide.md)**
   automatically while it runs and restored when it closes.
 - **Practice:** a live throttle/brake trace and a brake-target drill that
   measures accuracy and consistency.
+- **Extra axes:** combined throttle/brake for older games and a rudder axis
+  for flight simulators.
   Calibration is stored per physical unit.
 - Crash-safe virtual output: pedals hidden by OpenPedal are always restored
   ([ADR-0011](docs/adr/0011-hardware-recovery-and-single-instance.md)).

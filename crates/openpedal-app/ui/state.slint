@@ -240,6 +240,11 @@ export global SetupState {
     callback install-driver(int);
     callback unhide-all();
     callback refresh-deps();
+    // Extra virtual axes of the selected device (docs/combined-axes.md).
+    in-out property <bool> mix-combined;
+    in-out property <bool> mix-rudder;
+    callback set-mix-combined(bool);
+    callback set-mix-rudder(bool);
 }
 
 export global PrefsState {

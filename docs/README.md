@@ -10,6 +10,7 @@
 | [ui-ux.md](ui-ux.md) | Screens, flows, design language |
 | [game-profiles.md](game-profiles.md) | Per-game profiles: detection, switching rules, storage |
 | [practice.md](practice.md) | Practice page: pedal trace and brake-target drill |
+| [combined-axes.md](combined-axes.md) | Extra virtual axes: combined pedals and rudder |
 | [roadmap.md](roadmap.md) | Milestones M0–M5 and beyond |
 | [open-questions.md](open-questions.md) | Unresolved items |
 | [development.md](development.md) | Build, test, run, translations, fixtures, icons |
