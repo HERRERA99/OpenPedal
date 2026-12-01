@@ -356,6 +356,11 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius
   .dl { grid-template-columns: 1fr; }
 }
 @media (max-width: 760px) {
+  /* Eight screenshot tabs: one row that scrolls sideways, not three rows
+     inside a pill. */
+  .tabs { flex-wrap: nowrap; justify-content: flex-start; width: 100%; overflow-x: auto; border-radius: 16px; scrollbar-width: none; scroll-snap-type: x proximity; }
+  .tabs::-webkit-scrollbar { display: none; }
+  .tabs button { flex: none; scroll-snap-align: center; }
   .nav-links { display: none; }
   .bento, .steps { grid-template-columns: 1fr; }
   .tile-wide, .tile-tall { grid-column: auto; }

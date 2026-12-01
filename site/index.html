@@ -4,18 +4,33 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>OpenPedal: free pedal tuning for sim racing on Windows</title>
-  <meta name="description" data-i18n-attr="content:meta.description" content="Calibrate your sim-racing pedals, shape their response with dead zones and curves, and save profiles. Free and open source for Windows.">
+  <meta name="description" data-i18n-attr="content:meta.description" content="Calibrate your sim-racing pedals, shape their response with curves and low-lag filters, switch profiles per game and practise your braking. Free and open source for Windows.">
   <meta name="theme-color" content="#0b0c0f">
   <meta name="color-scheme" content="dark">
   <meta property="og:type" content="website">
   <meta property="og:title" content="OpenPedal">
-  <meta property="og:description" content="Free, open-source pedal tuning for sim racing on Windows.">
+  <meta property="og:description" content="Free, open-source pedal tuning for sim racing on Windows: calibration, curves, per-game profiles and brake practice.">
   <meta property="og:image" content="https://herrera99.github.io/OpenPedal/img/screens/02-editor.png">
   <meta name="twitter:card" content="summary_large_image">
   <link rel="icon" href="img/logo.svg" type="image/svg+xml">
   <link rel="icon" href="img/icons/openpedal-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="img/icons/openpedal-256.png">
   <link rel="stylesheet" href="css/style.css">
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "OpenPedal",
+    "description": "Free, open-source app to calibrate and tune sim-racing pedals on Windows: response curves, low-lag filters, per-game profiles, brake practice and a virtual joystick for games.",
+    "applicationCategory": "UtilitiesApplication",
+    "operatingSystem": "Windows 10, Windows 11",
+    "url": "https://herrera99.github.io/OpenPedal/",
+    "downloadUrl": "https://github.com/HERRERA99/OpenPedal/releases/latest",
+    "license": "https://github.com/HERRERA99/OpenPedal#license",
+    "offers": { "@type": "Offer", "price": "0", "priceCurrency": "EUR" },
+    "inLanguage": ["en", "es"]
+  }
+  </script>
   <script type="module" src="js/main.js"></script>
 </head>
 <body>
@@ -54,13 +69,13 @@
       <div class="hero-copy">
         <a class="pill" href="https://github.com/HERRERA99/OpenPedal/releases/latest">
           <span class="dot"></span>
-          <span><span data-i18n="hero.pill">New</span> <strong class="js-version">v0.3.0</strong></span>
+          <span><span data-i18n="hero.pill">Latest</span> <strong class="js-version">v0.3.0</strong></span>
           <span class="pill-sep" aria-hidden="true">·</span>
-          <span data-i18n="hero.pillText">Redesigned interface</span>
+          <span data-i18n="hero.pillText">See what's new</span>
           <svg viewBox="0 0 24 24" width="14" height="14" aria-hidden="true"><path d="M9 6l6 6-6 6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
         </a>
         <h1 data-i18n="hero.title">Your pedals,<br><span class="grad">tuned to the millimetre.</span></h1>
-        <p class="lead" data-i18n="hero.lead">OpenPedal calibrates your sim-racing pedals, shapes their response with dead zones and curves, and lets every game see the tuned result. Free, open source, made for Windows.</p>
+        <p class="lead" data-i18n="hero.lead">OpenPedal calibrates your sim-racing pedals, shapes their response with dead zones, curves and low-lag filters, switches profiles for each game and lets every game see the tuned result. Free, open source, made for Windows.</p>
         <div class="cta-row">
           <a class="btn btn-primary btn-lg js-msi" href="https://github.com/HERRERA99/OpenPedal/releases/latest">
             <svg viewBox="0 0 24 24" width="20" height="20" aria-hidden="true"><path fill="currentColor" d="M3 5.5 10.5 4.4v7.1H3V5.5Zm0 13 7.5 1.1v-7.1H3v6Zm8.5 1.2L21 21v-8.5h-9.5v7.2Zm0-15.4v7.2H21V3l-9.5 1.3Z"/></svg>
@@ -152,6 +167,8 @@
           <span data-i18n="strip.2">Works with any game that reads a joystick</span>
           <span data-i18n="strip.3">Signed automatic updates</span>
           <span data-i18n="strip.4">No account, no telemetry</span>
+          <span data-i18n="strip.7">A profile for every game</span>
+          <span data-i18n="strip.8">Brake practice mode</span>
           <span data-i18n="strip.5">English and Spanish</span>
           <span data-i18n="strip.6">100% open source</span>
         </div>
@@ -195,8 +212,8 @@
         </article>
         <article class="tile reveal">
           <div class="tile-icon"><img src="img/ui-icons/monitor.svg" alt=""></div>
-          <h3 data-i18n="f.smooth.t">Smoothing you can measure</h3>
-          <p data-i18n="f.smooth.d">Optional filtering that tells you the latency it adds. Off by default.</p>
+          <h3 data-i18n="f.smooth.t">Filters that do not lag</h3>
+          <p data-i18n="f.smooth.d">One Euro smooths a still pedal and stays quick when you stamp on it; a median removes the spikes of worn sensors. Calibration checks your sensors and suggests the right setting.</p>
         </article>
         <article class="tile reveal">
           <div class="tile-icon"><img src="img/ui-icons/profiles.svg" alt=""></div>
@@ -230,6 +247,32 @@ pid = <b>0xB678</b>
 <i>[[axes]]</i>
 id = <b>"brake"</b>
 hid_usage = <b>0x32</b></code></pre>
+        </article>
+        <article class="tile reveal">
+          <div class="tile-icon"><img src="img/ui-icons/games.svg" alt=""></div>
+          <h3 data-i18n="f.games.t">A profile for every game</h3>
+          <p data-i18n="f.games.d">Start a game and your pedals switch to its profile; close it and they switch back. No clicks between sessions.</p>
+        </article>
+        <article class="tile reveal">
+          <div class="tile-icon"><img src="img/ui-icons/practice.svg" alt=""></div>
+          <h3 data-i18n="f.practice.t">Brake practice</h3>
+          <p data-i18n="f.practice.d">A live trace of your last seconds and a target drill that scores every press: accuracy, consistency and time to the target.</p>
+        </article>
+        <article class="tile tile-wide reveal">
+          <div class="tile-icon"><img src="img/ui-icons/copy.svg" alt=""></div>
+          <h3 data-i18n="f.share.t">Share your setup</h3>
+          <p data-i18n="f.share.d">Copy a profile as a one-line code and paste it in any chat, or start from a reviewed profile in the <a href="#gallery">community gallery</a>. Calibration stays yours.</p>
+          <pre class="toml" aria-hidden="true"><code>OPENPEDAL1:<b>fZIxb9swEIV3_ooHzZJAy3A…</b></code></pre>
+        </article>
+        <article class="tile reveal">
+          <div class="tile-icon"><img src="img/ui-icons/keyboard.svg" alt=""></div>
+          <h3 data-i18n="f.keys.t">Shortcuts in game</h3>
+          <p data-i18n="f.keys.d">Change profile or pause the virtual output without leaving the cockpit. Off until you turn them on.</p>
+        </article>
+        <article class="tile reveal">
+          <div class="tile-icon"><img src="img/ui-icons/virtual.svg" alt=""></div>
+          <h3 data-i18n="f.axes.t">Old games and flight sims</h3>
+          <p data-i18n="f.axes.d">Optional combined throttle and brake axis for older games, and a rudder axis from the clutch and throttle.</p>
         </article>
       </div>
     </section>
@@ -304,6 +347,8 @@ hid_usage = <b>0x32</b></code></pre>
         <button type="button" role="tab" aria-selected="false" data-shot="03-calibration" data-i18n="screens.cal">Calibration</button>
         <button type="button" role="tab" aria-selected="false" data-shot="04-profiles" data-i18n="screens.profiles">Profiles</button>
         <button type="button" role="tab" aria-selected="false" data-shot="05-setup" data-i18n="screens.setup">Drivers</button>
+        <button type="button" role="tab" aria-selected="false" data-shot="07-games" data-i18n="screens.games">Games</button>
+        <button type="button" role="tab" aria-selected="false" data-shot="08-practice" data-i18n="screens.practice">Practice</button>
         <button type="button" role="tab" aria-selected="false" data-shot="06-settings" data-i18n="screens.settings">Settings</button>
       </div>
       <div class="window tilt">
@@ -370,6 +415,8 @@ hid_usage = <b>0x32</b></code></pre>
         <details class="reveal"><summary data-i18n="faq.q4">Why does Windows warn me about the installer?</summary><p data-i18n="faq.a4">Because releases are not code-signed yet. The installer and the ZIP are built by GitHub Actions from the public source, and each release lists their SHA-256 hashes.</p></details>
         <details class="reveal"><summary data-i18n="faq.q5">Will my pedals work?</summary><p data-i18n="faq.a5">If they connect to the PC by USB, most likely yes. Open “Set up as pedals…” on the Devices page and press each pedal once: OpenPedal learns the axes and saves the result. Pedals that plug into a wheel base are not supported yet. To make yours officially supported, see CONTRIBUTING.md on GitHub.</p></details>
         <details class="reveal"><summary data-i18n="faq.q6">What happens to the pedals if OpenPedal crashes?</summary><p data-i18n="faq.a6">They come back. Hidden pedals are restored when the app exits, on the next start after a crash, or with “Unhide all pedals” in Setup.</p></details>
+        <details class="reveal"><summary data-i18n="faq.q7">Can I use different settings for each game?</summary><p data-i18n="faq.a7">Yes. Add your games on the Games page and choose a profile for each one. When a game starts, OpenPedal switches to its profile, and the previous one comes back when you close it.</p></details>
+        <details class="reveal"><summary data-i18n="faq.q8">Can I share my setup, or use someone else's?</summary><p data-i18n="faq.a8">Yes. Profiles → Copy code turns a profile into one line of text you can paste anywhere; Paste code imports one. The calibration is never included, so it works on any unit of the same pedals. Ready-made profiles are in the community gallery above.</p></details>
       </div>
     </section>
   </main>

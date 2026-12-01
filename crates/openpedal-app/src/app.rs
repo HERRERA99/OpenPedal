@@ -154,6 +154,9 @@ struct State {
     store: ProfileStore,
     settings: Settings,
     simulated: bool,
+    /// `--screenshot` run: show no data from this machine (running
+    /// programs) in the published images.
+    screenshot: bool,
     deps: DependencyStatus,
     /// Turns the virtual output on and off off the UI thread; `None` only
     /// during shutdown.
@@ -314,6 +317,7 @@ pub fn run(opts: &Options, paths: Paths) -> Result<()> {
         store,
         settings,
         simulated: opts.simulate,
+        screenshot: opts.screenshot.is_some(),
         deps,
         worker: Some(VirtualWorker::start(coordinator)),
         activating: BTreeSet::new(),
@@ -380,6 +384,12 @@ pub fn run(opts: &Options, paths: Paths) -> Result<()> {
             let Ok(mut s) = st.try_borrow_mut() else {
                 return;
             };
+            if page == 0 {
+                // The simulator brakes to ~97 %: a target it hits makes a
+                // representative Practice image.
+                s.drill.set_target(0.95, 0.05);
+                s.refresh_practice_results();
+            }
             if page == 1
                 && let Some(path) = s.engine.telemetry().first().map(|t| t.path.clone())
             {
@@ -2732,6 +2742,9 @@ impl State {
 
     /// Lists the running programs for the "Add a game" picker.
     fn refresh_running_programs(&mut self) {
+        if self.screenshot {
+            return;
+        }
         self.running_programs = openpedal_windows::processes::running_programs()
             .inspect_err(|e| tracing::warn!(error = %e, "cannot list running programs"))
             .unwrap_or_default();

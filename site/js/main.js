@@ -92,6 +92,11 @@ function selectTab(tab, focus = false) {
     t.tabIndex = on ? 0 : -1;
   }
   if (focus) tab.focus();
+  // On phones the tabs scroll sideways: keep the chosen one in view.
+  const bar = tab.parentElement;
+  if (bar && bar.scrollWidth > bar.clientWidth) {
+    bar.scrollTo({ left: tab.offsetLeft - (bar.clientWidth - tab.offsetWidth) / 2, behavior: reducedMotion ? 'auto' : 'smooth' });
+  }
   const src = `img/screens/${tab.dataset.shot}.png`;
   if (shot.getAttribute('src') === src) return;
   shot.classList.add('swapping');
