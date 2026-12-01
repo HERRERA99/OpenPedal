@@ -123,6 +123,32 @@ pub struct OutputMix {
     pub rudder: bool,
 }
 
+/// System-wide keyboard shortcuts (off by default: they apply in every
+/// program). Combinations use the form `Ctrl+Alt+N`.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct Hotkeys {
+    /// Register the shortcuts.
+    pub enabled: bool,
+    /// Next profile of the selected pedal set.
+    pub next_profile: String,
+    /// Previous profile of the selected pedal set.
+    pub previous_profile: String,
+    /// Pause or resume the virtual output.
+    pub pause: String,
+}
+
+impl Default for Hotkeys {
+    fn default() -> Self {
+        Self {
+            enabled: false,
+            next_profile: "Ctrl+Alt+N".into(),
+            previous_profile: "Ctrl+Alt+B".into(),
+            pause: "Ctrl+Alt+P".into(),
+        }
+    }
+}
+
 /// Persistent application settings.
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -158,6 +184,8 @@ pub struct Settings {
     pub games: Vec<GameRule>,
     /// Extra virtual axes per device id.
     pub mixes: BTreeMap<String, OutputMix>,
+    /// System-wide keyboard shortcuts.
+    pub hotkeys: Hotkeys,
     /// Set when the file was written by a newer version; such settings are
     /// used but never saved back (review R24).
     #[serde(skip)]
@@ -182,6 +210,7 @@ impl Default for Settings {
             auto_switch: true,
             games: Vec::new(),
             mixes: BTreeMap::new(),
+            hotkeys: Hotkeys::default(),
             read_only: false,
         }
     }
@@ -381,6 +410,23 @@ mod tests {
         assert_eq!(loaded.mix_for("t3pm"), mix);
         s.set_mix("t3pm", OutputMix::default());
         assert!(s.mixes.is_empty(), "an empty mix is not stored");
+    }
+
+    #[test]
+    fn hotkeys_default_off_and_round_trip() {
+        let d = tempfile::tempdir().unwrap();
+        let paths = Paths::at(d.path());
+        let mut s = Settings::default();
+        assert!(!s.hotkeys.enabled);
+        assert_eq!(s.hotkeys.pause, "Ctrl+Alt+P");
+        s.hotkeys.enabled = true;
+        s.hotkeys.next_profile = "Ctrl+Shift+F9".into();
+        s.save(&paths).unwrap();
+        assert_eq!(Settings::load(&paths).unwrap().hotkeys, s.hotkeys);
+        std::fs::write(paths.settings_file(), "[hotkeys]\nenabled = true\n").unwrap();
+        let partial = Settings::load(&paths).unwrap();
+        assert!(partial.hotkeys.enabled);
+        assert_eq!(partial.hotkeys.next_profile, "Ctrl+Alt+N");
     }
 
     #[test]

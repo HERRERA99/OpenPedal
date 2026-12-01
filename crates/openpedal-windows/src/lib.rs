@@ -8,6 +8,7 @@
 //! * [`autostart`] – the "start with Windows" registry value.
 //! * [`installer`] – downloading, verifying and running the official driver
 //!   installers (ADR-0014).
+//! * [`hotkeys`] – system-wide keyboard shortcuts.
 //! * [`processes`] – names of the running programs (per-game profiles).
 //! * [`open_url`] – opening official download pages in the browser.
 //!
@@ -17,6 +18,7 @@
 pub mod autostart;
 pub mod deps;
 pub mod hidhide;
+pub mod hotkeys;
 pub mod installer;
 mod instance;
 pub mod processes;

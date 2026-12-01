@@ -1,0 +1,17 @@
+schema_version = 1
+name = "Rally clutch control"
+device = "thrustmaster-t3pm"
+created = "2026-12-01T12:00:00Z"
+modified = "2026-12-01T12:00:00Z"
+notes = "For rally and drifting: finer clutch around the bite point, a quicker brake with no smoothing. By the OpenPedal maintainers."
+
+[axes.throttle]
+deadzone = { lower = 0.02, upper = 0.01 }
+
+[axes.brake]
+deadzone = { lower = 0.02, upper = 0.02 }
+curve = { kind = "preset", name = "brake-soft-start" }
+
+[axes.clutch]
+deadzone = { lower = 0.03, upper = 0.03 }
+curve = { kind = "preset", name = "clutch-bite" }

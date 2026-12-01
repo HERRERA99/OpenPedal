@@ -8,7 +8,7 @@ const close = (a, b, eps = 1e-6) => assert.ok(Math.abs(a - b) < eps, `${a} != ${
 
 test('presets match crates/openpedal-core/src/curve.rs', () => {
   const rs = readFileSync(new URL('../../crates/openpedal-core/src/curve.rs', import.meta.url), 'utf8');
-  const names = { Linear: 'linear', Progressive: 'progressive', Aggressive: 'aggressive', SCurve: 's-curve', BrakeSoftStart: 'brake-soft-start' };
+  const names = { Linear: 'linear', Progressive: 'progressive', Aggressive: 'aggressive', SCurve: 's-curve', BrakeSoftStart: 'brake-soft-start', BrakeLoadCell: 'brake-load-cell', BrakePotentiometer: 'brake-potentiometer', ClutchBite: 'clutch-bite' };
   for (const [variant, key] of Object.entries(names)) {
     const m = rs.match(new RegExp(`Preset::${variant} => &(\\[\\[.*?\\]\\]),`));
     assert.ok(m, `preset ${variant} not found in curve.rs`);

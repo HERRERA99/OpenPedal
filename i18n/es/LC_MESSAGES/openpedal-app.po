@@ -562,9 +562,6 @@ msgctxt "ProfilesPage"
 msgid "Delete"
 msgstr "Eliminar"
 
-msgctxt "ProfilesPage"
-msgid "Profiles are stored as TOML files and can be shared."
-msgstr "Los perfiles se guardan como archivos TOML y se pueden compartir."
 
 msgctxt "SettingsPage"
 msgid "Settings"
@@ -623,8 +620,8 @@ msgid "Save diagnostics"
 msgstr "Guardar diagnóstico"
 
 msgctxt "SettingsPage"
-msgid "A text report to attach to a bug report."
-msgstr "Un informe de texto para adjuntar a un aviso de error."
+msgid "A ZIP with the report, settings, recent logs and your pedal definitions, to attach to a bug report. Look through it first: it is never sent anywhere by OpenPedal."
+msgstr "Un ZIP con el informe, los ajustes, los registros recientes y tus definiciones de pedales, para adjuntarlo a un informe de error. Revísalo antes: OpenPedal nunca lo envía a ningún sitio."
 
 msgctxt "SettingsPage"
 msgid "Save"
@@ -1133,3 +1130,127 @@ msgstr "Acelerador y freno combinados (vJoy X): centro en reposo, el acelerador 
 msgctxt "SetupPage"
 msgid "Rudder (vJoy Rx): clutch to the left, throttle to the right. For flight simulators."
 msgstr "Timón (vJoy Rx): embrague a la izquierda, acelerador a la derecha. Para simuladores de vuelo."
+
+msgctxt "CalibrationDialog"
+msgid "Apply recommended settings"
+msgstr "Aplicar los ajustes recomendados"
+
+msgctxt "EditorPage"
+msgid "BY PEDAL TYPE"
+msgstr "POR TIPO DE PEDAL"
+
+msgctxt "EditorPage"
+msgid "Brake: load cell"
+msgstr "Freno: célula de carga"
+
+msgctxt "EditorPage"
+msgid "Brake: potentiometer"
+msgstr "Freno: potenciómetro"
+
+msgctxt "EditorPage"
+msgid "Clutch: bite point"
+msgstr "Embrague: mordida"
+
+msgctxt "EditorPage"
+msgid "Off"
+msgstr "No"
+
+msgctxt "EditorPage"
+msgid "Median"
+msgstr "Mediana"
+
+msgctxt "EditorPage"
+msgid "Smoothing filter"
+msgstr "Filtro de suavizado"
+
+msgctxt "EditorPage"
+msgid "One Euro: smooth at rest, quick when you press fast."
+msgstr "One Euro: suave en reposo y rápido cuando pisas deprisa."
+
+msgctxt "EditorPage"
+msgid "Median of 3: removes single spikes from worn sensors."
+msgstr "Mediana de 3: elimina los picos sueltos de los sensores gastados."
+
+msgctxt "EditorPage"
+msgid "Moving average: steady smoothing, adds the same delay always."
+msgstr "Media móvil: suavizado constante, siempre añade el mismo retraso."
+
+msgctxt "EditorPage"
+msgid "No smoothing: no added delay."
+msgstr "Sin suavizado: no añade retraso."
+
+msgctxt "Strings"
+msgid "Sensor check: no noise detected."
+msgstr "Comprobación del sensor: no se detecta ruido."
+
+msgctxt "Strings"
+msgid "{0}: jitter of {1} % while still."
+msgstr "{0}: oscilación del {1} % estando quieto."
+
+msgctxt "Strings"
+msgid "{}: sudden spikes, typical of a worn sensor."
+msgstr "{}: picos bruscos, típicos de un sensor gastado."
+
+msgctxt "Strings"
+msgid "Raise the dead zone at rest to {} %."
+msgstr "Sube la zona muerta en reposo al {} %."
+
+msgctxt "Strings"
+msgid "Use the Median filter."
+msgstr "Usa el filtro de mediana."
+
+msgctxt "Strings"
+msgid "Use the One Euro filter."
+msgstr "Usa el filtro One Euro."
+
+msgctxt "Strings"
+msgid "Recommended settings applied to the profile: save it to keep them."
+msgstr "Ajustes recomendados aplicados al perfil: guárdalo para conservarlos."
+
+msgctxt "ProfilesPage"
+msgid "Paste code"
+msgstr "Pegar código"
+
+msgctxt "ProfilesPage"
+msgid "Copy code"
+msgstr "Copiar código"
+
+msgctxt "ProfilesPage"
+msgid "Share a profile as a file (Export) or as a short code (Copy code) to paste in a chat or forum. More profiles from the community: herrera99.github.io/OpenPedal/#gallery"
+msgstr "Comparte un perfil como archivo (Exportar) o como código corto (Copiar código) para pegarlo en un chat o foro. Más perfiles de la comunidad: herrera99.github.io/OpenPedal/#gallery"
+
+msgctxt "Strings"
+msgid "Profile code copied: paste it anywhere to share the profile (calibration not included)."
+msgstr "Código del perfil copiado: pégalo donde quieras para compartir el perfil (sin la calibración)."
+
+msgctxt "Strings"
+msgid "Copy an OpenPedal profile code first, then press Paste code."
+msgstr "Copia primero un código de perfil de OpenPedal y después pulsa Pegar código."
+
+msgctxt "HubPage"
+msgid "Share with OpenPedal…"
+msgstr "Compartir con OpenPedal…"
+
+msgctxt "Strings"
+msgid "The pedal definition is in your clipboard: paste it into the form that opened in your browser, check it and submit it to help others with the same pedals."
+msgstr "La definición de los pedales está en el portapapeles: pégala en el formulario que se ha abierto en el navegador, revísala y envíala para ayudar a quien tenga los mismos pedales."
+
+msgctxt "SettingsPage"
+msgid "Keyboard shortcuts that work in games"
+msgstr "Atajos de teclado que funcionan en los juegos"
+
+msgctxt "SettingsPage"
+msgid "{0}: next profile · {1}: previous profile · {2}: pause or resume the virtual output. They work in every program while OpenPedal runs; change them in settings.toml."
+msgstr "{0}: perfil siguiente · {1}: perfil anterior · {2}: pausar o reanudar la salida virtual. Funcionan en cualquier programa mientras OpenPedal está abierto; se cambian en settings.toml."
+
+msgctxt "Strings"
+msgid "These shortcuts are used by another program or are not valid: {}"
+msgstr "Estos atajos los usa otro programa o no son válidos: {}"
+
+msgctxt "Strings"
+msgid "Profile: {}"
+msgstr "Perfil: {}"
+
+msgctxt "Strings"
+msgid "The profile has unsaved changes: save or revert them before switching with a shortcut."
+msgstr "El perfil tiene cambios sin guardar: guárdalos o deshazlos antes de cambiar con un atajo."

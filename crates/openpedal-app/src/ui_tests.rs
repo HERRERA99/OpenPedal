@@ -393,6 +393,9 @@ fn other_controllers_offer_the_pedal_setup() {
     let l = log.clone();
     ui.global::<crate::HubState>()
         .on_open_device(move |p| l.borrow_mut().push(format!("open {p}")));
+    let l = log.clone();
+    ui.global::<crate::HubState>()
+        .on_share_pedals(move |p| l.borrow_mut().push(format!("share {p}")));
     let others = vec![
         crate::OtherDevice {
             path: "csl".into(),
@@ -431,9 +434,17 @@ fn other_controllers_offer_the_pedal_setup() {
             "open t3pm",
             "setup csl",
             "setup diy",
-            "setup pad"
+            "setup pad",
+            "share diy"
         ]
     );
+    // At the minimum window width the card's buttons stay inside it.
+    ui.window().set_size(slint::LogicalSize::new(1024.0, 680.0));
+    let right = ElementHandle::find_by_element_type_name(&ui, "Button")
+        .filter(|b| b.size().width > 0.0)
+        .map(|b| b.absolute_position().x + b.size().width)
+        .fold(0.0, f32::max);
+    assert!(right <= 1024.0, "a button ends at x = {right}");
 }
 
 fn open_setup(

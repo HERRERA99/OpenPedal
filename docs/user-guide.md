@@ -57,7 +57,9 @@ If your pedals are not the T3PM, they appear on the **Devices** page under
 The result is saved as a device definition in your OpenPedal data folder
 (`devices\custom-<vid>-<pid>.toml`). It is marked *unverified*. Run the
 setup again from the device's card (**Set up again**) to replace it. To make
-your pedals officially supported, share that file and a recording (see
+your pedals officially supported, press **Share with OpenPedal…** on the
+card: it copies the definition and opens a pre-filled "New pedal" issue on
+GitHub, where you paste it and submit (see also
 [CONTRIBUTING.md](../CONTRIBUTING.md)). Nothing is ever written to the
 pedals.
 
@@ -83,11 +85,31 @@ physical pedals are hidden from games.
 - **Calibrate…** saves to the device (shared by all profiles) or to the
   current profile only.
 
+### Smoothing filters and sensor check
+
+**Smoothing** offers four filters: *Off*, *EMA* (steady smoothing), *1€*
+(One Euro: smooth when the pedal is still, almost no delay when you press
+fast; usually the best choice) and *Median* (removes the sudden spikes of a
+worn sensor). The label shows the delay each one adds.
+
+When you **calibrate**, OpenPedal also checks each sensor for jitter and
+spikes, and suggests a dead zone and a filter; **Apply recommended
+settings** puts them in the profile.
+
+**Presets by pedal type**: *Brake: load cell* (near linear, for brakes that
+measure force), *Brake: potentiometer* (progressive, for brakes that measure
+travel) and *Clutch: bite point* (finer control around the middle).
+
 ## Profiles
 
 Create, rename, duplicate, delete, import and export (`.toml`) on the
 **Profiles** page. One profile per pedal set is the default. The tray icon
 menu also switches profiles.
+
+To share a profile in a chat or forum, select it and press **Copy code**;
+whoever receives it copies the code and presses **Paste code**. Calibration
+is not included. Ready-made profiles from the community are on the website:
+<https://herrera99.github.io/OpenPedal/#gallery> ([details](profile-sharing.md)).
 
 ## Games: profiles that switch on their own
 
@@ -128,6 +150,24 @@ how far it was from the target and how long it took to get there; the
 session totals show how many presses were on target and how consistent you
 are (the spread of your peaks). Details: [practice.md](practice.md).
 
+## Keyboard shortcuts in games
+
+Turn on **Settings → Keyboard shortcuts that work in games** to control
+OpenPedal without leaving the game:
+
+| Shortcut | Action |
+| --- | --- |
+| Ctrl+Alt+N | Next profile of the selected pedal set |
+| Ctrl+Alt+B | Previous profile |
+| Ctrl+Alt+P | Pause or resume the virtual output |
+
+They are off by default because they work in every program. If another
+program already uses one, OpenPedal says so and the others keep working.
+A shortcut never throws away unsaved changes. To change them, edit the
+`[hotkeys]` section of `settings.toml` (for example
+`next_profile = "Ctrl+Shift+F9"`; Ctrl, Alt or Win is required) and turn the
+option off and on again.
+
 ## Tray
 
 With the virtual output on, closing the window keeps OpenPedal in the
@@ -154,5 +194,7 @@ checks it, installs it and restarts. *Skip this version* hides the notice.
 - **An update did not install:** see
   `%LOCALAPPDATA%\OpenPedal\logs\update-helper.log` and `update-msi.log`, or
   download the MSI from the releases page.
-- **Reporting a problem:** Settings → *Save diagnostics*, then open an issue
-  and attach that file.
+- **Reporting a problem:** Settings → *Save diagnostics* saves a ZIP with a
+  report, your settings, the recent logs and any pedal definitions you
+  created. Look through it, then open an issue and attach it. OpenPedal
+  never sends it anywhere by itself.

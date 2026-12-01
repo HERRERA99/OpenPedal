@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
+use openpedal_core::noise;
 use openpedal_core::{
     AxisConfig, AxisId, BackendPreference, Calibration, CalibrationError, Preset, ResponseCurve,
 };
@@ -53,6 +54,8 @@ use crate::{
 const TICK: Duration = Duration::from_millis(16);
 const TOAST_FOR: Duration = Duration::from_secs(4);
 const VJOY_DEVICE: u32 = 1;
+/// `set-preset` id of the Gamma chip (preset ids are indices in `Preset::ALL`).
+const GAMMA_CHIP: i32 = 99;
 /// How often the running programs are checked for per-game profiles.
 const GAME_POLL: Duration = Duration::from_secs(2);
 
@@ -90,6 +93,8 @@ type Coordinator = VirtualOutputCoordinator<HidHideAdapter, HiddenDevicesLedger>
 struct Calib {
     path: String,
     results: Option<Vec<(AxisId, Result<Calibration, CalibrationError>)>>,
+    /// Settings suggested by the noise check, per axis.
+    advice: Vec<(AxisId, noise::Recommendation)>,
 }
 
 struct State {
@@ -150,6 +155,10 @@ struct State {
     practice_clock: Instant,
     /// Unit the trace and drill belong to.
     practice_unit: Option<String>,
+    /// Registered system-wide shortcuts (next, previous, pause).
+    hotkeys: Option<openpedal_windows::hotkeys::HotkeyListener>,
+    /// Action (0 next, 1 previous, 2 pause) of each registered shortcut.
+    hotkey_slots: Vec<usize>,
 }
 
 /// Messages from the update worker thread.
@@ -281,7 +290,14 @@ pub fn run(opts: &Options, paths: Paths) -> Result<()> {
         drill: BrakeDrill::default(),
         practice_clock: Instant::now(),
         practice_unit: None,
+        hotkeys: None,
+        hotkey_slots: Vec::new(),
     }));
+    if opts.screenshot.is_none() {
+        state.borrow_mut().restart_hotkeys();
+    } else {
+        state.borrow().refresh_hotkeys_ui();
+    }
     state.borrow_mut().refresh_games_ui();
     state.borrow().refresh_deps_ui();
     if !startup_problems.is_empty() {
@@ -321,6 +337,7 @@ pub fn run(opts: &Options, paths: Paths) -> Result<()> {
                     s.calib = Some(Calib {
                         path,
                         results: None,
+                        advice: Vec::new(),
                     });
                     ui.set_calib_step(0);
                     ui.set_calib_open(true);
@@ -871,6 +888,38 @@ impl State {
         }
     }
 
+    /// "Share with OpenPedal": copies the learned definition and opens the
+    /// pre-filled "New pedal" issue form (`docs/device-support.md`).
+    fn share_learned_pedals(&mut self, path: &str) {
+        let Some(t) = self.engine.telemetry().into_iter().find(|t| t.path == path) else {
+            return;
+        };
+        let Some(info) = self.engine.device_info(path) else {
+            return;
+        };
+        let file = self
+            .paths
+            .user_devices_dir()
+            .join(format!("{}.toml", t.device_id));
+        let copied = std::fs::read_to_string(&file)
+            .map_err(|e| format!("{}: {e}", file.display()))
+            .and_then(|text| {
+                arboard::Clipboard::new()
+                    .and_then(|mut c| c.set_text(text))
+                    .map_err(|e| e.to_string())
+            });
+        if let Err(e) = copied {
+            self.toast(&e, true);
+            return;
+        }
+        let url = crate::promote::issue_url(&t.name, &info, env!("CARGO_PKG_VERSION"));
+        self.open_link(&url);
+        let msg = self.ui().map_or_else(String::new, |ui| {
+            ui.global::<Strings>().get_share_pedals_copied().to_string()
+        });
+        self.toast(&msg, false);
+    }
+
     fn open_link(&mut self, url: &str) {
         if let Err(e) = openpedal_windows::open_url(url) {
             self.toast(&e.to_string(), true);
@@ -1029,6 +1078,7 @@ impl State {
             self.calib = Some(Calib {
                 path,
                 results: None,
+                advice: Vec::new(),
             });
             if let Some(ui) = self.ui() {
                 ui.set_calib_step(0);
@@ -1179,6 +1229,7 @@ impl State {
         self.maybe_auto_check();
         self.refresh_wizard(ui);
         self.poll_games();
+        self.poll_hotkeys();
     }
 
     /// Applies pending tray menu and icon clicks.
@@ -1455,11 +1506,17 @@ impl State {
             EngineEvent::ConfigRejected { axis, error, .. } => {
                 self.toast(&format!("{axis}: {error}"), true);
             }
-            EngineEvent::CalibrationFinished { path, results } => {
+            EngineEvent::CalibrationFinished {
+                path,
+                results,
+                noise,
+            } => {
+                let advice = self.noise_advice(&results, &noise);
                 if let Some(c) = self.calib.as_mut()
                     && c.path == path
                 {
                     c.results = Some(results.clone());
+                    c.advice = advice;
                     if let Some(ui) = self.ui() {
                         let rows: Vec<CalibRow> = results
                             .iter()
@@ -1477,6 +1534,7 @@ impl State {
                             .collect();
                         ui.set_calib_rows(ModelRc::new(VecModel::from(rows)));
                         ui.set_calib_step(1);
+                        self.show_noise_advice();
                     }
                 }
             }
@@ -1684,6 +1742,8 @@ impl State {
         ui.set_out_max(cfg.output.max);
         ui.set_invert(cfg.invert);
         ui.set_smoothing(viewmodel::smoothing_amount(cfg.smoothing));
+        ui.global::<EditorState>()
+            .set_smoothing_kind(viewmodel::smoothing_kind(cfg.smoothing));
         let rate = ed.definition().capabilities.polling_rate_hz.unwrap_or(500) as f32;
         let lat = cfg.smoothing.estimated_latency_ms(rate);
         ui.set_smoothing_latency(if lat <= 0.0 {
@@ -1805,6 +1865,117 @@ impl State {
 
     fn set_points(&mut self, pts: Vec<[f32; 2]>) {
         self.edit(|c| c.curve = curve_edit::curve_from_points(pts));
+    }
+
+    // ---------------- noise check (docs/signal-pipeline.md) ----------------
+
+    /// Settings suggested for each measured axis of the selected unit.
+    fn noise_advice(
+        &self,
+        results: &[(AxisId, Result<Calibration, CalibrationError>)],
+        noise: &[(AxisId, noise::NoiseReport)],
+    ) -> Vec<(AxisId, noise::Recommendation)> {
+        let Some(ed) = self.editor() else {
+            return Vec::new();
+        };
+        results
+            .iter()
+            .filter_map(|(axis, r)| {
+                let cal = r.as_ref().ok()?;
+                let report = noise.iter().find(|(a, _)| a == axis)?.1;
+                let current = ed.config(*axis)?;
+                Some((*axis, noise::recommend(&report, cal.max - cal.min, current)))
+            })
+            .collect()
+    }
+
+    /// Shows the noise check in the calibration dialog.
+    fn show_noise_advice(&self) {
+        let (Some(ui), Some(c)) = (self.ui(), self.calib.as_ref()) else {
+            return;
+        };
+        let s = ui.global::<Strings>();
+        let pct = |v: f32| format!("{:.1}", v * 100.0);
+        let mut lines: Vec<SharedString> = Vec::new();
+        for (axis, rec) in &c.advice {
+            if rec.is_empty() {
+                continue;
+            }
+            let name = axis_name(&ui, *axis);
+            let mut line = match rec.smoothing {
+                Some(openpedal_core::Smoothing::Median3) => s.invoke_noise_spikes(name).to_string(),
+                _ => s
+                    .invoke_noise_jitter(name, pct(rec.jitter_fraction).into())
+                    .to_string(),
+            };
+            if let Some(dz) = rec.deadzone_lower {
+                line.push(' ');
+                line.push_str(&s.invoke_noise_deadzone(pct(dz).into()));
+            }
+            match rec.smoothing {
+                Some(openpedal_core::Smoothing::Median3) => {
+                    line.push(' ');
+                    line.push_str(&s.get_noise_median());
+                }
+                Some(_) => {
+                    line.push(' ');
+                    line.push_str(&s.get_noise_one_euro());
+                }
+                None => {}
+            }
+            lines.push(line.into());
+        }
+        let can_apply = !lines.is_empty();
+        if lines.is_empty() && !c.advice.is_empty() {
+            lines.push(s.get_noise_clean());
+        }
+        let st = ui.global::<CalibState>();
+        st.set_advice(ModelRc::new(VecModel::from(lines)));
+        st.set_can_apply_advice(can_apply);
+    }
+
+    /// Applies the noise check's suggestions to the selected unit's editor.
+    fn apply_noise_advice(&mut self) {
+        let Some(unit) = self.selected_unit() else {
+            return;
+        };
+        let advice = self
+            .calib
+            .as_mut()
+            .map(|c| std::mem::take(&mut c.advice))
+            .unwrap_or_default();
+        let mut errors = Vec::new();
+        if let Some(ed) = self.editors.get_mut(&unit) {
+            for (axis, rec) in &advice {
+                if rec.is_empty() {
+                    continue;
+                }
+                let r = ed.edit(*axis, |c| {
+                    if let Some(dz) = rec.deadzone_lower {
+                        c.deadzone.lower = dz;
+                    }
+                    if let Some(s) = rec.smoothing {
+                        c.smoothing = s;
+                    }
+                });
+                if let Err(e) = r {
+                    errors.push(format!("{axis}: {e}"));
+                }
+            }
+        }
+        self.push_configs(&unit);
+        self.refresh_editor();
+        if let Some(ui) = self.ui() {
+            ui.global::<CalibState>().set_can_apply_advice(false);
+        }
+        if errors.is_empty() {
+            let msg = self.ui().map_or_else(String::new, |ui| {
+                ui.global::<Strings>().get_noise_applied().to_string()
+            });
+            self.toast(&msg, false);
+        } else {
+            self.toast(&errors.join("; "), true);
+        }
     }
 
     // ---------------- calibration ----------------
@@ -2099,6 +2270,109 @@ impl State {
         p.set_stat_time(seconds(st.mean_time_to_band).into());
         p.set_target(self.drill.target());
         p.set_tolerance(self.drill.tolerance());
+    }
+
+    // ---------------- keyboard shortcuts ----------------
+
+    /// Shows the shortcut settings on the Settings page.
+    fn refresh_hotkeys_ui(&self) {
+        let Some(ui) = self.ui() else { return };
+        let p = ui.global::<PrefsState>();
+        let h = &self.settings.hotkeys;
+        p.set_hotkeys_enabled(h.enabled);
+        p.set_hotkeys_next(h.next_profile.as_str().into());
+        p.set_hotkeys_previous(h.previous_profile.as_str().into());
+        p.set_hotkeys_pause(h.pause.as_str().into());
+    }
+
+    /// (Re)registers the shortcuts from the settings; reports the ones that
+    /// are invalid or taken by another program.
+    fn restart_hotkeys(&mut self) {
+        use openpedal_windows::hotkeys::{HotkeyListener, parse};
+        self.hotkeys = None; // unregisters the previous ones
+        self.refresh_hotkeys_ui();
+        let h = self.settings.hotkeys.clone();
+        if !h.enabled {
+            return;
+        }
+        let specs = [&h.next_profile, &h.previous_profile, &h.pause];
+        let mut keys = Vec::new();
+        let mut slots = Vec::new();
+        let mut bad: Vec<String> = Vec::new();
+        for (i, spec) in specs.iter().enumerate() {
+            match parse(spec) {
+                Ok(k) => {
+                    keys.push(k);
+                    slots.push(i);
+                }
+                Err(e) => bad.push(e),
+            }
+        }
+        match HotkeyListener::start(&keys) {
+            Ok(l) => {
+                bad.extend(l.failed().iter().map(|&i| specs[slots[i]].clone()));
+                // Presses report indexes in `keys`; map them back to actions.
+                self.hotkey_slots = slots;
+                self.hotkeys = Some(l);
+            }
+            Err(e) => bad.push(e.to_string()),
+        }
+        if !bad.is_empty() {
+            let msg = self.ui().map_or_else(String::new, |ui| {
+                ui.global::<Strings>()
+                    .invoke_hotkey_taken(bad.join(", ").into())
+                    .to_string()
+            });
+            self.toast(&msg, true);
+        }
+    }
+
+    /// Runs the actions of the shortcuts pressed since the last tick.
+    fn poll_hotkeys(&mut self) {
+        let presses = self
+            .hotkeys
+            .as_ref()
+            .map(openpedal_windows::hotkeys::HotkeyListener::poll)
+            .unwrap_or_default();
+        for i in presses {
+            match self.hotkey_slots.get(i) {
+                Some(0) => self.cycle_profile(1),
+                Some(1) => self.cycle_profile(-1),
+                Some(2) => self.toggle_pause(),
+                _ => {}
+            }
+        }
+    }
+
+    /// Switches the selected pedal set to the next (`1`) or previous (`-1`)
+    /// profile. Never discards unsaved changes.
+    fn cycle_profile(&mut self, step: isize) {
+        let n = self.profile_slugs.len();
+        if n == 0 {
+            return;
+        }
+        if self.editor().is_some_and(DeviceEditor::is_dirty) {
+            let msg = self.ui().map_or_else(String::new, |ui| {
+                ui.global::<Strings>().get_hotkey_unsaved().to_string()
+            });
+            self.toast(&msg, true);
+            return;
+        }
+        let current = self
+            .editor()
+            .and_then(DeviceEditor::slug)
+            .and_then(|s| self.profile_slugs.iter().position(|x| x == s));
+        self.select_profile(viewmodel::cycle_index(current, n, step));
+        let name = self
+            .editor()
+            .map(|e| e.profile().name.clone())
+            .unwrap_or_default();
+        let msg = self.ui().map_or_else(String::new, |ui| {
+            ui.global::<Strings>()
+                .invoke_hotkey_profile(name.into())
+                .to_string()
+        });
+        self.toast(&msg, false);
     }
 
     // ---------------- per-game profiles (docs/game-profiles.md) ----------------
@@ -2414,8 +2688,46 @@ impl State {
                 o.display_name()
             );
         }
-        let path = self.paths.logs_dir().join("diagnostics.txt");
-        match openpedal_storage::atomic::write_atomic(&path, d.as_bytes()) {
+        let _ = writeln!(
+            d,
+            "virtual output: {:?}  paused: {:?}",
+            self.virtual_active, self.paused
+        );
+        let _ = writeln!(
+            d,
+            "definitions: {}",
+            self.registry
+                .definitions()
+                .iter()
+                .map(|def| def.id.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+        // The archive goes where the user chooses (PRIVACY.md).
+        let Some(path) = rfd::FileDialog::new()
+            .add_filter("ZIP", &["zip"])
+            .set_file_name(format!(
+                "openpedal-diagnostics-{}.zip",
+                env!("CARGO_PKG_VERSION")
+            ))
+            .save_file()
+        else {
+            return;
+        };
+        let mut parts = Vec::new();
+        if let Ok(settings) = std::fs::read(self.paths.settings_file()) {
+            parts.push(crate::diagnostics::Part {
+                name: "settings.toml".into(),
+                data: settings,
+            });
+        }
+        parts.extend(crate::diagnostics::collect_definitions(
+            &self.paths.user_devices_dir(),
+        ));
+        parts.extend(crate::diagnostics::collect_logs(&self.paths.logs_dir()));
+        let written = crate::diagnostics::build(&d, &parts, std::time::SystemTime::now())
+            .and_then(|zip| openpedal_storage::atomic::write_atomic(&path, &zip));
+        match written {
             Ok(()) => {
                 let msg = self.ui().map_or_else(String::new, |ui| {
                     ui.global::<Strings>()
@@ -2454,6 +2766,9 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
     on!(HubState, on_setup_pedals, |s, path| {
         s.open_pedal_setup(path.as_str());
     });
+    on!(HubState, on_share_pedals, |s, path| {
+        s.share_learned_pedals(path.as_str());
+    });
     on!(PedalSetupState, on_next, |s| {
         if let Some(p) = s.pedal_setup.as_mut() {
             p.next();
@@ -2489,7 +2804,7 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
     on!(EditorState, on_set_preset, |s, i| {
         let curve = match i {
             0 => ResponseCurve::Linear,
-            5 => ResponseCurve::Gamma { gamma: 1.5 },
+            GAMMA_CHIP => ResponseCurve::Gamma { gamma: 1.5 },
             n => match Preset::ALL.get(usize::try_from(n).unwrap_or(0)) {
                 Some(p) => ResponseCurve::Preset { name: *p },
                 None => ResponseCurve::Linear,
@@ -2519,8 +2834,17 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
     on!(EditorState, on_set_invert, |s, v| {
         s.edit(|c| c.invert = v);
     });
+    on!(EditorState, on_set_smoothing_kind, |s, k| {
+        s.edit(|c| {
+            c.smoothing = viewmodel::smoothing_from(k, viewmodel::smoothing_amount(c.smoothing));
+        });
+    });
     on!(EditorState, on_set_smoothing, |s, v| {
-        s.edit(|c| c.smoothing = viewmodel::smoothing_from_amount(v));
+        s.edit(|c| {
+            // Moving the slider with no filter starts the EMA.
+            let kind = viewmodel::smoothing_kind(c.smoothing).max(1);
+            c.smoothing = viewmodel::smoothing_from(kind, v);
+        });
     });
     on!(EditorState, on_curve_press, |s, x, y| {
         s.drag = s
@@ -2779,6 +3103,57 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
             }
         }
     });
+    on!(ProfilesState, on_profile_copy_code, |s, i| {
+        let Some(dev) = s.selected_device_id() else {
+            return;
+        };
+        let Some(slug) = usize::try_from(i)
+            .ok()
+            .and_then(|i| s.profile_slugs.get(i).cloned())
+        else {
+            return;
+        };
+        let result = s
+            .store
+            .share_code(&dev, &slug)
+            .map_err(|e| e.to_string())
+            .and_then(|code| {
+                arboard::Clipboard::new()
+                    .and_then(|mut c| c.set_text(code))
+                    .map_err(|e| e.to_string())
+            });
+        match result {
+            Ok(()) => {
+                let msg = s.ui().map_or_else(String::new, |ui| {
+                    ui.global::<Strings>().get_code_copied().to_string()
+                });
+                s.toast(&msg, false);
+            }
+            Err(e) => s.toast(&e, true),
+        }
+    });
+    on!(ProfilesState, on_profile_paste_code, |s| {
+        let text = arboard::Clipboard::new()
+            .and_then(|mut c| c.get_text())
+            .unwrap_or_default();
+        let defs = s.registry.definitions().to_vec();
+        match s.store.import_share_code(&text, &defs) {
+            Ok(_) => {
+                let msg = s.ui().map_or_else(String::new, |ui| {
+                    ui.global::<Strings>().get_imported().to_string()
+                });
+                s.toast(&msg, false);
+            }
+            Err(openpedal_storage::StorageError::InvalidShareCode(_)) if text.trim().is_empty() => {
+                let msg = s.ui().map_or_else(String::new, |ui| {
+                    ui.global::<Strings>().get_no_code().to_string()
+                });
+                s.toast(&msg, true);
+            }
+            Err(e) => s.toast(&e.to_string(), true),
+        }
+        s.refresh_profiles();
+    });
     on!(ProfilesState, on_profile_import, |s| {
         if let Some(src) = rfd::FileDialog::new()
             .add_filter("OpenPedal profile", &["toml"])
@@ -2796,6 +3171,16 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
             }
             s.refresh_profiles();
         }
+    });
+
+    on!(CalibState, on_apply_advice, |s| {
+        s.apply_noise_advice();
+    });
+
+    on!(PrefsState, on_set_hotkeys, |s, on| {
+        s.settings.hotkeys.enabled = on;
+        s.save_settings();
+        s.restart_hotkeys();
     });
 
     // extra virtual axes

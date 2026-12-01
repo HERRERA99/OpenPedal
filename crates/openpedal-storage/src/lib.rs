@@ -9,6 +9,8 @@
 //! * [`DeviceCalibrations`] and [`resolve`] – device-default calibration and
 //!   override precedence.
 //! * [`Settings`] – application settings.
+//! * [`share`] – profile share codes.
+//! * [`zip`] – the minimal ZIP writer of the diagnostics archive.
 //! * [`HiddenDevicesLedger`] – recovery record for devices hidden via
 //!   HidHide.
 
@@ -20,6 +22,8 @@ pub mod migrate;
 mod paths;
 mod profile;
 mod settings;
+pub mod share;
+pub mod zip;
 
 pub use calibration::{DeviceCalibrations, resolve};
 pub use error::StorageError;
@@ -29,4 +33,4 @@ pub use profile::{
     CURRENT_PROFILE_VERSION, LoadedProfile, MAX_NAME_LEN, Profile, ProfileEntry, ProfileStatus,
     ProfileStore, slugify,
 };
-pub use settings::{GameRule, Language, OutputMix, Settings, Theme, exe_key};
+pub use settings::{GameRule, Hotkeys, Language, OutputMix, Settings, Theme, exe_key};

@@ -9,7 +9,8 @@
 //!   [`ResponseCurve`], [`OutputRange`], [`Smoothing`]) – user settings.
 //! * [`AxisPipeline`] – the real-time processing chain described in
 //!   `docs/signal-pipeline.md`.
-//! * [`CalibrationRecorder`] – the logic behind the calibration wizard.
+//! * [`CalibrationRecorder`] – the logic behind the calibration wizard, and
+//!   [`noise`] – the sensor noise check it runs.
 //!
 //! The hot path ([`AxisPipeline::process`]) never allocates.
 
@@ -18,6 +19,7 @@ mod calibration;
 mod config;
 mod curve;
 mod error;
+pub mod noise;
 mod pipeline;
 
 pub use axis::{AxisId, ParseAxisIdError, RawRange};

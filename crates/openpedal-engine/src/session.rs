@@ -121,7 +121,13 @@ struct Session {
     state: SessionState,
     reports: u64,
     error: Option<String>,
+    /// When the previous report was processed (time step of the filters).
+    last_report: Option<Instant>,
 }
+
+/// Longest time step given to the filters: after a pause (the device only
+/// reports while moving) the next sample is treated as 100 ms later.
+const MAX_FILTER_DT: f32 = 0.1;
 
 /// Runs a session until stopped or until the device fails. Returns the
 /// final state.
@@ -168,6 +174,7 @@ pub fn run(params: SessionParams) -> SessionState {
         state: SessionState::Running,
         reports: 0,
         error: None,
+        last_report: None,
     };
     s.apply_configs(&configs);
     let mut buf = vec![0u8; MAX_INPUT_REPORT];
@@ -275,15 +282,18 @@ impl Session {
                 self.state = SessionState::Calibrating;
             }
             SessionCommand::FinishCalibration => {
-                let results: Vec<(AxisId, Result<Calibration, CalibrationError>)> = self
-                    .recorders
-                    .drain(..)
-                    .map(|(i, r)| (self.axes[i].id, r.finish()))
-                    .collect();
+                let mut results: Vec<(AxisId, Result<Calibration, CalibrationError>)> = Vec::new();
+                let mut noise = Vec::new();
+                for (i, r) in self.recorders.drain(..) {
+                    let id = self.axes[i].id;
+                    results.push((id, r.finish()));
+                    noise.push((id, r.noise()));
+                }
                 self.state = SessionState::Running;
                 let _ = self.events.send(EngineEvent::CalibrationFinished {
                     path: self.path.clone(),
                     results,
+                    noise,
                 });
             }
             SessionCommand::CancelCalibration => {
@@ -305,12 +315,16 @@ impl Session {
             }
         }
         self.reports += 1;
+        let dt = self
+            .last_report
+            .map(|t| start.duration_since(t).as_secs_f32().min(MAX_FILTER_DT));
+        self.last_report = Some(start);
         self.out.clear();
         for (i, axis) in self.axes.iter_mut().enumerate() {
             let Some(raw) = self.frame.values[i] else {
                 continue;
             };
-            let sample = axis.pipeline.process_detailed(raw);
+            let sample = axis.pipeline.process_detailed_dt(raw, dt);
             axis.last = AxisTelemetry {
                 id: Some(axis.id),
                 raw: Some(raw),

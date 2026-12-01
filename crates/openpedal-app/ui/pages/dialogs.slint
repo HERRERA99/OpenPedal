@@ -224,6 +224,19 @@ export component CalibrationDialog inherits Modal {
                     fill: r.ok ? r.color : Theme.text-3;
                 }
             }
+            if CalibState.calib-step == 1 && CalibState.advice.length > 0: VerticalLayout {
+                spacing: Theme.space-2;
+                for line in CalibState.advice: Muted { text: line; }
+                if CalibState.can-apply-advice: HorizontalLayout {
+                    alignment: start;
+                    Button {
+                        text: @tr("Apply recommended settings");
+                        icon: Icons.check;
+                        has-icon: true;
+                        clicked => { CalibState.apply-advice(); }
+                    }
+                }
+            }
         }
     }
     if CalibState.calib-step == 0: HorizontalLayout {

@@ -21,10 +21,14 @@ docs and code.
   Or open a "New pedal" issue with the `probe` output and we will help.
   **Shortcut:** run the in-app pedal setup (Devices → Set up as pedals…).
   It writes `devices\custom-<vid>-<pid>.toml` in your OpenPedal data
-  folder, a working (unverified) definition to start from.
+  folder, a working (unverified) definition to start from, and **Share with
+  OpenPedal…** on the device's card opens a pre-filled "New pedal" issue
+  with that definition in your clipboard.
 - **Name a pedal set:** add its USB ids to
   [devices/catalog.toml](devices/catalog.toml) (vendor, name, VID, PID and
   where the ids come from) so the Devices page shows it by name.
+- **Share a profile:** add a good setup to the website's community gallery,
+  as explained in [community/README.md](community/README.md).
 - **Translate:** the catalogs live in `i18n/<lang>/LC_MESSAGES/`. See
   "Translations" in [docs/development.md](docs/development.md).
 

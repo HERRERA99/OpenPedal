@@ -33,16 +33,29 @@ pub enum Preset {
     SCurve,
     /// Soft initial bite, designed for brakes and trail-braking.
     BrakeSoftStart,
+    /// Brake with a load cell (it measures force): close to linear, a little
+    /// softer at the very start so light trail-braking is easy to dose.
+    BrakeLoadCell,
+    /// Brake with a potentiometer or Hall sensor (it measures travel):
+    /// strongly progressive, so most of the travel goes to light and medium
+    /// braking, as a real pressure-based brake feels.
+    BrakePotentiometer,
+    /// Clutch: flatter around the middle of the travel, where most games put
+    /// the bite point, for finer launches; quicker at both ends.
+    ClutchBite,
 }
 
 impl Preset {
     /// All presets in display order.
-    pub const ALL: [Preset; 5] = [
+    pub const ALL: [Preset; 8] = [
         Preset::Linear,
         Preset::Progressive,
         Preset::Aggressive,
         Preset::SCurve,
         Preset::BrakeSoftStart,
+        Preset::BrakeLoadCell,
+        Preset::BrakePotentiometer,
+        Preset::ClutchBite,
     ];
 
     /// Control points defining the preset.
@@ -53,6 +66,9 @@ impl Preset {
             Preset::Aggressive => &[[0.0, 0.0], [0.5, 0.7], [1.0, 1.0]],
             Preset::SCurve => &[[0.0, 0.0], [0.25, 0.1], [0.75, 0.9], [1.0, 1.0]],
             Preset::BrakeSoftStart => &[[0.0, 0.0], [0.3, 0.12], [0.7, 0.6], [1.0, 1.0]],
+            Preset::BrakeLoadCell => &[[0.0, 0.0], [0.2, 0.14], [0.6, 0.56], [1.0, 1.0]],
+            Preset::BrakePotentiometer => &[[0.0, 0.0], [0.4, 0.15], [0.75, 0.5], [1.0, 1.0]],
+            Preset::ClutchBite => &[[0.0, 0.0], [0.3, 0.38], [0.7, 0.62], [1.0, 1.0]],
         }
     }
 
@@ -64,6 +80,9 @@ impl Preset {
             Preset::Aggressive => "aggressive",
             Preset::SCurve => "s-curve",
             Preset::BrakeSoftStart => "brake-soft-start",
+            Preset::BrakeLoadCell => "brake-load-cell",
+            Preset::BrakePotentiometer => "brake-potentiometer",
+            Preset::ClutchBite => "clutch-bite",
         }
     }
 }
@@ -311,6 +330,29 @@ fn fritsch_carlson_tangents(xs: &[f64], ys: &[f64]) -> [f64; MAX_POINTS] {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn pedal_type_presets_are_valid_and_shaped() {
+        for p in [
+            Preset::BrakeLoadCell,
+            Preset::BrakePotentiometer,
+            Preset::ClutchBite,
+        ] {
+            let c = ResponseCurve::Preset { name: p }.compile().unwrap();
+            assert_eq!(c.eval(0.0), 0.0, "{p:?}");
+            assert!((c.eval(1.0) - 1.0).abs() < 1e-6, "{p:?}");
+            let samples: Vec<f32> = (0..=100).map(|i| c.eval(i as f32 / 100.0)).collect();
+            assert!(samples.windows(2).all(|w| w[1] >= w[0]), "{p:?} monotone");
+        }
+        let eval = |p: Preset, x: f32| ResponseCurve::Preset { name: p }.compile().unwrap().eval(x);
+        // The potentiometer brake is more progressive than the load-cell one.
+        assert!(eval(Preset::BrakePotentiometer, 0.5) < eval(Preset::BrakeLoadCell, 0.5) - 0.2);
+        // The clutch is flatter in the middle than linear.
+        let mid_slope = (eval(Preset::ClutchBite, 0.55) - eval(Preset::ClutchBite, 0.45)) / 0.1;
+        assert!(mid_slope < 0.8, "{mid_slope}");
+        assert_eq!(Preset::ClutchBite.key(), "clutch-bite");
+        assert_eq!(Preset::ALL.len(), 8);
+    }
 
     fn is_monotone(c: &CompiledCurve) -> bool {
         let s = c.sample(2001);

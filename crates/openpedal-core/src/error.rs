@@ -38,6 +38,16 @@ pub enum ConfigError {
     /// Smoothing factor outside `(0, 1]`.
     #[error("smoothing alpha must be in (0, 1] (got {0})")]
     InvalidAlpha(f32),
+    /// One Euro parameters outside their ranges.
+    #[error(
+        "One Euro filter needs min_cutoff_hz in 0.05..=100 and beta in 0..=100 (got {min_cutoff_hz}, {beta})"
+    )]
+    InvalidOneEuro {
+        /// Cut-off at rest.
+        min_cutoff_hz: f32,
+        /// Speed coefficient.
+        beta: f32,
+    },
     /// Output range is empty or reversed.
     #[error("output range min ({min}) must be < max ({max})")]
     InvalidOutputRange {

@@ -60,5 +60,18 @@ export global Strings {
     pure public function game-restored(profile: string) -> string { return @tr("Game closed: back to profile “{}”", profile); }
     pure public function game-blocked(game: string) -> string { return @tr("{} is running, but the pedal editor has unsaved changes. Save or revert them to use the game's profile.", game); }
     pure public function game-exists(game: string) -> string { return @tr("{} is already in the list", game); }
+    out property <string> noise-clean: @tr("Sensor check: no noise detected.");
+    pure public function noise-jitter(axis: string, jitter: string) -> string { return @tr("{0}: jitter of {1} % while still.", axis, jitter); }
+    pure public function noise-spikes(axis: string) -> string { return @tr("{}: sudden spikes, typical of a worn sensor.", axis); }
+    pure public function noise-deadzone(dz: string) -> string { return @tr("Raise the dead zone at rest to {} %.", dz); }
+    out property <string> noise-median: @tr("Use the Median filter.");
+    out property <string> noise-one-euro: @tr("Use the One Euro filter.");
+    out property <string> noise-applied: @tr("Recommended settings applied to the profile: save it to keep them.");
+    out property <string> code-copied: @tr("Profile code copied: paste it anywhere to share the profile (calibration not included).");
+    out property <string> no-code: @tr("Copy an OpenPedal profile code first, then press Paste code.");
+    out property <string> share-pedals-copied: @tr("The pedal definition is in your clipboard: paste it into the form that opened in your browser, check it and submit it to help others with the same pedals.");
+    pure public function hotkey-taken(keys: string) -> string { return @tr("These shortcuts are used by another program or are not valid: {}", keys); }
+    pure public function hotkey-profile(name: string) -> string { return @tr("Profile: {}", name); }
+    out property <string> hotkey-unsaved: @tr("The profile has unsaved changes: save or revert them before switching with a shortcut.");
     pure public function setup-failed(error: string) -> string { return @tr("The pedal setup could not start: {}", error); }
 }

@@ -2,6 +2,7 @@
 
 use crate::axis::RawRange;
 use crate::config::Calibration;
+use crate::noise::{NoiseMeter, NoiseReport};
 
 /// Minimum observed travel, as a fraction of the native range, required to
 /// accept a calibration.
@@ -57,6 +58,7 @@ pub struct CalibrationRecorder {
     rejected: u64,
     min_seen: Option<i32>,
     max_seen: Option<i32>,
+    noise: NoiseMeter,
 }
 
 impl CalibrationRecorder {
@@ -78,7 +80,13 @@ impl CalibrationRecorder {
             rejected: 0,
             min_seen: None,
             max_seen: None,
+            noise: NoiseMeter::new(native),
         }
+    }
+
+    /// Sensor noise seen during the recording (`docs/signal-pipeline.md`).
+    pub fn noise(&self) -> NoiseReport {
+        self.noise.report()
     }
 
     fn bucket_index(&self, raw: i32) -> usize {
@@ -96,6 +104,7 @@ impl CalibrationRecorder {
     pub fn push(&mut self, raw: i32) {
         self.min_seen = Some(self.min_seen.map_or(raw, |m| m.min(raw)));
         self.max_seen = Some(self.max_seen.map_or(raw, |m| m.max(raw)));
+        self.noise.push(raw);
         if raw < self.native.min || raw > self.native.max {
             self.rejected += 1;
             return;

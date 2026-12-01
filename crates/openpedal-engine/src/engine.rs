@@ -6,6 +6,7 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use crossbeam_channel::{Receiver, Sender, bounded, select, tick, unbounded};
+use openpedal_core::noise::NoiseReport;
 use openpedal_core::{AxisConfig, AxisId, Calibration, CalibrationError};
 use openpedal_devices::catalog::PedalCatalog;
 use openpedal_devices::{DeviceDefinition, DeviceRegistry, HidDeviceInfo};
@@ -67,6 +68,8 @@ pub enum EngineEvent {
         path: String,
         /// Per-axis result.
         results: Vec<(AxisId, Result<Calibration, CalibrationError>)>,
+        /// Per-axis sensor noise seen while calibrating.
+        noise: Vec<(AxisId, NoiseReport)>,
     },
     /// Enumeration failed (the previous device list is kept).
     EnumerationFailed(String),

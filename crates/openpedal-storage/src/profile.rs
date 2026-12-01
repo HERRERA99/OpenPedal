@@ -479,7 +479,32 @@ impl ProfileStore {
         src: &Path,
         definitions: &[DeviceDefinition],
     ) -> Result<(String, String), StorageError> {
-        let r = read_profile_file(src)?;
+        self.import_read(read_profile_file(src)?, src, definitions)
+    }
+
+    /// Imports a profile share code (`docs/profile-sharing.md`); returns
+    /// `(device id, new slug)`. Same checks as [`import`](Self::import).
+    pub fn import_share_code(
+        &self,
+        code: &str,
+        definitions: &[DeviceDefinition],
+    ) -> Result<(String, String), StorageError> {
+        let text = crate::share::decode(code)?;
+        let origin = Path::new("share code");
+        self.import_read(read_profile_str(text, origin)?, origin, definitions)
+    }
+
+    /// The share code of a stored profile (without calibrations).
+    pub fn share_code(&self, device: &str, slug: &str) -> Result<String, StorageError> {
+        crate::share::encode(&self.load(device, slug)?.profile)
+    }
+
+    fn import_read(
+        &self,
+        r: ReadProfile,
+        src: &Path,
+        definitions: &[DeviceDefinition],
+    ) -> Result<(String, String), StorageError> {
         if r.read_only {
             return Err(StorageError::ReadOnly {
                 path: src.to_owned(),
@@ -577,7 +602,11 @@ struct ReadProfile {
 /// uses a new curve kind) is reported as [`StorageError::ReadOnly`], not as
 /// corruption.
 fn read_profile_file(path: &Path) -> Result<ReadProfile, StorageError> {
-    let original = atomic::read_to_string(path)?;
+    read_profile_str(atomic::read_to_string(path)?, path)
+}
+
+/// Parses, migrates and validates profile text; `path` only labels errors.
+fn read_profile_str(original: String, path: &Path) -> Result<ReadProfile, StorageError> {
     let table: toml::Table = original.parse().map_err(|source| StorageError::Parse {
         path: path.to_owned(),
         source,
@@ -688,6 +717,33 @@ hid_usage = 0x31
 
     fn dir(d: &tempfile::TempDir) -> PathBuf {
         Paths::at(d.path()).profiles_dir(DEV).unwrap()
+    }
+
+    #[test]
+    fn share_codes_import_like_files() {
+        let d = tempfile::tempdir().unwrap();
+        let store = ProfileStore::new(Paths::at(d.path()));
+        let defs = vec![def()];
+        let mut p = Profile::new("Race", &defs[0].id);
+        p.notes = "shared".into();
+        let slug = store.create(&p).unwrap();
+        let code = store.share_code(&defs[0].id, &slug).unwrap();
+        let (dev, imported) = store.import_share_code(&code, &defs).unwrap();
+        assert_eq!(dev, defs[0].id);
+        assert_ne!(imported, slug, "a new profile with a distinct name");
+        let loaded = store.load(&dev, &imported).unwrap().profile;
+        assert_eq!(loaded.name, "Race (2)");
+        assert_eq!(loaded.notes, "shared");
+        assert!(matches!(
+            store.import_share_code("nope", &defs),
+            Err(StorageError::InvalidShareCode(_))
+        ));
+        // A code for a device this installation does not know.
+        let other = crate::share::encode(&Profile::new("X", "unknown-device")).unwrap();
+        assert!(matches!(
+            store.import_share_code(&other, &defs),
+            Err(StorageError::UnknownDevice(_))
+        ));
     }
 
     #[test]

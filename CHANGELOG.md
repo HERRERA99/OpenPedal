@@ -6,6 +6,31 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **New smoothing filters.** *One Euro* (smooth at rest, almost no lag on
+  fast presses; the time between reports is measured so it works with
+  devices that only report while moving) and *Median of 3* (removes the
+  spikes of worn potentiometers), next to the moving average.
+- **Sensor check during calibration.** Jitter and spikes are measured for
+  each pedal; the dialog suggests a dead zone and a filter and can apply
+  them (`docs/signal-pipeline.md`).
+- **Curve presets by pedal type**: load-cell brake, potentiometer brake and
+  clutch bite point (also in the website demo).
+- **Share profiles as a code.** Profiles → **Copy code** puts a one-line
+  code on the clipboard; **Paste code** imports one (calibration is never
+  shared).
+- **Community gallery** on the website: reviewed profiles from
+  `community/profiles/`, with Copy code and Download
+  (`docs/profile-sharing.md`).
+- **Diagnostics as a ZIP.** Settings → Save diagnostics now asks where to
+  save a ZIP with the report, the settings, the last four log files (2 MB
+  each at most) and the pedal definitions you created.
+- **Share with OpenPedal…** on pedal sets set up in the app: copies the
+  definition and opens a pre-filled "New pedal" issue, so new pedals can
+  become officially supported.
+- **Keyboard shortcuts that work in games** (off by default): Ctrl+Alt+N /
+  Ctrl+Alt+B for the next / previous profile and Ctrl+Alt+P to pause the
+  virtual output; configurable in `settings.toml`, and conflicts with other
+  programs are reported.
 - **Per-game profiles.** A new **Games** page lists your games and the
   profile each pedal set uses in them. When a game starts, OpenPedal
   switches to its profile; when it closes, the previous profile comes back.

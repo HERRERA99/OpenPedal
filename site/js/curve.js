@@ -10,6 +10,9 @@ export const PRESETS = {
   aggressive: [[0, 0], [0.5, 0.7], [1, 1]],
   's-curve': [[0, 0], [0.25, 0.1], [0.75, 0.9], [1, 1]],
   'brake-soft-start': [[0, 0], [0.3, 0.12], [0.7, 0.6], [1, 1]],
+  'brake-load-cell': [[0, 0], [0.2, 0.14], [0.6, 0.56], [1, 1]],
+  'brake-potentiometer': [[0, 0], [0.4, 0.15], [0.75, 0.5], [1, 1]],
+  'clutch-bite': [[0, 0], [0.3, 0.38], [0.7, 0.62], [1, 1]],
 };
 
 /** Monotone tangents (Fritsch & Carlson, 1980), as in curve.rs. */

@@ -11,6 +11,7 @@
 | [game-profiles.md](game-profiles.md) | Per-game profiles: detection, switching rules, storage |
 | [practice.md](practice.md) | Practice page: pedal trace and brake-target drill |
 | [combined-axes.md](combined-axes.md) | Extra virtual axes: combined pedals and rudder |
+| [profile-sharing.md](profile-sharing.md) | Share codes and the community gallery |
 | [roadmap.md](roadmap.md) | Milestones M0–M5 and beyond |
 | [open-questions.md](open-questions.md) | Unresolved items |
 | [development.md](development.md) | Build, test, run, translations, fixtures, icons |

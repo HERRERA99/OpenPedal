@@ -60,8 +60,10 @@ El resultado se guarda como una definición de dispositivo en tu carpeta de
 datos de OpenPedal (`devices\custom-<vid>-<pid>.toml`) y se marca como *no
 verificada*. Para repetirla, usa **Configurar de nuevo** en la tarjeta del
 dispositivo. Si quieres que tus pedales sean compatibles oficialmente,
-comparte ese archivo y una grabación (consulta
-[CONTRIBUTING.md](../CONTRIBUTING.md)). Nunca se escribe nada en los pedales.
+pulsa **Compartir con OpenPedal…** en la tarjeta: copia la definición y abre
+en GitHub un issue «New pedal» ya rellenado, donde la pegas y lo envías
+(consulta también [CONTRIBUTING.md](../CONTRIBUTING.md)). Nunca se escribe
+nada en los pedales.
 
 Los pedales que se conectan a una base de volante (y no al PC) forman parte
 del dispositivo USB del volante, y todavía no son compatibles.
@@ -85,11 +87,32 @@ pedales físicos quedan ocultos para los juegos.
 - **Calibrar…** guarda en el dispositivo (para todos los perfiles) o solo en
   el perfil actual.
 
+### Filtros de suavizado y comprobación del sensor
+
+**Suavizado** ofrece cuatro filtros: *No*, *EMA* (suavizado constante),
+*1€* (One Euro: suave con el pedal quieto y casi sin retraso cuando pisas
+deprisa; suele ser la mejor opción) y *Mediana* (quita los picos bruscos de
+un sensor gastado). La etiqueta muestra el retraso que añade cada uno.
+
+Al **calibrar**, OpenPedal también comprueba si cada sensor oscila o da
+picos, y propone una zona muerta y un filtro; **Aplicar los ajustes
+recomendados** los pone en el perfil.
+
+**Preajustes por tipo de pedal**: *Freno: célula de carga* (casi lineal,
+para frenos que miden fuerza), *Freno: potenciómetro* (progresivo, para
+frenos que miden recorrido) y *Embrague: mordida* (más control alrededor
+del centro).
+
 ## Perfiles
 
 En **Perfiles** puedes crear, renombrar, duplicar, eliminar, importar y
 exportar (`.toml`). Uno por juego de pedales es el predeterminado. El menú
 del icono de la bandeja también cambia de perfil.
+
+Para compartir un perfil en un chat o foro, selecciónalo y pulsa **Copiar
+código**; quien lo reciba copia el código y pulsa **Pegar código**. La
+calibración no se incluye. En la web hay perfiles listos de la comunidad:
+<https://herrera99.github.io/OpenPedal/#gallery> ([detalles](profile-sharing.md)).
 
 ## Juegos: perfiles que cambian solos
 
@@ -131,6 +154,23 @@ muestra su pico, cuánto se alejó del objetivo y cuánto tardó en llegar; el
 resumen de la sesión indica cuántas frenadas acertaron y lo constante que
 eres (la dispersión de los picos). Detalles: [practice.md](practice.md).
 
+## Atajos de teclado en los juegos
+
+Activa **Ajustes → Atajos de teclado que funcionan en los juegos** para
+controlar OpenPedal sin salir del juego:
+
+| Atajo | Acción |
+| --- | --- |
+| Ctrl+Alt+N | Perfil siguiente de los pedales seleccionados |
+| Ctrl+Alt+B | Perfil anterior |
+| Ctrl+Alt+P | Pausar o reanudar la salida virtual |
+
+Vienen desactivados porque funcionan en cualquier programa. Si otro programa
+ya usa alguno, OpenPedal lo avisa y los demás siguen funcionando. Un atajo
+nunca descarta cambios sin guardar. Para cambiarlos, edita la sección
+`[hotkeys]` de `settings.toml` (por ejemplo `next_profile = "Ctrl+Shift+F9"`;
+hace falta Ctrl, Alt o Win) y desactiva y vuelve a activar la opción.
+
 ## Bandeja del sistema
 
 Con la salida virtual activa, cerrar la ventana deja OpenPedal en el área de
@@ -159,5 +199,7 @@ o *Comprobar ahora*. Cuando hay versión nueva aparece un aviso con
 - **Una actualización no se instaló:** mira
   `%LOCALAPPDATA%\OpenPedal\logs\update-helper.log` y `update-msi.log`, o
   descarga el MSI desde la página de versiones.
-- **Informar de un problema:** Ajustes → *Guardar diagnóstico* y adjunta ese
-  archivo en un issue.
+- **Informar de un problema:** Ajustes → *Guardar diagnóstico* guarda un ZIP
+  con un informe, tus ajustes, los registros recientes y las definiciones de
+  pedales que hayas creado. Revísalo y adjúntalo en un issue. OpenPedal nunca
+  lo envía por su cuenta.

@@ -115,6 +115,13 @@ export component HubPage inherits Rectangle {
                                 has-icon: true;
                                 clicked => { HubState.setup-pedals(d.path); }
                             }
+                            if d.learned: Button {
+                                text: @tr("Share with OpenPedal…");
+                                kind: "ghost";
+                                icon: Icons.external;
+                                has-icon: true;
+                                clicked => { HubState.share-pedals(d.path); }
+                            }
                         }
                     }
                     VerticalLayout {

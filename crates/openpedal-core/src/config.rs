@@ -133,13 +133,51 @@ pub enum Smoothing {
         /// Smoothing factor in `(0, 1]`; `1.0` disables smoothing.
         alpha: f32,
     },
+    /// One Euro filter (Casiez et al., 2012): a low-pass whose cut-off rises
+    /// with the speed of the pedal, so it smooths jitter at rest and adds
+    /// almost no lag on fast presses.
+    OneEuro {
+        /// Cut-off at rest, in Hz (`0.05..=100`): lower is smoother.
+        min_cutoff_hz: f32,
+        /// How fast the cut-off rises with speed (`0..=100`, per unit/s).
+        beta: f32,
+    },
+    /// Median of the last 3 samples: removes single-sample spikes (worn
+    /// potentiometers) at the cost of one sample of delay.
+    Median3,
 }
 
+/// Valid range of [`Smoothing::OneEuro`]'s `min_cutoff_hz`.
+pub const ONE_EURO_CUTOFF_RANGE: (f32, f32) = (0.05, 100.0);
+/// Valid range of [`Smoothing::OneEuro`]'s `beta`.
+pub const ONE_EURO_BETA_RANGE: (f32, f32) = (0.0, 100.0);
+
 impl Smoothing {
-    /// Validates the smoothing factor.
+    /// Validates the smoothing parameters.
     pub fn validate(&self) -> Result<(), ConfigError> {
         match *self {
-            Smoothing::None => Ok(()),
+            Smoothing::None | Smoothing::Median3 => Ok(()),
+            Smoothing::OneEuro {
+                min_cutoff_hz,
+                beta,
+            } => {
+                if !min_cutoff_hz.is_finite() {
+                    return Err(ConfigError::NotFinite("smoothing.min_cutoff_hz"));
+                }
+                if !beta.is_finite() {
+                    return Err(ConfigError::NotFinite("smoothing.beta"));
+                }
+                let (c0, c1) = ONE_EURO_CUTOFF_RANGE;
+                let (b0, b1) = ONE_EURO_BETA_RANGE;
+                if (c0..=c1).contains(&min_cutoff_hz) && (b0..=b1).contains(&beta) {
+                    Ok(())
+                } else {
+                    Err(ConfigError::InvalidOneEuro {
+                        min_cutoff_hz,
+                        beta,
+                    })
+                }
+            }
             Smoothing::Ema { alpha } => {
                 if !alpha.is_finite() {
                     return Err(ConfigError::NotFinite("smoothing.alpha"));
@@ -157,10 +195,26 @@ impl Smoothing {
     /// given polling rate. Returns `0.0` for no smoothing.
     ///
     /// For an EMA the time constant is `-T / ln(1 - alpha)` where `T` is the
-    /// sample period.
+    /// sample period. For the One Euro filter it is the time constant at rest,
+    /// `1 / (2π · min_cutoff)` (the worst case: it shrinks as the pedal
+    /// moves faster). The median adds one sample period.
     pub fn estimated_latency_ms(&self, polling_rate_hz: f32) -> f32 {
         match *self {
             Smoothing::None => 0.0,
+            Smoothing::Median3 => {
+                if polling_rate_hz.is_finite() && polling_rate_hz > 0.0 {
+                    1000.0 / polling_rate_hz
+                } else {
+                    0.0
+                }
+            }
+            Smoothing::OneEuro { min_cutoff_hz, .. } => {
+                if min_cutoff_hz.is_finite() && min_cutoff_hz > 0.0 {
+                    1000.0 / (std::f32::consts::TAU * min_cutoff_hz)
+                } else {
+                    0.0
+                }
+            }
             Smoothing::Ema { alpha } => {
                 if alpha >= 1.0 || alpha <= 0.0 || polling_rate_hz <= 0.0 {
                     return 0.0;

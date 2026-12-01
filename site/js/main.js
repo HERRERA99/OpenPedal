@@ -4,6 +4,7 @@
 import { process, deadzone, spline, PRESETS, curvePath } from './curve.js';
 import { fetchLatest, formatBytes } from './release.js';
 import { applyLang, detectLang } from './i18n.js';
+import { loadGallery } from './gallery.js';
 
 const doc = document;
 doc.documentElement.classList.add('js');
@@ -299,3 +300,4 @@ if (lab) {
 }
 
 setLang(detectLang({ query: location.search, stored: storage('openpedal-lang'), languages: navigator.languages || [] }));
+loadGallery(doc);

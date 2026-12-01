@@ -24,6 +24,12 @@ export component ProfilesPage inherits Rectangle {
             title: @tr("Profiles");
             subtitle: @tr("Profiles for {}", EditorState.device-name);
             Button {
+                text: @tr("Paste code");
+                icon: Icons.copy;
+                has-icon: true;
+                clicked => { ProfilesState.profile-paste-code(); }
+            }
+            Button {
                 text: @tr("Import…");
                 icon: Icons.import;
                 has-icon: true;
@@ -191,6 +197,13 @@ export component ProfilesPage inherits Rectangle {
                             enabled: root.has-selection;
                             clicked => { ProfilesState.profile-export(ProfilesState.profile-selected); }
                         }
+                        Button {
+                            text: @tr("Copy code");
+                            icon: Icons.copy;
+                            has-icon: true;
+                            enabled: root.has-selection;
+                            clicked => { ProfilesState.profile-copy-code(ProfilesState.profile-selected); }
+                        }
                     }
                     Divider { }
                     HorizontalLayout {
@@ -210,7 +223,7 @@ export component ProfilesPage inherits Rectangle {
                         }
                     }
                 }
-                Caption { text: @tr("Profiles are stored as TOML files and can be shared."); }
+                Caption { text: @tr("Share a profile as a file (Export) or as a short code (Copy code) to paste in a chat or forum. More profiles from the community: herrera99.github.io/OpenPedal/#gallery"); }
             }
         }
     }

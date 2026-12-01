@@ -86,6 +86,17 @@ A learned file is a good starting point for an official definition: rename
 the id, check the axes with `openpedal-cli replay`, add a recording and a
 golden test (see the contributor workflow below).
 
+### Sharing a learned definition
+
+**Share with OpenPedal…** on a learned device's card copies
+`custom-<vid>-<pid>.toml` to the clipboard and opens the "New pedal" issue
+form (`.github/ISSUE_TEMPLATE/new_pedal.yml`) with the title, model and a
+device summary (VID:PID, manufacturer, product, usage) filled in through the
+URL (`crates/openpedal-app/src/promote.rs`). The definition goes through the
+clipboard, into the form's *Definition* field, because long URLs can be cut
+when Windows opens them; the URL stays under 1,800 characters. Maintainers
+then review it, ask for a recording if needed, and add it to `devices/`.
+
 ## Catalogue of known pedal sets (`devices/catalog.toml`)
 
 Names and USB ids only, no axis layouts, so a catalogue entry never drives

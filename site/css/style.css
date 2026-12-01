@@ -380,3 +380,13 @@ input[type="range"]::-moz-range-thumb { width: 12px; height: 12px; border-radius
   .js .reveal { opacity: 1; transform: none; }
   .marquee-track { flex-wrap: wrap; width: auto; justify-content: center; }
 }
+
+/* ---------- community gallery ---------- */
+.gallery { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 18px; }
+.gallery-card { display: flex; flex-direction: column; gap: 6px; padding: 22px; }
+.gallery-card h3 { margin: 0; font-size: 18px; }
+.gallery-card p { margin: 0; }
+.gallery-notes { color: var(--text-2); font-size: 14px; flex: 1; margin-top: 6px !important; }
+.gallery-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.gallery-empty { grid-column: 1 / -1; text-align: center; }
+.gallery-add { text-align: center; margin-top: 22px; }

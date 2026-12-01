@@ -7,11 +7,13 @@
 
 mod app;
 mod curve_edit;
+mod diagnostics;
 mod editor;
 mod games;
 mod options;
 mod pedal_setup;
 mod practice;
+mod promote;
 mod screenshot;
 mod tray;
 #[cfg(test)]
