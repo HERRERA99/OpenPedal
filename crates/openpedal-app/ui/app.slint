@@ -11,7 +11,7 @@ import { Theme } from "tokens/theme.slint";
 import { Icons } from "tokens/icons.slint";
 import { Strings } from "strings.slint";
 import { NavRail, NavEntry } from "components/layout.slint";
-import { Toast } from "components/feedback.slint";
+import { Toast, BusyPill } from "components/feedback.slint";
 import {
     AxisLive, CurvePoint, DeviceCard, CalibRow, ProfileRow, Pages,
     OtherDevice, SetupRow, GameRow, AttemptBar,
@@ -47,6 +47,7 @@ export component AppWindow inherits Window {
     in-out property <string> version <=> ShellState.version;
     in-out property <string> toast <=> ShellState.toast;
     in-out property <bool> toast-error <=> ShellState.toast-error;
+    in-out property <string> busy <=> ShellState.busy;
 
     // ---------- hub ----------
     in-out property <[DeviceCard]> devices <=> HubState.devices;
@@ -195,6 +196,11 @@ export component AppWindow inherits Window {
     }
     if CalibState.calib-open: CalibrationDialog { }
     if PedalSetupState.open: PedalSetupDialog { }
+    if ShellState.busy != "": BusyPill {
+        x: root.width - self.width - 24px;
+        y: 20px;
+        text: ShellState.busy;
+    }
     if ShellState.toast != "": Toast {
         x: root.width - self.width - 24px;
         y: root.height - self.height - 24px;

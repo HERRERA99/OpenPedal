@@ -44,6 +44,7 @@ use crate::pedal_setup::{PedalSetup, SetupView};
 use crate::practice::{self, BrakeDrill, Trace};
 use crate::tray::{self, CloseAction, Tray, TrayAction, TrayTexts};
 use crate::viewmodel;
+use crate::virtual_worker::{self, ActivateError, VirtualOps, VirtualWorker};
 use crate::wizard::{self, Step};
 use crate::{
     AppWindow, AttemptBar, AxisLive, CalibRow, CalibState, CurvePoint, DeviceCard, EditorState,
@@ -58,6 +59,8 @@ const VJOY_DEVICE: u32 = 1;
 const GAMMA_CHIP: i32 = 99;
 /// How often the running programs are checked for per-game profiles.
 const GAME_POLL: Duration = Duration::from_secs(2);
+/// UI callbacks slower than this are logged: the window freezes meanwhile.
+const SLOW_UI_ACTION: Duration = Duration::from_millis(100);
 
 /// HidHide over the official CLI, for the coordinator.
 struct HidHideAdapter {
@@ -90,6 +93,46 @@ impl HidHideControl for HidHideAdapter {
 
 type Coordinator = VirtualOutputCoordinator<HidHideAdapter, HiddenDevicesLedger>;
 
+impl VirtualOps for Coordinator {
+    fn activate(
+        &mut self,
+        instance: &str,
+        backend: &mut dyn openpedal_output::OutputBackend,
+        layout: &OutputLayout,
+    ) -> Result<(), String> {
+        VirtualOutputCoordinator::activate(self, instance, backend, layout)
+            .map_err(|e| e.to_string())
+    }
+    fn release(&mut self, instance: &str) -> Result<(), String> {
+        VirtualOutputCoordinator::release(self, instance)
+    }
+    fn unhide_all(
+        &mut self,
+        candidates: &[String],
+        supported: &dyn Fn(&str) -> bool,
+    ) -> Vec<String> {
+        // Devices hidden in an earlier run are in the recovery ledger.
+        let mut all = candidates.to_vec();
+        all.extend(
+            self.ledger()
+                .entries
+                .iter()
+                .map(|e| e.instance_path.clone()),
+        );
+        VirtualOutputCoordinator::unhide_all(self, &all, supported)
+    }
+}
+
+/// Why an activation was asked for (handed back by the worker).
+mod activation {
+    /// Nothing more to do.
+    pub const PLAIN: u32 = 0;
+    /// The user chose "Virtual device": save it as the preference.
+    pub const SAVE_PREFERENCE: u32 = 1;
+    /// New extra axes: on failure, go back to the previous ones.
+    pub const NEW_MIX: u32 = 2;
+}
+
 struct Calib {
     path: String,
     results: Option<Vec<(AxisId, Result<Calibration, CalibrationError>)>>,
@@ -112,7 +155,17 @@ struct State {
     settings: Settings,
     simulated: bool,
     deps: DependencyStatus,
-    coordinator: Option<Coordinator>,
+    /// Turns the virtual output on and off off the UI thread; `None` only
+    /// during shutdown.
+    worker: Option<VirtualWorker<Coordinator>>,
+    /// Devices whose virtual output is being turned on.
+    activating: BTreeSet<String>,
+    /// Activations to undo when they finish (the user switched back).
+    cancelled: BTreeSet<String>,
+    /// Extra axes to restore if the new ones cannot be used.
+    mix_fallback: BTreeMap<String, openpedal_storage::OutputMix>,
+    /// What the worker is doing, for the activity indicator.
+    busy_label: SharedString,
     selected: Option<String>,
     editors: HashMap<String, DeviceEditor>,
     profile_slugs: Vec<String>,
@@ -262,7 +315,11 @@ pub fn run(opts: &Options, paths: Paths) -> Result<()> {
         settings,
         simulated: opts.simulate,
         deps,
-        coordinator,
+        worker: Some(VirtualWorker::start(coordinator)),
+        activating: BTreeSet::new(),
+        cancelled: BTreeSet::new(),
+        mix_fallback: BTreeMap::new(),
+        busy_label: SharedString::new(),
         selected: None,
         editors: HashMap::new(),
         profile_slugs: Vec::new(),
@@ -397,6 +454,18 @@ pub fn run(opts: &Options, paths: Paths) -> Result<()> {
     let active: Vec<String> = s.virtual_active.iter().cloned().collect();
     for path in active {
         s.deactivate_virtual(&path);
+    }
+    // Wait for the queued releases: no pedal may stay hidden.
+    if let Some(w) = s.worker.take() {
+        for done in w.finish() {
+            if let virtual_worker::Done::Released {
+                error: Some(e),
+                path,
+            } = done
+            {
+                tracing::error!(%path, error = %e, "pedal not released at shutdown");
+            }
+        }
     }
     drop(s);
     let s = Rc::try_unwrap(state).ok().map(RefCell::into_inner);
@@ -1215,8 +1284,12 @@ impl State {
     /// Re-reads which drivers are installed and enables HidHide control.
     fn redetect_deps(&mut self) {
         self.deps = openpedal_windows::deps::detect_system();
-        if self.coordinator.is_none() && !self.simulated {
-            self.coordinator = make_coordinator(&self.paths, &self.deps);
+        if !self.simulated
+            && self.worker.as_ref().is_some_and(|w| !w.has_coordinator())
+            && let Some(c) = make_coordinator(&self.paths, &self.deps)
+            && let Some(w) = self.worker.as_mut()
+        {
+            w.send(virtual_worker::Op::SetCoordinator(c));
         }
         self.refresh_deps_ui();
     }
@@ -1230,6 +1303,7 @@ impl State {
         self.refresh_wizard(ui);
         self.poll_games();
         self.poll_hotkeys();
+        self.poll_virtual(ui);
     }
 
     /// Applies pending tray menu and icon clicks.
@@ -1408,7 +1482,11 @@ impl State {
                 ui.set_device_placeholder(t.placeholder);
                 sync_model(&self.editor_axes_model, live_axes(&ui, &t));
                 self.tick_practice(&ui, &t);
-                ui.set_backend_index(i32::from(t.backend != BackendKind::Null));
+                ui.set_backend_index(i32::from(
+                    t.backend != BackendKind::Null || self.activating.contains(&t.path),
+                ));
+                ui.global::<EditorState>()
+                    .set_backend_busy(self.activating.contains(&t.path));
                 if ui.get_calib_open() && ui.get_calib_step() == 0 {
                     let rows: Vec<CalibRow> = t
                         .calibration
@@ -1588,18 +1666,12 @@ impl State {
         let mut mix = before;
         f(&mut mix);
         self.settings.set_mix(&dev, mix);
-        if self.virtual_active.contains(&path) {
+        if self.virtual_active.contains(&path) || self.activating.contains(&path) {
+            // Restart the output with the new axes; if they cannot be used
+            // (e.g. disabled in vJoy), the previous ones come back.
             self.deactivate_virtual(&path);
-            self.activate_virtual(&path, &dev);
-            if !self.virtual_active.contains(&path) {
-                // E.g. the axis is disabled in vJoy (the toast says which):
-                // keep the pedals working with the previous axes.
-                self.settings.set_mix(&dev, before);
-                self.activate_virtual(&path, &dev);
-            }
-            if let Some(ui) = self.ui() {
-                ui.set_backend_index(i32::from(self.virtual_active.contains(&path)));
-            }
+            self.mix_fallback.insert(path.clone(), before);
+            self.request_activation(&path, &dev, activation::NEW_MIX);
         }
         self.save_settings();
         self.refresh_mix_ui();
@@ -2057,7 +2129,13 @@ impl State {
 
     // ---------------- virtual output ----------------
 
+    /// Turns the virtual output on for a device (in the background; the
+    /// result arrives in [`poll_virtual`](Self::poll_virtual)).
     fn activate_virtual(&mut self, path: &str, device_id: &str) {
+        self.request_activation(path, device_id, activation::PLAIN);
+    }
+
+    fn request_activation(&mut self, path: &str, device_id: &str, tag: u32) {
         let refuse = |s: &mut Self, msg: SharedString| {
             s.toast(&msg, true);
             if let Some(ui) = s.ui() {
@@ -2074,21 +2152,28 @@ impl State {
             return refuse(self, msg);
         }
         // One vJoy device: one pedal set at a time (review R33).
-        if self.virtual_active.iter().any(|p| p != path) {
+        if self
+            .virtual_active
+            .iter()
+            .chain(self.activating.iter())
+            .any(|p| p != path)
+        {
             let msg = self
                 .ui()
                 .map(|ui| ui.global::<Strings>().get_one_virtual())
                 .unwrap_or_default();
             return refuse(self, msg);
         }
+        if self.activating.contains(path) && !self.cancelled.contains(path) {
+            return;
+        }
         let axes: Vec<AxisId> = self
             .registry
             .get(device_id)
             .map(|d| d.axes.iter().map(|a| a.id).collect())
             .unwrap_or_default();
-        let layout = OutputLayout { axes };
         let mix = self.settings.mix_for(device_id);
-        let mut backend = VJoyBackend::with_dll(
+        let backend = VJoyBackend::with_dll(
             VJOY_DEVICE,
             AxisMapping::default(),
             self.deps.vjoy_dll.clone(),
@@ -2097,53 +2182,26 @@ impl State {
             combined: mix.combined,
             rudder: mix.rudder,
         });
-        let result = match (instance_id_from_path(path), self.coordinator.as_mut()) {
-            // Real device: the coordinator opens the backend, then hides the pedal.
-            (Some(id), Some(c)) => c
-                .activate(&id, &mut backend, &layout)
-                .map_err(|e| e.to_string()),
-            // Real device but HidHide missing: refuse, games would see both.
-            (Some(_), None) => Err(self.ui().map_or_else(String::new, |ui| {
-                ui.global::<Strings>().get_needs_setup().to_string()
-            })),
-            // Not a Windows HID path: nothing could be hidden safely.
-            (None, _) => Err(format!("cannot hide device {path}")),
-        };
-        match result {
-            Ok(()) => {
-                let sent = self.engine.send(
-                    path,
-                    SessionCommand::SetBackend {
-                        backend: Box::new(backend),
-                        already_open: true,
-                    },
-                );
-                match sent {
-                    Ok(()) => {
-                        self.virtual_active.insert(path.to_owned());
-                    }
-                    Err(e) => {
-                        // The session is gone and dropped the backend: undo
-                        // the hiding so the pedal is not orphaned (R32).
-                        if let (Some(id), Some(c)) =
-                            (instance_id_from_path(path), self.coordinator.as_mut())
-                            && let Err(re) = c.release(&id)
-                        {
-                            self.toast(&re, true);
-                        }
-                        refuse(self, e.to_string().into());
-                    }
-                }
-            }
-            Err(e) => {
-                self.toast(&e, true);
-                if let Some(ui) = self.ui() {
-                    ui.set_backend_index(0);
-                }
-            }
+        self.cancelled.remove(path);
+        self.activating.insert(path.to_owned());
+        self.busy_label = self
+            .ui()
+            .map(|ui| ui.global::<Strings>().get_busy_activating())
+            .unwrap_or_default();
+        if let Some(w) = self.worker.as_mut() {
+            w.send(virtual_worker::Op::Activate {
+                path: path.to_owned(),
+                device_id: device_id.to_owned(),
+                instance: instance_id_from_path(path),
+                layout: OutputLayout { axes },
+                backend: Box::new(backend),
+                tag,
+            });
         }
     }
 
+    /// Gives a device back to games: its session stops publishing at once,
+    /// and HidHide unhides it in the background.
     fn deactivate_virtual(&mut self, path: &str) {
         let _ = self.engine.send(
             path,
@@ -2152,14 +2210,144 @@ impl State {
                 already_open: false,
             },
         );
-        // Give the session a moment to release vJoy before un-hiding.
-        std::thread::sleep(Duration::from_millis(40));
-        if let (Some(id), Some(c)) = (instance_id_from_path(path), self.coordinator.as_mut())
-            && let Err(e) = c.release(&id)
-        {
-            self.toast(&e, true);
+        if self.activating.contains(path) {
+            // Still being turned on: undo it when it finishes.
+            self.cancelled.insert(path.to_owned());
         }
-        self.virtual_active.remove(path);
+        if self.virtual_active.remove(path) {
+            self.busy_label = self
+                .ui()
+                .map(|ui| ui.global::<Strings>().get_busy_releasing())
+                .unwrap_or_default();
+            if let Some(w) = self.worker.as_mut() {
+                w.send(virtual_worker::Op::Release {
+                    path: path.to_owned(),
+                    instance: instance_id_from_path(path),
+                });
+            }
+        }
+    }
+
+    /// Applies what the virtual output worker finished, and shows its
+    /// activity.
+    fn poll_virtual(&mut self, ui: &AppWindow) {
+        let done = self
+            .worker
+            .as_mut()
+            .map(VirtualWorker::poll)
+            .unwrap_or_default();
+        for d in done {
+            match d {
+                virtual_worker::Done::Activated {
+                    path,
+                    device_id,
+                    result,
+                    tag,
+                } => self.activation_done(&path, &device_id, result, tag),
+                virtual_worker::Done::Released { error, .. } => {
+                    if let Some(e) = error {
+                        self.toast(&e, true);
+                    }
+                }
+                virtual_worker::Done::UnhiddenAll { problems } => {
+                    if problems.is_empty() {
+                        let msg = ui.global::<Strings>().get_unhidden().to_string();
+                        self.toast(&msg, false);
+                    } else {
+                        self.toast(&problems.join("; "), true);
+                    }
+                }
+            }
+        }
+        let pending = self.worker.as_ref().map_or(0, VirtualWorker::pending);
+        let busy = if pending > 0 {
+            self.busy_label.clone()
+        } else {
+            SharedString::new()
+        };
+        if ui.get_busy() != busy {
+            ui.set_busy(busy);
+        }
+    }
+
+    fn activation_done(
+        &mut self,
+        path: &str,
+        device_id: &str,
+        result: Result<Box<dyn openpedal_output::OutputBackend>, ActivateError>,
+        tag: u32,
+    ) {
+        self.activating.remove(path);
+        let cancelled = self.cancelled.remove(path);
+        let fallback = self.mix_fallback.remove(path);
+        let release = |s: &mut Self| {
+            if let Some(w) = s.worker.as_mut() {
+                w.send(virtual_worker::Op::Release {
+                    path: path.to_owned(),
+                    instance: instance_id_from_path(path),
+                });
+            }
+        };
+        let error = match result {
+            Ok(backend) if cancelled => {
+                // The user switched back meanwhile: undo it.
+                drop(backend);
+                release(self);
+                return;
+            }
+            Ok(backend) => {
+                let sent = self.engine.send(
+                    path,
+                    SessionCommand::SetBackend {
+                        backend,
+                        already_open: true,
+                    },
+                );
+                match sent {
+                    Ok(()) => {
+                        self.virtual_active.insert(path.to_owned());
+                        if tag == activation::SAVE_PREFERENCE {
+                            self.settings
+                                .backends
+                                .insert(device_id.to_owned(), BackendPreference::Virtual);
+                            self.save_settings();
+                            let msg = self.ui().map_or_else(String::new, |ui| {
+                                ui.global::<Strings>().get_virtual_on().to_string()
+                            });
+                            self.toast(&msg, false);
+                        }
+                        return;
+                    }
+                    // The session is gone and dropped the backend: undo
+                    // the hiding so the pedal is not orphaned (R32).
+                    Err(e) => {
+                        release(self);
+                        e.to_string()
+                    }
+                }
+            }
+            Err(_) if cancelled => return,
+            Err(ActivateError::NeedsSetup) => self.ui().map_or_else(String::new, |ui| {
+                ui.global::<Strings>().get_needs_setup().to_string()
+            }),
+            Err(ActivateError::NotHideable) => format!("cannot hide device {path}"),
+            Err(ActivateError::Failed(e)) => e,
+        };
+        self.toast(&error, true);
+        if self.selected.as_deref() == Some(path)
+            && let Some(ui) = self.ui()
+        {
+            ui.set_backend_index(0);
+        }
+        if tag == activation::NEW_MIX
+            && let Some(before) = fallback
+        {
+            // Keep the pedals working with the previous extra axes.
+            self.settings.set_mix(device_id, before);
+            self.save_settings();
+            self.refresh_mix_ui();
+            self.request_activation(path, device_id, activation::PLAIN);
+        }
     }
 
     fn set_backend(&mut self, index: i32) {
@@ -2169,14 +2357,9 @@ impl State {
         let Some(dev) = self.selected_device_id() else {
             return;
         };
-        let pref = if index == 1 {
-            BackendPreference::Virtual
-        } else {
-            BackendPreference::MonitorOnly
-        };
         // An explicit choice in the editor ends a tray pause for this device.
         self.paused.remove(&path);
-        if pref == BackendPreference::Virtual {
+        if index == 1 {
             if !self.simulated && !self.deps.virtual_ready() {
                 let msg = self.ui().map_or_else(String::new, |ui| {
                     ui.global::<Strings>().get_needs_setup().to_string()
@@ -2188,13 +2371,14 @@ impl State {
                 return;
             }
             if !self.virtual_active.contains(&path) {
-                self.activate_virtual(&path, &dev);
+                // The preference is saved once the output is really on.
+                self.request_activation(&path, &dev, activation::SAVE_PREFERENCE);
             }
-        } else if self.virtual_active.contains(&path) {
+        } else {
             self.deactivate_virtual(&path);
-        }
-        if self.virtual_active.contains(&path) == (pref == BackendPreference::Virtual) {
-            self.settings.backends.insert(dev, pref);
+            self.settings
+                .backends
+                .insert(dev, BackendPreference::MonitorOnly);
             self.save_settings();
         }
     }
@@ -2622,20 +2806,22 @@ impl State {
     }
 
     fn unhide_all(&mut self) {
-        let mut candidates: Vec<String> = self
-            .engine
-            .telemetry()
-            .iter()
-            .filter_map(|t| instance_id_from_path(&t.path))
-            .collect();
-        let Some(c) = self.coordinator.as_mut() else {
+        let Some(worker) = self.worker.as_mut() else {
+            return;
+        };
+        if !worker.has_coordinator() {
             let msg = self.ui().map_or_else(String::new, |ui| {
                 ui.global::<Strings>().get_needs_setup().to_string()
             });
             self.toast(&msg, true);
             return;
-        };
-        candidates.extend(c.ledger().entries.iter().map(|e| e.instance_path.clone()));
+        }
+        let candidates: Vec<String> = self
+            .engine
+            .telemetry()
+            .iter()
+            .filter_map(|t| instance_id_from_path(&t.path))
+            .collect();
         let defs = self.registry.definitions().to_vec();
         let supported = move |id: &str| {
             openpedal_windows::hidhide::vid_pid_from_instance_id(id).is_some_and(|(v, p)| {
@@ -2643,8 +2829,9 @@ impl State {
                     .any(|d| d.matches.iter().any(|m| m.vid == v && m.pid == p))
             })
         };
-        let problems = c.unhide_all(&candidates, &supported);
+        // Sessions stop publishing at once; HidHide runs on the worker.
         self.virtual_active.clear();
+        self.cancelled.extend(self.activating.iter().cloned());
         for t in self.engine.telemetry() {
             let _ = self.engine.send(
                 &t.path,
@@ -2654,13 +2841,16 @@ impl State {
                 },
             );
         }
-        if problems.is_empty() {
-            let msg = self.ui().map_or_else(String::new, |ui| {
-                ui.global::<Strings>().get_unhidden().to_string()
+        let label = self
+            .ui()
+            .map(|ui| ui.global::<Strings>().get_busy_unhiding())
+            .unwrap_or_default();
+        self.busy_label = label;
+        if let Some(w) = self.worker.as_mut() {
+            w.send(virtual_worker::Op::UnhideAll {
+                candidates,
+                supported: Box::new(supported),
             });
-            self.toast(&msg, false);
-        } else {
-            self.toast(&problems.join("; "), true);
         }
     }
 
@@ -2749,7 +2939,18 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
             ui.global::<$global>().$setter(move |$($arg),*| {
                 if let Ok(mut guard) = st.try_borrow_mut() {
                     let $s = &mut *guard;
+                    // The window cannot repaint while a callback runs: log
+                    // the slow ones (they end up in the diagnostics ZIP).
+                    let started = Instant::now();
                     $body
+                    let took = started.elapsed();
+                    if took >= SLOW_UI_ACTION {
+                        tracing::warn!(
+                            action = stringify!($setter),
+                            ms = took.as_millis() as u64,
+                            "slow UI action"
+                        );
+                    }
                 }
             });
         }};

@@ -5,6 +5,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **The app seemed to hang after some clicks.** Turning the virtual output
+  on or off (output mode, tray pause, extra axes, Unhide all, a pedal set
+  plugged in) ran HidHide and vJoy on the UI thread for about half a
+  second, so the window could not repaint. That work now runs in the
+  background, in order: a pill at the top right says what is happening and
+  the output switch shows a spinner and cannot be clicked twice. UI actions
+  slower than 100 ms are now logged (they appear in the diagnostics ZIP).
+
 ### Added
 - **New smoothing filters.** *One Euro* (smooth at rest, almost no lag on
   fast presses; the time between reports is measured so it works with

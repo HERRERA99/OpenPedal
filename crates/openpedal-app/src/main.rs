@@ -20,6 +20,7 @@ mod tray;
 mod ui_tests;
 mod undo;
 mod viewmodel;
+mod virtual_worker;
 mod wizard;
 
 use anyhow::{Context, Result};

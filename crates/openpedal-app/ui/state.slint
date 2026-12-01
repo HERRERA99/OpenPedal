@@ -86,6 +86,9 @@ export global ShellState {
     in-out property <string> toast;
     in-out property <bool> toast-error;
     in-out property <bool> simulated;
+    // Background work the user should know about ("Turning on…"); empty
+    // when idle. Shown as a pill at the top right.
+    in-out property <string> busy;
 }
 
 export global HubState {
@@ -127,6 +130,8 @@ export global EditorState {
     in-out property <[string]> profile-names;
     in-out property <int> profile-index;
     in-out property <int> backend-index;
+    // The virtual output of this device is being turned on.
+    in-out property <bool> backend-busy;
     callback select-axis(int);
     callback set-preset(int);
     callback set-gamma(float);

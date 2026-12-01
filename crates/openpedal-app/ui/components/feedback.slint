@@ -165,3 +165,51 @@ export component Modal inherits Rectangle {
         }
     }
 }
+
+// Three pulsing dots: "working on it". Animates on its own while shown.
+export component Spinner inherits HorizontalLayout {
+    in property <color> tone: Theme.primary-text;
+    in property <length> dot: 6px;
+    spacing: root.dot * 0.6;
+    alignment: center;
+    accessible-role: progress-indicator;
+    for i in 3: VerticalLayout {
+        alignment: center;
+        Rectangle {
+            width: root.dot;
+            height: root.dot;
+            border-radius: root.dot / 2;
+            background: root.tone;
+            // 1.2 s cycle, each dot a third of a cycle later.
+            opacity: 0.25 + 0.75 * max(0, sin((animation-tick() / 1.2s) * 360deg - i * 120deg));
+        }
+    }
+}
+
+// Background work in progress (top right of the window): the app is busy,
+// not frozen.
+export component BusyPill inherits Rectangle {
+    in property <string> text;
+    height: 36px;
+    width: row.preferred-width;
+    border-radius: Theme.radius-pill;
+    background: Theme.surface-3;
+    border-width: 1px;
+    border-color: Theme.border-strong;
+    drop-shadow-blur: 16px;
+    drop-shadow-color: #00000055;
+    accessible-role: AccessibleRole.text;
+    accessible-label: root.text;
+    row := HorizontalLayout {
+        padding-left: Theme.space-4;
+        padding-right: Theme.space-4;
+        spacing: Theme.space-3;
+        Spinner { }
+        Text {
+            text: root.text;
+            color: Theme.text;
+            font-size: Theme.font-small;
+            vertical-alignment: center;
+        }
+    }
+}

@@ -645,3 +645,59 @@ fn practice_page_shows_presses_and_reports_changes() {
     buttons[0].mock_single_click(slint::platform::PointerEventButton::Left);
     assert_eq!(resets.get(), 1);
 }
+
+/// While the virtual output is being turned on (in the background), the
+/// window says so and the output switch cannot be clicked twice.
+#[test]
+fn background_work_is_visible_and_blocks_double_clicks() {
+    i_slint_backend_testing::init_no_event_loop();
+    let ui = small_editor(3);
+    assert_eq!(
+        ElementHandle::find_by_element_type_name(&ui, "BusyPill").count(),
+        0,
+        "no pill when idle"
+    );
+    ui.set_busy("Turning on the virtual output…".into());
+    let pill = ElementHandle::find_by_element_type_name(&ui, "BusyPill")
+        .next()
+        .expect("activity pill");
+    assert_eq!(
+        pill.accessible_label().as_deref(),
+        Some("Turning on the virtual output…")
+    );
+    let p = pill.absolute_position();
+    assert!(
+        p.y < 80.0 && p.x + pill.size().width <= 1024.0,
+        "top right, inside"
+    );
+
+    let clicks = std::rc::Rc::new(std::cell::Cell::new(0));
+    let c = clicks.clone();
+    ui.global::<crate::EditorState>()
+        .on_set_backend(move |_| c.set(c.get() + 1));
+    ui.global::<crate::EditorState>().set_backend_busy(true);
+    assert!(ElementHandle::find_by_element_type_name(&ui, "Spinner").count() >= 2);
+    let switch = ElementHandle::find_by_element_type_name(&ui, "SegmentedControl")
+        .next()
+        .expect("output switch");
+    let segments: Vec<_> = switch
+        .query_descendants()
+        .match_accessible_role(i_slint_backend_testing::AccessibleRole::Tab)
+        .find_all();
+    for s in &segments {
+        s.mock_single_click(slint::platform::PointerEventButton::Left);
+    }
+    assert_eq!(clicks.get(), 0, "disabled while busy");
+    assert!(!segments.is_empty());
+    ui.global::<crate::EditorState>().set_backend_busy(false);
+    // Found again: the spinner left the header, so the switch moved.
+    ElementHandle::find_by_element_type_name(&ui, "SegmentedControl")
+        .next()
+        .expect("output switch")
+        .query_descendants()
+        .match_accessible_role(i_slint_backend_testing::AccessibleRole::Tab)
+        .find_first()
+        .expect("segment")
+        .mock_single_click(slint::platform::PointerEventButton::Left);
+    assert_eq!(clicks.get(), 1, "enabled again");
+}
