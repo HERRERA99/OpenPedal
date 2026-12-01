@@ -83,6 +83,21 @@ physical pedals are hidden from games.
 - **Calibrate…** saves to the device (shared by all profiles) or to the
   current profile only.
 
+### Smoothing filters and sensor check
+
+**Smoothing** offers four filters: *Off*, *EMA* (steady smoothing), *1€*
+(One Euro: smooth when the pedal is still, almost no delay when you press
+fast; usually the best choice) and *Median* (removes the sudden spikes of a
+worn sensor). The label shows the delay each one adds.
+
+When you **calibrate**, OpenPedal also checks each sensor for jitter and
+spikes, and suggests a dead zone and a filter; **Apply recommended
+settings** puts them in the profile.
+
+**Presets by pedal type**: *Brake: load cell* (near linear, for brakes that
+measure force), *Brake: potentiometer* (progressive, for brakes that measure
+travel) and *Clutch: bite point* (finer control around the middle).
+
 ## Profiles
 
 Create, rename, duplicate, delete, import and export (`.toml`) on the

@@ -145,7 +145,32 @@ export component EditorPage inherits Rectangle {
                             Chip {
                                 label: @tr("Gamma");
                                 active: EditorState.curve-kind == 1;
+                                // 99: not an index in Preset::ALL (app.rs GAMMA_CHIP).
+                                clicked => { EditorState.set-preset(99); }
+                            }
+                        }
+                        Overline { text: @tr("BY PEDAL TYPE"); }
+                        HorizontalLayout {
+                            spacing: Theme.space-2;
+                            alignment: start;
+                            Chip {
+                                label: @tr("Brake: load cell");
+                                active: EditorState.preset-index == 5;
                                 clicked => { EditorState.set-preset(5); }
+                            }
+                            Chip {
+                                label: @tr("Brake: potentiometer");
+                                active: EditorState.preset-index == 6;
+                                clicked => { EditorState.set-preset(6); }
+                            }
+                        }
+                        HorizontalLayout {
+                            spacing: Theme.space-2;
+                            alignment: start;
+                            Chip {
+                                label: @tr("Clutch: bite point");
+                                active: EditorState.preset-index == 7;
+                                clicked => { EditorState.set-preset(7); }
                             }
                         }
                         if EditorState.curve-kind == 1: VerticalLayout {
@@ -227,9 +252,22 @@ export component EditorPage inherits Rectangle {
                                 label: @tr("Smoothing");
                                 value: EditorState.smoothing-latency;
                             }
+                            SegmentedControl {
+                                model: [@tr("Off"), "EMA", "1€", @tr("Median")];
+                                label: @tr("Smoothing filter");
+                                current-index <=> EditorState.smoothing-kind;
+                                selected(i) => { EditorState.set-smoothing-kind(i); }
+                            }
+                            Caption {
+                                text: EditorState.smoothing-kind == 2 ? @tr("One Euro: smooth at rest, quick when you press fast.")
+                                    : EditorState.smoothing-kind == 3 ? @tr("Median of 3: removes single spikes from worn sensors.")
+                                    : EditorState.smoothing-kind == 1 ? @tr("Moving average: steady smoothing, adds the same delay always.")
+                                    : @tr("No smoothing: no added delay.");
+                            }
                             Slider {
                                 minimum: 0;
                                 maximum: 0.95;
+                                enabled: EditorState.smoothing-kind == 1 || EditorState.smoothing-kind == 2;
                                 label: @tr("Smoothing");
                                 value <=> EditorState.smoothing;
                                 changed(v) => { EditorState.set-smoothing(v); }

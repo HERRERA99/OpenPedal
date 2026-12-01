@@ -1133,3 +1133,79 @@ msgstr "Acelerador y freno combinados (vJoy X): centro en reposo, el acelerador 
 msgctxt "SetupPage"
 msgid "Rudder (vJoy Rx): clutch to the left, throttle to the right. For flight simulators."
 msgstr "Timón (vJoy Rx): embrague a la izquierda, acelerador a la derecha. Para simuladores de vuelo."
+
+msgctxt "CalibrationDialog"
+msgid "Apply recommended settings"
+msgstr "Aplicar los ajustes recomendados"
+
+msgctxt "EditorPage"
+msgid "BY PEDAL TYPE"
+msgstr "POR TIPO DE PEDAL"
+
+msgctxt "EditorPage"
+msgid "Brake: load cell"
+msgstr "Freno: célula de carga"
+
+msgctxt "EditorPage"
+msgid "Brake: potentiometer"
+msgstr "Freno: potenciómetro"
+
+msgctxt "EditorPage"
+msgid "Clutch: bite point"
+msgstr "Embrague: mordida"
+
+msgctxt "EditorPage"
+msgid "Off"
+msgstr "No"
+
+msgctxt "EditorPage"
+msgid "Median"
+msgstr "Mediana"
+
+msgctxt "EditorPage"
+msgid "Smoothing filter"
+msgstr "Filtro de suavizado"
+
+msgctxt "EditorPage"
+msgid "One Euro: smooth at rest, quick when you press fast."
+msgstr "One Euro: suave en reposo y rápido cuando pisas deprisa."
+
+msgctxt "EditorPage"
+msgid "Median of 3: removes single spikes from worn sensors."
+msgstr "Mediana de 3: elimina los picos sueltos de los sensores gastados."
+
+msgctxt "EditorPage"
+msgid "Moving average: steady smoothing, adds the same delay always."
+msgstr "Media móvil: suavizado constante, siempre añade el mismo retraso."
+
+msgctxt "EditorPage"
+msgid "No smoothing: no added delay."
+msgstr "Sin suavizado: no añade retraso."
+
+msgctxt "Strings"
+msgid "Sensor check: no noise detected."
+msgstr "Comprobación del sensor: no se detecta ruido."
+
+msgctxt "Strings"
+msgid "{0}: jitter of {1} % while still."
+msgstr "{0}: oscilación del {1} % estando quieto."
+
+msgctxt "Strings"
+msgid "{}: sudden spikes, typical of a worn sensor."
+msgstr "{}: picos bruscos, típicos de un sensor gastado."
+
+msgctxt "Strings"
+msgid "Raise the dead zone at rest to {} %."
+msgstr "Sube la zona muerta en reposo al {} %."
+
+msgctxt "Strings"
+msgid "Use the Median filter."
+msgstr "Usa el filtro de mediana."
+
+msgctxt "Strings"
+msgid "Use the One Euro filter."
+msgstr "Usa el filtro One Euro."
+
+msgctxt "Strings"
+msgid "Recommended settings applied to the profile: save it to keep them."
+msgstr "Ajustes recomendados aplicados al perfil: guárdalo para conservarlos."

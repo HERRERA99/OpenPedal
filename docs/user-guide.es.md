@@ -85,6 +85,22 @@ pedales físicos quedan ocultos para los juegos.
 - **Calibrar…** guarda en el dispositivo (para todos los perfiles) o solo en
   el perfil actual.
 
+### Filtros de suavizado y comprobación del sensor
+
+**Suavizado** ofrece cuatro filtros: *No*, *EMA* (suavizado constante),
+*1€* (One Euro: suave con el pedal quieto y casi sin retraso cuando pisas
+deprisa; suele ser la mejor opción) y *Mediana* (quita los picos bruscos de
+un sensor gastado). La etiqueta muestra el retraso que añade cada uno.
+
+Al **calibrar**, OpenPedal también comprueba si cada sensor oscila o da
+picos, y propone una zona muerta y un filtro; **Aplicar los ajustes
+recomendados** los pone en el perfil.
+
+**Preajustes por tipo de pedal**: *Freno: célula de carga* (casi lineal,
+para frenos que miden fuerza), *Freno: potenciómetro* (progresivo, para
+frenos que miden recorrido) y *Embrague: mordida* (más control alrededor
+del centro).
+
 ## Perfiles
 
 En **Perfiles** puedes crear, renombrar, duplicar, eliminar, importar y

@@ -11,6 +11,7 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 
 use anyhow::Result;
+use openpedal_core::noise;
 use openpedal_core::{
     AxisConfig, AxisId, BackendPreference, Calibration, CalibrationError, Preset, ResponseCurve,
 };
@@ -53,6 +54,8 @@ use crate::{
 const TICK: Duration = Duration::from_millis(16);
 const TOAST_FOR: Duration = Duration::from_secs(4);
 const VJOY_DEVICE: u32 = 1;
+/// `set-preset` id of the Gamma chip (preset ids are indices in `Preset::ALL`).
+const GAMMA_CHIP: i32 = 99;
 /// How often the running programs are checked for per-game profiles.
 const GAME_POLL: Duration = Duration::from_secs(2);
 
@@ -90,6 +93,8 @@ type Coordinator = VirtualOutputCoordinator<HidHideAdapter, HiddenDevicesLedger>
 struct Calib {
     path: String,
     results: Option<Vec<(AxisId, Result<Calibration, CalibrationError>)>>,
+    /// Settings suggested by the noise check, per axis.
+    advice: Vec<(AxisId, noise::Recommendation)>,
 }
 
 struct State {
@@ -321,6 +326,7 @@ pub fn run(opts: &Options, paths: Paths) -> Result<()> {
                     s.calib = Some(Calib {
                         path,
                         results: None,
+                        advice: Vec::new(),
                     });
                     ui.set_calib_step(0);
                     ui.set_calib_open(true);
@@ -1029,6 +1035,7 @@ impl State {
             self.calib = Some(Calib {
                 path,
                 results: None,
+                advice: Vec::new(),
             });
             if let Some(ui) = self.ui() {
                 ui.set_calib_step(0);
@@ -1455,11 +1462,17 @@ impl State {
             EngineEvent::ConfigRejected { axis, error, .. } => {
                 self.toast(&format!("{axis}: {error}"), true);
             }
-            EngineEvent::CalibrationFinished { path, results } => {
+            EngineEvent::CalibrationFinished {
+                path,
+                results,
+                noise,
+            } => {
+                let advice = self.noise_advice(&results, &noise);
                 if let Some(c) = self.calib.as_mut()
                     && c.path == path
                 {
                     c.results = Some(results.clone());
+                    c.advice = advice;
                     if let Some(ui) = self.ui() {
                         let rows: Vec<CalibRow> = results
                             .iter()
@@ -1477,6 +1490,7 @@ impl State {
                             .collect();
                         ui.set_calib_rows(ModelRc::new(VecModel::from(rows)));
                         ui.set_calib_step(1);
+                        self.show_noise_advice();
                     }
                 }
             }
@@ -1684,6 +1698,8 @@ impl State {
         ui.set_out_max(cfg.output.max);
         ui.set_invert(cfg.invert);
         ui.set_smoothing(viewmodel::smoothing_amount(cfg.smoothing));
+        ui.global::<EditorState>()
+            .set_smoothing_kind(viewmodel::smoothing_kind(cfg.smoothing));
         let rate = ed.definition().capabilities.polling_rate_hz.unwrap_or(500) as f32;
         let lat = cfg.smoothing.estimated_latency_ms(rate);
         ui.set_smoothing_latency(if lat <= 0.0 {
@@ -1805,6 +1821,117 @@ impl State {
 
     fn set_points(&mut self, pts: Vec<[f32; 2]>) {
         self.edit(|c| c.curve = curve_edit::curve_from_points(pts));
+    }
+
+    // ---------------- noise check (docs/signal-pipeline.md) ----------------
+
+    /// Settings suggested for each measured axis of the selected unit.
+    fn noise_advice(
+        &self,
+        results: &[(AxisId, Result<Calibration, CalibrationError>)],
+        noise: &[(AxisId, noise::NoiseReport)],
+    ) -> Vec<(AxisId, noise::Recommendation)> {
+        let Some(ed) = self.editor() else {
+            return Vec::new();
+        };
+        results
+            .iter()
+            .filter_map(|(axis, r)| {
+                let cal = r.as_ref().ok()?;
+                let report = noise.iter().find(|(a, _)| a == axis)?.1;
+                let current = ed.config(*axis)?;
+                Some((*axis, noise::recommend(&report, cal.max - cal.min, current)))
+            })
+            .collect()
+    }
+
+    /// Shows the noise check in the calibration dialog.
+    fn show_noise_advice(&self) {
+        let (Some(ui), Some(c)) = (self.ui(), self.calib.as_ref()) else {
+            return;
+        };
+        let s = ui.global::<Strings>();
+        let pct = |v: f32| format!("{:.1}", v * 100.0);
+        let mut lines: Vec<SharedString> = Vec::new();
+        for (axis, rec) in &c.advice {
+            if rec.is_empty() {
+                continue;
+            }
+            let name = axis_name(&ui, *axis);
+            let mut line = match rec.smoothing {
+                Some(openpedal_core::Smoothing::Median3) => s.invoke_noise_spikes(name).to_string(),
+                _ => s
+                    .invoke_noise_jitter(name, pct(rec.jitter_fraction).into())
+                    .to_string(),
+            };
+            if let Some(dz) = rec.deadzone_lower {
+                line.push(' ');
+                line.push_str(&s.invoke_noise_deadzone(pct(dz).into()));
+            }
+            match rec.smoothing {
+                Some(openpedal_core::Smoothing::Median3) => {
+                    line.push(' ');
+                    line.push_str(&s.get_noise_median());
+                }
+                Some(_) => {
+                    line.push(' ');
+                    line.push_str(&s.get_noise_one_euro());
+                }
+                None => {}
+            }
+            lines.push(line.into());
+        }
+        let can_apply = !lines.is_empty();
+        if lines.is_empty() && !c.advice.is_empty() {
+            lines.push(s.get_noise_clean());
+        }
+        let st = ui.global::<CalibState>();
+        st.set_advice(ModelRc::new(VecModel::from(lines)));
+        st.set_can_apply_advice(can_apply);
+    }
+
+    /// Applies the noise check's suggestions to the selected unit's editor.
+    fn apply_noise_advice(&mut self) {
+        let Some(unit) = self.selected_unit() else {
+            return;
+        };
+        let advice = self
+            .calib
+            .as_mut()
+            .map(|c| std::mem::take(&mut c.advice))
+            .unwrap_or_default();
+        let mut errors = Vec::new();
+        if let Some(ed) = self.editors.get_mut(&unit) {
+            for (axis, rec) in &advice {
+                if rec.is_empty() {
+                    continue;
+                }
+                let r = ed.edit(*axis, |c| {
+                    if let Some(dz) = rec.deadzone_lower {
+                        c.deadzone.lower = dz;
+                    }
+                    if let Some(s) = rec.smoothing {
+                        c.smoothing = s;
+                    }
+                });
+                if let Err(e) = r {
+                    errors.push(format!("{axis}: {e}"));
+                }
+            }
+        }
+        self.push_configs(&unit);
+        self.refresh_editor();
+        if let Some(ui) = self.ui() {
+            ui.global::<CalibState>().set_can_apply_advice(false);
+        }
+        if errors.is_empty() {
+            let msg = self.ui().map_or_else(String::new, |ui| {
+                ui.global::<Strings>().get_noise_applied().to_string()
+            });
+            self.toast(&msg, false);
+        } else {
+            self.toast(&errors.join("; "), true);
+        }
     }
 
     // ---------------- calibration ----------------
@@ -2489,7 +2616,7 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
     on!(EditorState, on_set_preset, |s, i| {
         let curve = match i {
             0 => ResponseCurve::Linear,
-            5 => ResponseCurve::Gamma { gamma: 1.5 },
+            GAMMA_CHIP => ResponseCurve::Gamma { gamma: 1.5 },
             n => match Preset::ALL.get(usize::try_from(n).unwrap_or(0)) {
                 Some(p) => ResponseCurve::Preset { name: *p },
                 None => ResponseCurve::Linear,
@@ -2519,8 +2646,17 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
     on!(EditorState, on_set_invert, |s, v| {
         s.edit(|c| c.invert = v);
     });
+    on!(EditorState, on_set_smoothing_kind, |s, k| {
+        s.edit(|c| {
+            c.smoothing = viewmodel::smoothing_from(k, viewmodel::smoothing_amount(c.smoothing));
+        });
+    });
     on!(EditorState, on_set_smoothing, |s, v| {
-        s.edit(|c| c.smoothing = viewmodel::smoothing_from_amount(v));
+        s.edit(|c| {
+            // Moving the slider with no filter starts the EMA.
+            let kind = viewmodel::smoothing_kind(c.smoothing).max(1);
+            c.smoothing = viewmodel::smoothing_from(kind, v);
+        });
     });
     on!(EditorState, on_curve_press, |s, x, y| {
         s.drag = s
@@ -2796,6 +2932,10 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
             }
             s.refresh_profiles();
         }
+    });
+
+    on!(CalibState, on_apply_advice, |s| {
+        s.apply_noise_advice();
     });
 
     // extra virtual axes

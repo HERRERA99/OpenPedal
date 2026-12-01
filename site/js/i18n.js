@@ -40,6 +40,9 @@ export const ES = {
   'preset.aggressive': 'Agresiva',
   'preset.scurve': 'Curva en S',
   'preset.brake': 'Freno suave',
+  'preset.loadcell': 'Freno con célula de carga',
+  'preset.pot': 'Freno con potenciómetro',
+  'preset.clutch': 'Punto de mordida del embrague',
 
   'strip.label': 'Destacados',
   'strip.1': 'Procesado en menos de 1 ms (p99)',

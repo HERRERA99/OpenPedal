@@ -114,6 +114,8 @@ export global EditorState {
     in-out property <float> out-max: 1.0;
     in-out property <bool> invert;
     in-out property <float> smoothing;
+    // 0 = off, 1 = EMA, 2 = One Euro, 3 = median of 3.
+    in-out property <int> smoothing-kind;
     in-out property <string> smoothing-latency;
     in-out property <string> latency-text;
     in-out property <bool> can-undo;
@@ -132,6 +134,7 @@ export global EditorState {
     callback set-out-max(float);
     callback set-invert(bool);
     callback set-smoothing(float);
+    callback set-smoothing-kind(int);
     callback curve-press(float, float);
     callback curve-drag(float, float);
     callback curve-release();
@@ -150,6 +153,10 @@ export global CalibState {
     in-out property <int> calib-step;
     in-out property <[CalibRow]> calib-rows;
     in-out property <bool> calib-can-finish;
+    // Noise check (docs/signal-pipeline.md): one line per axis.
+    in-out property <[string]> advice;
+    in-out property <bool> can-apply-advice;
+    callback apply-advice();
     callback calib-start();
     callback calib-finish();
     callback calib-cancel();

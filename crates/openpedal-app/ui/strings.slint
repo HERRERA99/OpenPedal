@@ -60,5 +60,12 @@ export global Strings {
     pure public function game-restored(profile: string) -> string { return @tr("Game closed: back to profile “{}”", profile); }
     pure public function game-blocked(game: string) -> string { return @tr("{} is running, but the pedal editor has unsaved changes. Save or revert them to use the game's profile.", game); }
     pure public function game-exists(game: string) -> string { return @tr("{} is already in the list", game); }
+    out property <string> noise-clean: @tr("Sensor check: no noise detected.");
+    pure public function noise-jitter(axis: string, jitter: string) -> string { return @tr("{0}: jitter of {1} % while still.", axis, jitter); }
+    pure public function noise-spikes(axis: string) -> string { return @tr("{}: sudden spikes, typical of a worn sensor.", axis); }
+    pure public function noise-deadzone(dz: string) -> string { return @tr("Raise the dead zone at rest to {} %.", dz); }
+    out property <string> noise-median: @tr("Use the Median filter.");
+    out property <string> noise-one-euro: @tr("Use the One Euro filter.");
+    out property <string> noise-applied: @tr("Recommended settings applied to the profile: save it to keep them.");
     pure public function setup-failed(error: string) -> string { return @tr("The pedal setup could not start: {}", error); }
 }

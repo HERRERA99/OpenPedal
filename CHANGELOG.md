@@ -6,6 +6,15 @@ All notable changes to this project are documented here. The format follows
 ## [Unreleased]
 
 ### Added
+- **New smoothing filters.** *One Euro* (smooth at rest, almost no lag on
+  fast presses; the time between reports is measured so it works with
+  devices that only report while moving) and *Median of 3* (removes the
+  spikes of worn potentiometers), next to the moving average.
+- **Sensor check during calibration.** Jitter and spikes are measured for
+  each pedal; the dialog suggests a dead zone and a filter and can apply
+  them (`docs/signal-pipeline.md`).
+- **Curve presets by pedal type**: load-cell brake, potentiometer brake and
+  clutch bite point (also in the website demo).
 - **Per-game profiles.** A new **Games** page lists your games and the
   profile each pedal set uses in them. When a game starts, OpenPedal
   switches to its profile; when it closes, the previous profile comes back.

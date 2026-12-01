@@ -46,21 +46,47 @@ pub fn curve_kind(curve: &ResponseCurve) -> i32 {
     }
 }
 
-/// Smoothing slider value (`0` = off … `0.95` = heavy) from a config.
-pub fn smoothing_amount(s: Smoothing) -> f32 {
+/// Smoothing filter kinds in the editor: 0 = off, 1 = EMA, 2 = One Euro,
+/// 3 = median of 3.
+pub fn smoothing_kind(s: Smoothing) -> i32 {
     match s {
-        Smoothing::None => 0.0,
-        Smoothing::Ema { alpha } => (1.0 - alpha).clamp(0.0, 0.95),
+        Smoothing::None => 0,
+        Smoothing::Ema { .. } => 1,
+        Smoothing::OneEuro { .. } => 2,
+        Smoothing::Median3 => 3,
     }
 }
 
-/// Smoothing config from the slider value.
-pub fn smoothing_from_amount(amount: f32) -> Smoothing {
+/// Speed coefficient of the One Euro filters created from the editor.
+pub const ONE_EURO_BETA: f32 = 2.0;
+/// One Euro cut-off at rest for slider 0 (10 Hz) and 0.95 (≈ 0.32 Hz):
+/// `10^(1 − 1.5 · amount / 0.95)`.
+const ONE_EURO_DECADES: f32 = 1.5;
+
+/// Smoothing slider value (`0` = off … `0.95` = heavy) from a config.
+pub fn smoothing_amount(s: Smoothing) -> f32 {
+    match s {
+        Smoothing::None | Smoothing::Median3 => 0.0,
+        Smoothing::Ema { alpha } => (1.0 - alpha).clamp(0.0, 0.95),
+        Smoothing::OneEuro { min_cutoff_hz, .. } => {
+            ((1.0 - min_cutoff_hz.max(1e-3).log10()) * 0.95 / ONE_EURO_DECADES).clamp(0.0, 0.95)
+        }
+    }
+}
+
+/// Smoothing config from the filter kind and the slider value. Choosing a
+/// filter with the slider at 0 starts it at a medium setting.
+pub fn smoothing_from(kind: i32, amount: f32) -> Smoothing {
     let a = amount.clamp(0.0, 0.95);
-    if a < 0.005 {
-        Smoothing::None
-    } else {
-        Smoothing::Ema { alpha: 1.0 - a }
+    let a = if a < 0.005 { 0.5 } else { a };
+    match kind {
+        1 => Smoothing::Ema { alpha: 1.0 - a },
+        2 => Smoothing::OneEuro {
+            min_cutoff_hz: 10f32.powf(1.0 - ONE_EURO_DECADES * a / 0.95),
+            beta: ONE_EURO_BETA,
+        },
+        3 => Smoothing::Median3,
+        _ => Smoothing::None,
     }
 }
 
@@ -149,16 +175,34 @@ mod tests {
     #[test]
     fn smoothing_round_trip() {
         assert_eq!(smoothing_amount(Smoothing::None), 0.0);
-        assert_eq!(smoothing_from_amount(0.0), Smoothing::None);
-        assert_eq!(smoothing_from_amount(0.001), Smoothing::None);
-        let s = smoothing_from_amount(0.5);
-        assert_eq!(s, Smoothing::Ema { alpha: 0.5 });
-        assert!((smoothing_amount(s) - 0.5).abs() < 1e-6);
-        assert_eq!(
-            smoothing_from_amount(2.0),
-            Smoothing::Ema { alpha: 1.0 - 0.95 }
-        );
-        assert!(smoothing_from_amount(0.95).validate().is_ok());
+        let s = smoothing_from(1, 0.3);
+        assert_eq!(s, Smoothing::Ema { alpha: 0.7 });
+        assert!((smoothing_amount(s) - 0.3).abs() < 1e-6);
+        assert_eq!(smoothing_from(1, 2.0), Smoothing::Ema { alpha: 1.0 - 0.95 });
+        assert!(smoothing_from(1, 0.95).validate().is_ok());
+    }
+
+    #[test]
+    fn filter_kinds_round_trip() {
+        assert_eq!(smoothing_from(0, 0.7), Smoothing::None);
+        assert_eq!(smoothing_from(3, 0.7), Smoothing::Median3);
+        assert_eq!(smoothing_kind(Smoothing::Median3), 3);
+        assert_eq!(smoothing_from(1, 0.0), Smoothing::Ema { alpha: 0.5 });
+        for a in [0.1_f32, 0.5, 0.95] {
+            let s = smoothing_from(2, a);
+            assert_eq!(smoothing_kind(s), 2);
+            assert!(s.validate().is_ok());
+            assert!((smoothing_amount(s) - a).abs() < 1e-4, "{a}: {s:?}");
+        }
+        let Smoothing::OneEuro {
+            min_cutoff_hz,
+            beta,
+        } = smoothing_from(2, 0.95)
+        else {
+            panic!()
+        };
+        assert!((min_cutoff_hz - 0.316).abs() < 0.01);
+        assert_eq!(beta, ONE_EURO_BETA);
     }
 
     #[test]
