@@ -1226,3 +1226,11 @@ msgstr "Código del perfil copiado: pégalo donde quieras para compartir el perf
 msgctxt "Strings"
 msgid "Copy an OpenPedal profile code first, then press Paste code."
 msgstr "Copia primero un código de perfil de OpenPedal y después pulsa Pegar código."
+
+msgctxt "HubPage"
+msgid "Share with OpenPedal…"
+msgstr "Compartir con OpenPedal…"
+
+msgctxt "Strings"
+msgid "The pedal definition is in your clipboard: paste it into the form that opened in your browser, check it and submit it to help others with the same pedals."
+msgstr "La definición de los pedales está en el portapapeles: pégala en el formulario que se ha abierto en el navegador, revísala y envíala para ayudar a quien tenga los mismos pedales."

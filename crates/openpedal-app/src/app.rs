@@ -877,6 +877,38 @@ impl State {
         }
     }
 
+    /// "Share with OpenPedal": copies the learned definition and opens the
+    /// pre-filled "New pedal" issue form (`docs/device-support.md`).
+    fn share_learned_pedals(&mut self, path: &str) {
+        let Some(t) = self.engine.telemetry().into_iter().find(|t| t.path == path) else {
+            return;
+        };
+        let Some(info) = self.engine.device_info(path) else {
+            return;
+        };
+        let file = self
+            .paths
+            .user_devices_dir()
+            .join(format!("{}.toml", t.device_id));
+        let copied = std::fs::read_to_string(&file)
+            .map_err(|e| format!("{}: {e}", file.display()))
+            .and_then(|text| {
+                arboard::Clipboard::new()
+                    .and_then(|mut c| c.set_text(text))
+                    .map_err(|e| e.to_string())
+            });
+        if let Err(e) = copied {
+            self.toast(&e, true);
+            return;
+        }
+        let url = crate::promote::issue_url(&t.name, &info, env!("CARGO_PKG_VERSION"));
+        self.open_link(&url);
+        let msg = self.ui().map_or_else(String::new, |ui| {
+            ui.global::<Strings>().get_share_pedals_copied().to_string()
+        });
+        self.toast(&msg, false);
+    }
+
     fn open_link(&mut self, url: &str) {
         if let Err(e) = openpedal_windows::open_url(url) {
             self.toast(&e.to_string(), true);
@@ -2618,6 +2650,9 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
     });
     on!(HubState, on_setup_pedals, |s, path| {
         s.open_pedal_setup(path.as_str());
+    });
+    on!(HubState, on_share_pedals, |s, path| {
+        s.share_learned_pedals(path.as_str());
     });
     on!(PedalSetupState, on_next, |s| {
         if let Some(p) = s.pedal_setup.as_mut() {

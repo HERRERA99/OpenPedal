@@ -13,12 +13,18 @@ body:
     id: probe
     attributes:
       label: Output of `openpedal-cli probe --descriptor --features`
-      description: Read-only; it never writes to the device. Run it with only the pedals connected if possible.
+      description: Read-only; it never writes to the device. Run it with only the pedals connected if possible. Not needed if you paste a definition from the in-app pedal setup below.
       render: text
     validations:
-      required: true
+      required: false
   - type: textarea
     id: mapping
     attributes:
       label: Which axis moves with each pedal?
       description: Optional. `openpedal-cli record` while pressing ONE pedal at a time helps a lot.
+  - type: textarea
+    id: definition
+    attributes:
+      label: Definition from the in-app pedal setup
+      description: Optional. In OpenPedal, Devices → "Share with OpenPedal…" copies it to the clipboard; paste it here.
+      render: toml

@@ -60,8 +60,10 @@ El resultado se guarda como una definición de dispositivo en tu carpeta de
 datos de OpenPedal (`devices\custom-<vid>-<pid>.toml`) y se marca como *no
 verificada*. Para repetirla, usa **Configurar de nuevo** en la tarjeta del
 dispositivo. Si quieres que tus pedales sean compatibles oficialmente,
-comparte ese archivo y una grabación (consulta
-[CONTRIBUTING.md](../CONTRIBUTING.md)). Nunca se escribe nada en los pedales.
+pulsa **Compartir con OpenPedal…** en la tarjeta: copia la definición y abre
+en GitHub un issue «New pedal» ya rellenado, donde la pegas y lo envías
+(consulta también [CONTRIBUTING.md](../CONTRIBUTING.md)). Nunca se escribe
+nada en los pedales.
 
 Los pedales que se conectan a una base de volante (y no al PC) forman parte
 del dispositivo USB del volante, y todavía no son compatibles.

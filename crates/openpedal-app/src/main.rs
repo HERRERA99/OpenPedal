@@ -13,6 +13,7 @@ mod games;
 mod options;
 mod pedal_setup;
 mod practice;
+mod promote;
 mod screenshot;
 mod tray;
 #[cfg(test)]

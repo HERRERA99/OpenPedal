@@ -57,7 +57,9 @@ If your pedals are not the T3PM, they appear on the **Devices** page under
 The result is saved as a device definition in your OpenPedal data folder
 (`devices\custom-<vid>-<pid>.toml`). It is marked *unverified*. Run the
 setup again from the device's card (**Set up again**) to replace it. To make
-your pedals officially supported, share that file and a recording (see
+your pedals officially supported, press **Share with OpenPedal…** on the
+card: it copies the definition and opens a pre-filled "New pedal" issue on
+GitHub, where you paste it and submit (see also
 [CONTRIBUTING.md](../CONTRIBUTING.md)). Nothing is ever written to the
 pedals.
 
