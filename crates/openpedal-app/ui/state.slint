@@ -52,6 +52,17 @@ export struct ProfileRow {
     corrupt: bool,
 }
 
+// A game with its own profile (docs/game-profiles.md).
+export struct GameRow {
+    name: string,
+    exe: string,
+    // Index in GamesState.profile-choices (0 = keep the current profile).
+    profile-index: int,
+    running: bool,
+    // The running game whose profiles are in use.
+    active: bool,
+}
+
 // Page ids shown in the navigation rail.
 export global Pages {
     out property <int> devices: 0;
@@ -59,6 +70,7 @@ export global Pages {
     out property <int> profiles: 2;
     out property <int> setup: 3;
     out property <int> settings: 4;
+    out property <int> games: 5;
 }
 
 export global ShellState {
@@ -147,6 +159,26 @@ export global ProfilesState {
     callback profile-set-default(int);
     callback profile-import();
     callback profile-export(int);
+}
+
+// Per-game profiles (docs/game-profiles.md).
+export global GamesState {
+    in-out property <bool> auto-switch: true;
+    in-out property <[GameRow]> games;
+    // "Keep current profile", then the selected device's profiles.
+    in-out property <[string]> profile-choices;
+    in-out property <string> status;
+    in-out property <bool> status-active;
+    // Programs running now that can be added as games.
+    in-out property <[string]> running-programs;
+    callback set-auto-switch(bool);
+    callback add-browse();
+    // Index in running-programs.
+    callback add-running(int);
+    callback refresh-running();
+    callback remove-game(int);
+    // (game index, index in profile-choices)
+    callback set-game-profile(int, int);
 }
 
 export global SetupState {

@@ -180,7 +180,7 @@ closing keeps the app in the tray, a dialog explains why.
   16 to 256 px): a white response curve with the live-position marker on a
   racing-red rounded square. `tools/make_icons.py` renders every size from
   one geometry definition, and CI checks that the files are up to date.
-- **UI icons** (`assets/ui-icons/*.svg`, 30 icons): 24 px grid, 1.75 px
+- **UI icons** (`assets/ui-icons/*.svg`, 31 icons): 24 px grid, 1.75 px
   round stroke, `currentColor`, tinted by `Icon { tint: … }`. They are
   listed once in `ui/tokens/icons.slint`.
 - **Empty-state illustration** (`assets/ui-illustrations/no-pedals.svg`).

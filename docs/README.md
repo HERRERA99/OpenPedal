@@ -8,6 +8,7 @@
 | [device-support.md](device-support.md) | How devices are described and added; T3PM notes |
 | [configuration.md](configuration.md) | Profile format, storage locations, migrations |
 | [ui-ux.md](ui-ux.md) | Screens, flows, design language |
+| [game-profiles.md](game-profiles.md) | Per-game profiles: detection, switching rules, storage |
 | [roadmap.md](roadmap.md) | Milestones M0–M5 and beyond |
 | [open-questions.md](open-questions.md) | Unresolved items |
 | [development.md](development.md) | Build, test, run, translations, fixtures, icons |

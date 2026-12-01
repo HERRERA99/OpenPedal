@@ -5,6 +5,15 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Added
+- **Per-game profiles.** A new **Games** page lists your games and the
+  profile each pedal set uses in them. When a game starts, OpenPedal
+  switches to its profile; when it closes, the previous profile comes back.
+  Add a game by picking it from the running programs or browsing for its
+  `.exe`. The first running game in the list wins, a profile picked by hand
+  is kept, and unsaved changes are never discarded. Turn it off with
+  **Switch automatically** (`docs/game-profiles.md`).
+
 ## [0.4.0] – 2026-11-28
 
 Use OpenPedal with any USB pedal set, and a website to download it.

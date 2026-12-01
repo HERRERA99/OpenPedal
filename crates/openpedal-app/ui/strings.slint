@@ -52,5 +52,13 @@ export global Strings {
     pure public function custom-axis(n: int) -> string { return @tr("Axis {}", n); }
     pure public function diagnostics-written(path: string) -> string { return @tr("Diagnostics written to {}", path); }
     pure public function pedals-saved(name: string) -> string { return @tr("{} is set up. Calibrate it in the pedal editor.", name); }
+    out property <string> keep-current: @tr("Keep current profile");
+    out property <string> games-idle: @tr("No game from the list is running.");
+    out property <string> games-off: @tr("Automatic switching is off.");
+    pure public function game-running(game: string) -> string { return @tr("{} is running: its profiles are in use.", game); }
+    pure public function game-applied(game: string, profile: string) -> string { return @tr("{0} is running: profile “{1}”", game, profile); }
+    pure public function game-restored(profile: string) -> string { return @tr("Game closed: back to profile “{}”", profile); }
+    pure public function game-blocked(game: string) -> string { return @tr("{} is running, but the pedal editor has unsaved changes. Save or revert them to use the game's profile.", game); }
+    pure public function game-exists(game: string) -> string { return @tr("{} is already in the list", game); }
     pure public function setup-failed(error: string) -> string { return @tr("The pedal setup could not start: {}", error); }
 }

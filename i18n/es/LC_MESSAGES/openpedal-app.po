@@ -917,3 +917,107 @@ msgstr "{} está configurado. Calíbralo en el editor de pedales."
 msgctxt "Strings"
 msgid "The pedal setup could not start: {}"
 msgstr "No se ha podido iniciar la configuración de pedales: {}"
+
+msgctxt "AppWindow"
+msgid "Games"
+msgstr "Juegos"
+
+msgctxt "GamesPage"
+msgid "Games"
+msgstr "Juegos"
+
+msgctxt "GamesPage"
+msgid "Profiles for {} that switch on their own while a game runs."
+msgstr "Perfiles de {} que cambian solos mientras juegas."
+
+msgctxt "GamesPage"
+msgid "Profiles that switch on their own while a game runs."
+msgstr "Perfiles que cambian solos mientras juegas."
+
+msgctxt "GamesPage"
+msgid "Switch automatically"
+msgstr "Cambiar automáticamente"
+
+msgctxt "GamesPage"
+msgid "No games yet. Add one on the right."
+msgstr "Aún no hay juegos. Añade uno a la derecha."
+
+msgctxt "GamesPage"
+msgid "running"
+msgstr "abierto"
+
+msgctxt "GamesPage"
+msgid "Profile for {}"
+msgstr "Perfil para {}"
+
+msgctxt "GamesPage"
+msgid "Remove"
+msgstr "Quitar"
+
+msgctxt "GamesPage"
+msgid "Status"
+msgstr "Estado"
+
+msgctxt "GamesPage"
+msgid "Connect a pedal set to choose its profile for each game."
+msgstr "Conecta unos pedales para elegir su perfil en cada juego."
+
+msgctxt "GamesPage"
+msgid "Add a game"
+msgstr "Añadir un juego"
+
+msgctxt "GamesPage"
+msgid "Start the game, then pick it from the running programs. Or browse for its .exe file."
+msgstr "Abre el juego y elígelo entre los programas abiertos. O busca su archivo .exe."
+
+msgctxt "GamesPage"
+msgid "Running programs"
+msgstr "Programas abiertos"
+
+msgctxt "GamesPage"
+msgid "Add"
+msgstr "Añadir"
+
+msgctxt "GamesPage"
+msgid "Refresh"
+msgstr "Actualizar"
+
+msgctxt "GamesPage"
+msgid "Browse…"
+msgstr "Buscar…"
+
+msgctxt "GamesPage"
+msgid "When a game from the list starts, each pedal set switches to the profile chosen for it. When the game closes, the previous profile comes back. The first running game in the list wins, a profile you pick by hand is kept, and unsaved changes are never discarded."
+msgstr "Cuando se abre un juego de la lista, cada juego de pedales pasa al perfil elegido para él. Al cerrar el juego vuelve el perfil anterior. Si hay varios abiertos, manda el primero de la lista; un perfil que elijas a mano se respeta y los cambios sin guardar nunca se pierden."
+
+msgctxt "Strings"
+msgid "Keep current profile"
+msgstr "Mantener el perfil actual"
+
+msgctxt "Strings"
+msgid "No game from the list is running."
+msgstr "No hay ningún juego de la lista abierto."
+
+msgctxt "Strings"
+msgid "Automatic switching is off."
+msgstr "El cambio automático está desactivado."
+
+msgctxt "Strings"
+msgid "{} is running: its profiles are in use."
+msgstr "{} está abierto: se usan sus perfiles."
+
+msgctxt "Strings"
+msgid "{0} is running: profile “{1}”"
+msgstr "{0} está abierto: perfil «{1}»"
+
+msgctxt "Strings"
+msgid "Game closed: back to profile “{}”"
+msgstr "Juego cerrado: vuelve el perfil «{}»"
+
+msgctxt "Strings"
+msgid "{} is running, but the pedal editor has unsaved changes. Save or revert them to use the game's profile."
+msgstr "{} está abierto, pero el editor de pedales tiene cambios sin guardar. Guárdalos o deshazlos para usar el perfil del juego."
+
+msgctxt "Strings"
+msgid "{} is already in the list"
+msgstr "{} ya está en la lista"

@@ -89,6 +89,23 @@ Create, rename, duplicate, delete, import and export (`.toml`) on the
 **Profiles** page. One profile per pedal set is the default. The tray icon
 menu also switches profiles.
 
+## Games: profiles that switch on their own
+
+On the **Games** page, add the games you play: start a game and pick it
+from the running programs, or browse for its `.exe`. Then choose the
+profile each game should use. While the game runs, OpenPedal switches to
+that profile; when it closes, your previous profile comes back.
+
+- If several listed games run, the first one in the list wins.
+- A profile you pick by hand during the game is kept.
+- Unsaved changes in the pedal editor are never discarded: save or revert
+  them and the game's profile is applied.
+- **Switch automatically** turns the feature off without deleting the list.
+
+Some games run through a launcher: add the program that runs while you
+drive (Assetto Corsa Competizione is `AC2-Win64-Shipping.exe`). Details:
+[game-profiles.md](game-profiles.md).
+
 ## Tray
 
 With the virtual output on, closing the window keeps OpenPedal in the

@@ -8,6 +8,7 @@
 //! * [`autostart`] – the "start with Windows" registry value.
 //! * [`installer`] – downloading, verifying and running the official driver
 //!   installers (ADR-0014).
+//! * [`processes`] – names of the running programs (per-game profiles).
 //! * [`open_url`] – opening official download pages in the browser.
 //!
 //! Decision logic is pure and unit-tested; OS calls sit behind small traits
@@ -18,6 +19,7 @@ pub mod deps;
 pub mod hidhide;
 pub mod installer;
 mod instance;
+pub mod processes;
 pub mod update;
 
 pub use instance::{HARDWARE_OWNER_MUTEX, SingleInstance};

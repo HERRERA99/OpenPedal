@@ -18,7 +18,7 @@
 
 ## After 1.0 (candidates)
 
-- Per-game automatic profile switching (watch running processes).
+- ~~Per-game automatic profile switching (watch running processes).~~ Done in 0.5.0 ([game-profiles.md](game-profiles.md)).
 - More pedals, driven by community device definitions.
 - Combined axes (e.g. a combined throttle/brake axis for old games, rudder mode
   for flight sims).

@@ -510,3 +510,81 @@ fn pedal_setup_dialog_actions_follow_the_step() {
         .set_error("device disconnected".into());
     assert_eq!(clicked_callbacks(&ui, &log), ["cancel"]);
 }
+
+/// The Games page (docs/game-profiles.md) lists the games, opens from the
+/// rail, and sends the profile chosen for a game and its removal with the
+/// right indices.
+#[test]
+fn games_page_lists_games_and_reports_choices() {
+    i_slint_backend_testing::init_no_event_loop();
+    let ui = AppWindow::new().expect("AppWindow");
+    ui.window().set_size(slint::LogicalSize::new(1280.0, 800.0));
+    ui.set_has_device(true);
+    ui.set_device_name("Test pedals".into());
+    let g = ui.global::<crate::GamesState>();
+    g.set_profile_choices(ModelRc::new(VecModel::from(vec![
+        SharedString::from("Keep current profile"),
+        SharedString::from("Street"),
+        SharedString::from("Race"),
+    ])));
+    let row = |name: &str, profile_index: i32, running: bool| crate::GameRow {
+        name: name.into(),
+        exe: format!("{}.exe", name.to_lowercase()).into(),
+        profile_index,
+        running,
+        active: running,
+    };
+    g.set_games(ModelRc::new(VecModel::from(vec![
+        row("ACC", 2, true),
+        row("rFactor2", 0, false),
+    ])));
+    let picked = std::rc::Rc::new(std::cell::Cell::new((-1, -1)));
+    let p = picked.clone();
+    g.on_set_game_profile(move |i, c| p.set((i, c)));
+    let removed = std::rc::Rc::new(std::cell::Cell::new(-1));
+    let r = removed.clone();
+    g.on_remove_game(move |i| r.set(i));
+
+    // The rail's fourth entry (after Profiles) opens the page. Labels are
+    // not compared: translations follow the language of the machine.
+    let games_nav = ElementHandle::find_by_element_type_name(&ui, "NavItem")
+        .nth(3)
+        .expect("Games in the navigation rail");
+    games_nav.mock_single_click(slint::platform::PointerEventButton::Left);
+    assert_eq!(ui.get_page(), 5);
+
+    // One profile picker per game ("Profile for <game>"), showing its choice.
+    let picker = |game: &str| {
+        ElementHandle::find_by_element_type_name(&ui, "Select")
+            .find(|s| s.accessible_label().is_some_and(|l| l.ends_with(game)))
+            .unwrap_or_else(|| panic!("picker for {game}"))
+    };
+    assert_eq!(picker("ACC").accessible_value().as_deref(), Some("Race"));
+    let rf2 = picker("rFactor2");
+    assert_eq!(
+        rf2.accessible_value().as_deref(),
+        Some("Keep current profile")
+    );
+
+    // Keyboard: Down on the focused picker chooses the next profile.
+    rf2.mock_single_click(slint::platform::PointerEventButton::Left);
+    press(&ui, slint::platform::Key::Escape);
+    press(&ui, slint::platform::Key::DownArrow);
+    assert_eq!(picked.get(), (1, 1), "game 1 -> Street");
+
+    // The two Remove buttons are the only buttons with the same label.
+    let buttons: Vec<_> = ElementHandle::find_by_element_type_name(&ui, "Button").collect();
+    let labels: Vec<_> = buttons
+        .iter()
+        .map(ElementHandle::accessible_label)
+        .collect();
+    let removes: Vec<_> = buttons
+        .iter()
+        .zip(&labels)
+        .filter(|(_, l)| labels.iter().filter(|o| o == l).count() == 2)
+        .map(|(b, _)| b)
+        .collect();
+    assert_eq!(removes.len(), 2, "one Remove button per game");
+    removes[1].mock_single_click(slint::platform::PointerEventButton::Left);
+    assert_eq!(removed.get(), 1);
+}
