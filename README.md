@@ -31,7 +31,10 @@ follow the **[user guide](docs/user-guide.md)**
 ([español](docs/user-guide.es.md)).
 
 > Releases are not code-signed yet, so Windows SmartScreen may warn about
-> the installer. Each release publishes `SHA256SUMS`.
+> the installer. Each release publishes `SHA256SUMS`. Signing through the
+> SignPath Foundation is in progress: see the
+> [code signing policy](docs/release/code-signing-policy.md) and the
+> [privacy policy](PRIVACY.md).
 
 ## Features
 - **Pedal setup for any USB pedals:** press each pedal once and OpenPedal

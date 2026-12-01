@@ -7,6 +7,7 @@ rust-version.workspace = true
 license.workspace = true
 repository.workspace = true
 authors.workspace = true
+build = "build.rs"
 
 [[bin]]
 name = "openpedal"
@@ -25,6 +26,9 @@ getrandom = "0.4.3"
 openpedal-windows.workspace = true
 sha2 = "0.11.2"
 serde_json.workspace = true
+
+[build-dependencies]
+winresource = "0.1.34"
 
 [dev-dependencies]
 tempfile.workspace = true

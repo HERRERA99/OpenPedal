@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- SignPath artifact configuration "exes" (docs/release/code-signing-policy.md).
+     The GitHub artifact uploaded by release.yml is a ZIP with the two
+     release executables. Only files named OpenPedal are signed. -->
+<artifact-configuration xmlns="http://signpath.io/artifact-configuration/v1">
+  <zip-file>
+    <pe-file path="openpedal-app.exe" product-name="OpenPedal">
+      <authenticode-sign />
+    </pe-file>
+    <pe-file path="openpedal.exe" product-name="OpenPedal">
+      <authenticode-sign />
+    </pe-file>
+  </zip-file>
+</artifact-configuration>

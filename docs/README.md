@@ -17,6 +17,7 @@
 | [release/releasing.md](release/releasing.md) | Cutting a release, signing key, website notes |
 | [website.md](website.md) | Landing page (`site/`): design, downloads, languages, deploy to GitHub Pages |
 | [release/code-signing.md](release/code-signing.md) | Code signing options for Smart App Control / SmartScreen (Q7) |
+| [release/code-signing-policy.md](release/code-signing-policy.md) · [../PRIVACY.md](../PRIVACY.md) | Code signing policy (SignPath Foundation) and privacy policy |
 | [plan/v0.1.0-plan.md](plan/v0.1.0-plan.md) | Implementation plan reviewed with Codex (Claudex Loop) |
 | [plan/v0.1.0-review-log.md](plan/v0.1.0-review-log.md) | Review rounds and dispositions |
 

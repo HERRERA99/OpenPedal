@@ -112,6 +112,7 @@ export const ES = {
   'dl.zip': 'Portable (.zip)',
   'dl.all': 'Todas las versiones',
   'dl.changelog': 'Novedades',
+  'dl.signing': 'Política de firma de código',
   'dl.slint': 'Hecho con',
   'dl.f1t': 'Windows 10 u 11 de 64 bits',
   'dl.f1d': 'Se instala solo para tu usuario, sin permisos de administrador.',
@@ -139,6 +140,8 @@ export const ES = {
   'footer.guide': 'Guía de usuario',
   'footer.contrib': 'Contribuir',
   'footer.security': 'Seguridad',
+  'footer.signing': 'Política de firma de código',
+  'footer.privacy': 'Privacidad',
   'footer.legal': 'MIT o Apache-2.0. Thrustmaster y T3PM son marcas de sus respectivos propietarios; OpenPedal no está afiliado a ellos ni cuenta con su respaldo. Esta web no usa cookies ni rastreadores.',
 };
 
