@@ -16,6 +16,13 @@ Clave de firma de actualizaciones: la pública está en `assets/update-public-ke
 
 Versión **0.4.0** (PR #6 fusionada y etiqueta `v0.4.0`; comprueba que la release se publicó con sus 5 archivos). Pedales (rama `feat/more-pedals`, plan en `docs/plan/v0.4.0-pedals-plan.md`): catálogo de 23 pedales USB (`devices/catalog.toml`) y la **configuración de pedales** en la app (Dispositivos → Configurar como pedales…), que aprende los ejes pisando cada pedal y guarda una definición no verificada en `<data>\devices\custom-<vid>-<pid>.toml`. Se probó en el LED MONITOR con la T3PM real ocultando su definición (con `--data-dir` y una copia de `thrustmaster-t3pm.toml` con `pid = 0xFFFF` en `<data-dir>\data\devices\`): el diálogo se abre y espera movimiento. Falta pisar los pedales de verdad para completar el flujo.
 
+Rama **`feat/game-profiles`** (2026-12-01, sin push), cinco commits sobre `main` para la 0.5.0:
+- Perfiles por juego: página Juegos, detección de procesos (`openpedal-windows::processes`), lógica pura en `games.rs` (`docs/game-profiles.md`). Probado en simulación con un exe falso.
+- Firma de código preparada para SignPath Foundation: `PRIVACY.md`, `docs/release/code-signing-policy.md`, recursos de versión en la CLI, pasos de firma en `release.yml` (inactivos hasta definir `SIGNPATH_ORGANIZATION_ID`), `.signpath/*.xml`. Falta que el mantenedor solicite el programa (lista en `docs/release/code-signing.md`).
+- Plan de pruebas con hardware H1–H7 en `docs/testing/manual-checklist.md` (Q5, Q9, flujo de configuración de pedales, ejes adicionales). Pendiente de hacer con los pedales.
+- Página Práctica: traza de 6 s y ejercicio de frenada con objetivo (`practice.rs`, `docs/practice.md`).
+- Ejes adicionales en vJoy: combinado (X) y timón (Rx) por dispositivo (`AxisMix`, `docs/combined-axes.md`).
+
 Tareas propuestas:
 1. Comprobar con el usuario que la 0.2.2 instalada se actualiza a la 0.3.0 desde la app (Ajustes → Comprobar ahora).
 2. Prueba con hardware de la 0.3.0: pisar cada pedal en el editor y en Dispositivos (las barras no deben moverse), el embrague por vJoy (eje Y) y una sesión real en un juego.
