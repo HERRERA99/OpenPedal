@@ -23,6 +23,16 @@ Rama **`feat/game-profiles`** (2026-12-01, sin push), cinco commits sobre `main`
 - Página Práctica: traza de 6 s y ejercicio de frenada con objetivo (`practice.rs`, `docs/practice.md`).
 - Ejes adicionales en vJoy: combinado (X) y timón (Rx) por dispositivo (`AxisMix`, `docs/combined-axes.md`).
 
+Rama **`feat/signal-and-sharing`** (2026-12-01, sin push), apilada sobre `feat/game-profiles` (PR #7):
+- Filtros One Euro y mediana de 3 (`Smoothing`), con el tiempo real entre informes desde la sesión; selector de filtro en el editor.
+- Comprobación de ruido al calibrar (`core::noise`): oscilación y picos, con recomendación de zona muerta y filtro aplicable desde el diálogo.
+- Preajustes por tipo de pedal: `brake-load-cell`, `brake-potentiometer`, `clutch-bite` (también en la demo web).
+- Códigos para compartir perfiles (`storage::share`, `OPENPEDAL1:`), Copiar/Pegar código en Perfiles, y galería de la comunidad (`community/profiles/`, `gallery.json`, `site/js/gallery.js`).
+- Diagnóstico como ZIP (`storage::zip`, `app/diagnostics.rs`).
+- «Compartir con OpenPedal…» para pedales aprendidos: issue «New pedal» prerrellenado y definición en el portapapeles.
+- Atajos globales (`windows::hotkeys`), desactivados por defecto.
+Pendiente de probar con hardware: los filtros y la comprobación de ruido con la T3PM real, y los atajos pulsando las teclas dentro de un juego.
+
 Tareas propuestas:
 1. Comprobar con el usuario que la 0.2.2 instalada se actualiza a la 0.3.0 desde la app (Ajustes → Comprobar ahora).
 2. Prueba con hardware de la 0.3.0: pisar cada pedal en el editor y en Dispositivos (las barras no deben moverse), el embrague por vJoy (eje Y) y una sesión real en un juego.
