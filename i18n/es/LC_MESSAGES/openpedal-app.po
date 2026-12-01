@@ -1234,3 +1234,23 @@ msgstr "Compartir con OpenPedal…"
 msgctxt "Strings"
 msgid "The pedal definition is in your clipboard: paste it into the form that opened in your browser, check it and submit it to help others with the same pedals."
 msgstr "La definición de los pedales está en el portapapeles: pégala en el formulario que se ha abierto en el navegador, revísala y envíala para ayudar a quien tenga los mismos pedales."
+
+msgctxt "SettingsPage"
+msgid "Keyboard shortcuts that work in games"
+msgstr "Atajos de teclado que funcionan en los juegos"
+
+msgctxt "SettingsPage"
+msgid "{0}: next profile · {1}: previous profile · {2}: pause or resume the virtual output. They work in every program while OpenPedal runs; change them in settings.toml."
+msgstr "{0}: perfil siguiente · {1}: perfil anterior · {2}: pausar o reanudar la salida virtual. Funcionan en cualquier programa mientras OpenPedal está abierto; se cambian en settings.toml."
+
+msgctxt "Strings"
+msgid "These shortcuts are used by another program or are not valid: {}"
+msgstr "Estos atajos los usa otro programa o no son válidos: {}"
+
+msgctxt "Strings"
+msgid "Profile: {}"
+msgstr "Perfil: {}"
+
+msgctxt "Strings"
+msgid "The profile has unsaved changes: save or revert them before switching with a shortcut."
+msgstr "El perfil tiene cambios sin guardar: guárdalos o deshazlos antes de cambiar con un atajo."

@@ -70,5 +70,8 @@ export global Strings {
     out property <string> code-copied: @tr("Profile code copied: paste it anywhere to share the profile (calibration not included).");
     out property <string> no-code: @tr("Copy an OpenPedal profile code first, then press Paste code.");
     out property <string> share-pedals-copied: @tr("The pedal definition is in your clipboard: paste it into the form that opened in your browser, check it and submit it to help others with the same pedals.");
+    pure public function hotkey-taken(keys: string) -> string { return @tr("These shortcuts are used by another program or are not valid: {}", keys); }
+    pure public function hotkey-profile(name: string) -> string { return @tr("Profile: {}", name); }
+    out property <string> hotkey-unsaved: @tr("The profile has unsaved changes: save or revert them before switching with a shortcut.");
     pure public function setup-failed(error: string) -> string { return @tr("The pedal setup could not start: {}", error); }
 }

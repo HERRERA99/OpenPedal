@@ -155,6 +155,10 @@ struct State {
     practice_clock: Instant,
     /// Unit the trace and drill belong to.
     practice_unit: Option<String>,
+    /// Registered system-wide shortcuts (next, previous, pause).
+    hotkeys: Option<openpedal_windows::hotkeys::HotkeyListener>,
+    /// Action (0 next, 1 previous, 2 pause) of each registered shortcut.
+    hotkey_slots: Vec<usize>,
 }
 
 /// Messages from the update worker thread.
@@ -286,7 +290,14 @@ pub fn run(opts: &Options, paths: Paths) -> Result<()> {
         drill: BrakeDrill::default(),
         practice_clock: Instant::now(),
         practice_unit: None,
+        hotkeys: None,
+        hotkey_slots: Vec::new(),
     }));
+    if opts.screenshot.is_none() {
+        state.borrow_mut().restart_hotkeys();
+    } else {
+        state.borrow().refresh_hotkeys_ui();
+    }
     state.borrow_mut().refresh_games_ui();
     state.borrow().refresh_deps_ui();
     if !startup_problems.is_empty() {
@@ -1218,6 +1229,7 @@ impl State {
         self.maybe_auto_check();
         self.refresh_wizard(ui);
         self.poll_games();
+        self.poll_hotkeys();
     }
 
     /// Applies pending tray menu and icon clicks.
@@ -2260,6 +2272,109 @@ impl State {
         p.set_tolerance(self.drill.tolerance());
     }
 
+    // ---------------- keyboard shortcuts ----------------
+
+    /// Shows the shortcut settings on the Settings page.
+    fn refresh_hotkeys_ui(&self) {
+        let Some(ui) = self.ui() else { return };
+        let p = ui.global::<PrefsState>();
+        let h = &self.settings.hotkeys;
+        p.set_hotkeys_enabled(h.enabled);
+        p.set_hotkeys_next(h.next_profile.as_str().into());
+        p.set_hotkeys_previous(h.previous_profile.as_str().into());
+        p.set_hotkeys_pause(h.pause.as_str().into());
+    }
+
+    /// (Re)registers the shortcuts from the settings; reports the ones that
+    /// are invalid or taken by another program.
+    fn restart_hotkeys(&mut self) {
+        use openpedal_windows::hotkeys::{HotkeyListener, parse};
+        self.hotkeys = None; // unregisters the previous ones
+        self.refresh_hotkeys_ui();
+        let h = self.settings.hotkeys.clone();
+        if !h.enabled {
+            return;
+        }
+        let specs = [&h.next_profile, &h.previous_profile, &h.pause];
+        let mut keys = Vec::new();
+        let mut slots = Vec::new();
+        let mut bad: Vec<String> = Vec::new();
+        for (i, spec) in specs.iter().enumerate() {
+            match parse(spec) {
+                Ok(k) => {
+                    keys.push(k);
+                    slots.push(i);
+                }
+                Err(e) => bad.push(e),
+            }
+        }
+        match HotkeyListener::start(&keys) {
+            Ok(l) => {
+                bad.extend(l.failed().iter().map(|&i| specs[slots[i]].clone()));
+                // Presses report indexes in `keys`; map them back to actions.
+                self.hotkey_slots = slots;
+                self.hotkeys = Some(l);
+            }
+            Err(e) => bad.push(e.to_string()),
+        }
+        if !bad.is_empty() {
+            let msg = self.ui().map_or_else(String::new, |ui| {
+                ui.global::<Strings>()
+                    .invoke_hotkey_taken(bad.join(", ").into())
+                    .to_string()
+            });
+            self.toast(&msg, true);
+        }
+    }
+
+    /// Runs the actions of the shortcuts pressed since the last tick.
+    fn poll_hotkeys(&mut self) {
+        let presses = self
+            .hotkeys
+            .as_ref()
+            .map(openpedal_windows::hotkeys::HotkeyListener::poll)
+            .unwrap_or_default();
+        for i in presses {
+            match self.hotkey_slots.get(i) {
+                Some(0) => self.cycle_profile(1),
+                Some(1) => self.cycle_profile(-1),
+                Some(2) => self.toggle_pause(),
+                _ => {}
+            }
+        }
+    }
+
+    /// Switches the selected pedal set to the next (`1`) or previous (`-1`)
+    /// profile. Never discards unsaved changes.
+    fn cycle_profile(&mut self, step: isize) {
+        let n = self.profile_slugs.len();
+        if n == 0 {
+            return;
+        }
+        if self.editor().is_some_and(DeviceEditor::is_dirty) {
+            let msg = self.ui().map_or_else(String::new, |ui| {
+                ui.global::<Strings>().get_hotkey_unsaved().to_string()
+            });
+            self.toast(&msg, true);
+            return;
+        }
+        let current = self
+            .editor()
+            .and_then(DeviceEditor::slug)
+            .and_then(|s| self.profile_slugs.iter().position(|x| x == s));
+        self.select_profile(viewmodel::cycle_index(current, n, step));
+        let name = self
+            .editor()
+            .map(|e| e.profile().name.clone())
+            .unwrap_or_default();
+        let msg = self.ui().map_or_else(String::new, |ui| {
+            ui.global::<Strings>()
+                .invoke_hotkey_profile(name.into())
+                .to_string()
+        });
+        self.toast(&msg, false);
+    }
+
     // ---------------- per-game profiles (docs/game-profiles.md) ----------------
 
     /// Connected units as the game switcher sees them (one per unit).
@@ -3060,6 +3175,12 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
 
     on!(CalibState, on_apply_advice, |s| {
         s.apply_noise_advice();
+    });
+
+    on!(PrefsState, on_set_hotkeys, |s, on| {
+        s.settings.hotkeys.enabled = on;
+        s.save_settings();
+        s.restart_hotkeys();
     });
 
     // extra virtual axes

@@ -134,9 +134,27 @@ pub fn parse_reg_dword(v: &str) -> Option<u32> {
     }
 }
 
+/// Index of the next (`step = 1`) or previous (`-1`) item in a list of `n`,
+/// wrapping around; the first item when nothing is selected.
+pub fn cycle_index(current: Option<usize>, n: usize, step: isize) -> usize {
+    match current {
+        Some(i) if n > 0 => (i as isize + step).rem_euclid(n as isize) as usize,
+        _ => 0,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn cycling_wraps_around() {
+        assert_eq!(cycle_index(Some(0), 3, 1), 1);
+        assert_eq!(cycle_index(Some(2), 3, 1), 0);
+        assert_eq!(cycle_index(Some(0), 3, -1), 2);
+        assert_eq!(cycle_index(None, 3, -1), 0);
+        assert_eq!(cycle_index(Some(5), 0, 1), 0);
+    }
 
     #[test]
     fn linear_path() {

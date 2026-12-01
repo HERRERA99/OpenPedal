@@ -150,6 +150,24 @@ how far it was from the target and how long it took to get there; the
 session totals show how many presses were on target and how consistent you
 are (the spread of your peaks). Details: [practice.md](practice.md).
 
+## Keyboard shortcuts in games
+
+Turn on **Settings → Keyboard shortcuts that work in games** to control
+OpenPedal without leaving the game:
+
+| Shortcut | Action |
+| --- | --- |
+| Ctrl+Alt+N | Next profile of the selected pedal set |
+| Ctrl+Alt+B | Previous profile |
+| Ctrl+Alt+P | Pause or resume the virtual output |
+
+They are off by default because they work in every program. If another
+program already uses one, OpenPedal says so and the others keep working.
+A shortcut never throws away unsaved changes. To change them, edit the
+`[hotkeys]` section of `settings.toml` (for example
+`next_profile = "Ctrl+Shift+F9"`; Ctrl, Alt or Win is required) and turn the
+option off and on again.
+
 ## Tray
 
 With the virtual output on, closing the window keeps OpenPedal in the

@@ -27,6 +27,10 @@ All notable changes to this project are documented here. The format follows
 - **Share with OpenPedal…** on pedal sets set up in the app: copies the
   definition and opens a pre-filled "New pedal" issue, so new pedals can
   become officially supported.
+- **Keyboard shortcuts that work in games** (off by default): Ctrl+Alt+N /
+  Ctrl+Alt+B for the next / previous profile and Ctrl+Alt+P to pause the
+  virtual output; configurable in `settings.toml`, and conflicts with other
+  programs are reported.
 - **Per-game profiles.** A new **Games** page lists your games and the
   profile each pedal set uses in them. When a game starts, OpenPedal
   switches to its profile; when it closes, the previous profile comes back.

@@ -154,6 +154,23 @@ muestra su pico, cuánto se alejó del objetivo y cuánto tardó en llegar; el
 resumen de la sesión indica cuántas frenadas acertaron y lo constante que
 eres (la dispersión de los picos). Detalles: [practice.md](practice.md).
 
+## Atajos de teclado en los juegos
+
+Activa **Ajustes → Atajos de teclado que funcionan en los juegos** para
+controlar OpenPedal sin salir del juego:
+
+| Atajo | Acción |
+| --- | --- |
+| Ctrl+Alt+N | Perfil siguiente de los pedales seleccionados |
+| Ctrl+Alt+B | Perfil anterior |
+| Ctrl+Alt+P | Pausar o reanudar la salida virtual |
+
+Vienen desactivados porque funcionan en cualquier programa. Si otro programa
+ya usa alguno, OpenPedal lo avisa y los demás siguen funcionando. Un atajo
+nunca descarta cambios sin guardar. Para cambiarlos, edita la sección
+`[hotkeys]` de `settings.toml` (por ejemplo `next_profile = "Ctrl+Shift+F9"`;
+hace falta Ctrl, Alt o Win) y desactiva y vuelve a activar la opción.
+
 ## Bandeja del sistema
 
 Con la salida virtual activa, cerrar la ventana deja OpenPedal en el área de

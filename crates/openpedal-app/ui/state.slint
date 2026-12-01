@@ -266,6 +266,13 @@ export global PrefsState {
     in-out property <bool> system-dark: true;
     in-out property <bool> start-with-windows;
     in-out property <bool> start-minimized;
+    // System-wide keyboard shortcuts (off by default).
+    in-out property <bool> hotkeys-enabled;
+    // "Ctrl+Alt+N · Ctrl+Alt+B · Ctrl+Alt+P", shown under the toggle.
+    in-out property <string> hotkeys-next;
+    in-out property <string> hotkeys-previous;
+    in-out property <string> hotkeys-pause;
+    callback set-hotkeys(bool);
     callback set-language(int);
     callback set-theme(int);
     callback set-autostart(bool);

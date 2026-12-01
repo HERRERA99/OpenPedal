@@ -57,6 +57,15 @@ export component SettingsPage inherits Rectangle {
                             checked <=> PrefsState.start-minimized;
                             toggled(on) => { PrefsState.set-start-minimized(on); }
                         }
+                        Divider { }
+                        Toggle {
+                            text: @tr("Keyboard shortcuts that work in games");
+                            checked <=> PrefsState.hotkeys-enabled;
+                            toggled(on) => { PrefsState.set-hotkeys(on); }
+                        }
+                        Muted {
+                            text: @tr("{0}: next profile · {1}: previous profile · {2}: pause or resume the virtual output. They work in every program while OpenPedal runs; change them in settings.toml.", PrefsState.hotkeys-next, PrefsState.hotkeys-previous, PrefsState.hotkeys-pause);
+                        }
                     }
                     Panel {
                         title: @tr("Assistance");
