@@ -1,6 +1,41 @@
 # Code signing study (Q7)
 
-**Status:** study, no decision yet. **Date:** 2026-11-27.
+**Status:** decided: SignPath Foundation (2026-12-01). The repository side
+is ready (below); the application is the maintainer's step.
+**Date:** 2026-11-27, updated 2026-12-01.
+
+## Ready in the repository (2026-12-01)
+
+- [code-signing-policy.md](code-signing-policy.md), with the attribution
+  line, team roles and privacy statement SignPath requires, linked as
+  "Code signing policy" from the README, the website's download section and
+  footer. [PRIVACY.md](../../PRIVACY.md) lists every network access.
+- Both executables carry `ProductName = OpenPedal` and the release version
+  (the CLI got its own `build.rs`); SignPath checks this metadata.
+- `.github/workflows/release.yml` builds the executables once, sends them to
+  SignPath, packs the signed ones into the MSI (`build_msi.py --no-cargo`)
+  and signs the MSI. The steps run only when the repository variable
+  `SIGNPATH_ORGANIZATION_ID` exists, and check the signatures afterwards.
+- Artifact configurations to paste into SignPath: `.signpath/exes.xml` and
+  `.signpath/msi.xml`; signing policy slug `release-signing`.
+
+## Maintainer checklist
+
+1. Turn on MFA for GitHub (and later SignPath) for everyone with write
+   access, and keep the `main` ruleset requiring reviews for pull requests.
+2. Apply at <https://signpath.org/apply> with: project name OpenPedal,
+   repository URL, licence `MIT OR Apache-2.0` (OSI-approved, no commercial
+   dual licensing), homepage <https://herrera99.github.io/OpenPedal/>, the
+   policy URL, the release page, and a short description (open-source
+   Windows tool to configure sim-racing pedals; uses vJoy/HidHide).
+3. Once accepted, in SignPath: create the project, the artifact
+   configurations `exes` and `msi` from `.signpath/`, and the signing policy
+   `release-signing` with manual approval and the GitHub trusted build
+   system. Add the GitHub repository variables `SIGNPATH_ORGANIZATION_ID`
+   and `SIGNPATH_PROJECT_SLUG` and the secret `SIGNPATH_API_TOKEN`.
+4. Release a version: approve the two signing requests in SignPath when the
+   workflow waits. Then update the SmartScreen notes in the README and the
+   website FAQ.
 
 ## Why it matters
 

@@ -8,8 +8,10 @@
 mod app;
 mod curve_edit;
 mod editor;
+mod games;
 mod options;
 mod pedal_setup;
+mod practice;
 mod screenshot;
 mod tray;
 #[cfg(test)]
@@ -26,9 +28,9 @@ mod ui {
     slint::include_modules!();
 }
 pub use ui::{
-    AppWindow, AxisLive, CalibRow, CalibState, CurvePoint, DeviceCard, EditorState, HubState,
-    OtherDevice, PedalSetupState, PrefsState, ProfileRow, ProfilesState, SetupRow, SetupState,
-    Strings, UpdateState, WizardState,
+    AppWindow, AttemptBar, AxisLive, CalibRow, CalibState, CurvePoint, DeviceCard, EditorState,
+    GameRow, GamesState, HubState, OtherDevice, PedalSetupState, PracticeState, PrefsState,
+    ProfileRow, ProfilesState, SetupRow, SetupState, Strings, UpdateState, WizardState,
 };
 
 fn main() -> Result<()> {

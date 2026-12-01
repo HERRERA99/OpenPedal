@@ -8,6 +8,9 @@
 | [device-support.md](device-support.md) | How devices are described and added; T3PM notes |
 | [configuration.md](configuration.md) | Profile format, storage locations, migrations |
 | [ui-ux.md](ui-ux.md) | Screens, flows, design language |
+| [game-profiles.md](game-profiles.md) | Per-game profiles: detection, switching rules, storage |
+| [practice.md](practice.md) | Practice page: pedal trace and brake-target drill |
+| [combined-axes.md](combined-axes.md) | Extra virtual axes: combined pedals and rudder |
 | [roadmap.md](roadmap.md) | Milestones M0–M5 and beyond |
 | [open-questions.md](open-questions.md) | Unresolved items |
 | [development.md](development.md) | Build, test, run, translations, fixtures, icons |
@@ -16,6 +19,7 @@
 | [release/releasing.md](release/releasing.md) | Cutting a release, signing key, website notes |
 | [website.md](website.md) | Landing page (`site/`): design, downloads, languages, deploy to GitHub Pages |
 | [release/code-signing.md](release/code-signing.md) | Code signing options for Smart App Control / SmartScreen (Q7) |
+| [release/code-signing-policy.md](release/code-signing-policy.md) · [../PRIVACY.md](../PRIVACY.md) | Code signing policy (SignPath Foundation) and privacy policy |
 | [plan/v0.1.0-plan.md](plan/v0.1.0-plan.md) | Implementation plan reviewed with Codex (Claudex Loop) |
 | [plan/v0.1.0-review-log.md](plan/v0.1.0-review-log.md) | Review rounds and dispositions |
 

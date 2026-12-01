@@ -31,7 +31,10 @@ follow the **[user guide](docs/user-guide.md)**
 ([español](docs/user-guide.es.md)).
 
 > Releases are not code-signed yet, so Windows SmartScreen may warn about
-> the installer. Each release publishes `SHA256SUMS`.
+> the installer. Each release publishes `SHA256SUMS`. Signing through the
+> SignPath Foundation is in progress: see the
+> [code signing policy](docs/release/code-signing-policy.md) and the
+> [privacy policy](PRIVACY.md).
 
 ## Features
 - **Pedal setup for any USB pedals:** press each pedal once and OpenPedal
@@ -45,6 +48,12 @@ follow the **[user guide](docs/user-guide.md)**
 - Response-curve editor: presets, gamma, draggable points on a monotone
   spline, with a live position marker.
 - Profiles (versioned TOML): import/export, default per device, undo/redo.
+- **Per-game profiles:** each game gets its own profile, switched
+  automatically while it runs and restored when it closes.
+- **Practice:** a live throttle/brake trace and a brake-target drill that
+  measures accuracy and consistency.
+- **Extra axes:** combined throttle/brake for older games and a rudder axis
+  for flight simulators.
   Calibration is stored per physical unit.
 - Crash-safe virtual output: pedals hidden by OpenPedal are always restored
   ([ADR-0011](docs/adr/0011-hardware-recovery-and-single-instance.md)).

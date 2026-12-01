@@ -49,6 +49,25 @@ export component Icon inherits Image {
     accessible-role: none;
 }
 
+// Label + value line above a slider.
+export component ValueLabel inherits HorizontalLayout {
+    in property <string> label;
+    in property <string> value;
+    Text {
+        text: root.label;
+        color: Theme.text;
+        font-size: Theme.font-small;
+        horizontal-stretch: 1;
+    }
+    Text {
+        text: root.value;
+        color: Theme.text-2;
+        font-size: Theme.font-small;
+        font-weight: 600;
+        horizontal-alignment: right;
+    }
+}
+
 export component Divider inherits Rectangle {
     height: 1px;
     background: Theme.border;

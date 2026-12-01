@@ -6,7 +6,13 @@
 # Required repository secret:
 #   OPENPEDAL_UPDATE_KEY  hex Ed25519 private key that signs latest.json
 #                         (created with `openpedal release keygen`).
-# Optional (code signing, Q7): SignPath steps go where marked below.
+# Code signing (SignPath Foundation, docs/release/code-signing-policy.md)
+# runs only when the repository variable SIGNPATH_ORGANIZATION_ID is set:
+#   variables: SIGNPATH_ORGANIZATION_ID, SIGNPATH_PROJECT_SLUG
+#              (signing policy "release-signing", artifact configurations
+#              "exes" and "msi" = .signpath/*.xml)
+#   secret:    SIGNPATH_API_TOKEN
+# Every signing request still needs a manual approval in SignPath.
 name: Release
 
 on:
@@ -44,10 +50,76 @@ jobs:
           cargo clippy --workspace --all-targets -- -D warnings
           cargo test --workspace
 
-      # Code signing (SignPath) of target/release/*.exe goes here, before the
-      # MSI is built, and of the MSI after the next step.
+      - name: Build release binaries
+        run: cargo build --release --locked -p openpedal-app -p openpedal-cli
+
+      # ---- code signing: executables, before they are packed ----
+      - name: Upload executables for signing
+        id: unsigned-exes
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-exes
+          path: |
+            target/release/openpedal-app.exe
+            target/release/openpedal.exe
+          if-no-files-found: error
+      - name: Sign executables (SignPath, manual approval)
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: exes
+          github-artifact-id: ${{ steps.unsigned-exes.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 86400
+          output-artifact-directory: signed/exes
+      - name: Use the signed executables
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        shell: pwsh
+        run: |
+          Copy-Item signed/exes/openpedal-app.exe, signed/exes/openpedal.exe target/release/ -Force
+          foreach ($f in 'target/release/openpedal-app.exe', 'target/release/openpedal.exe') {
+            $sig = Get-AuthenticodeSignature $f
+            if ($sig.Status -ne 'Valid') { throw "$f is not signed: $($sig.Status)" }
+          }
+
       - name: Build MSI
-        run: python -I tools/build_msi.py
+        run: python -I tools/build_msi.py --no-cargo
+
+      # ---- code signing: the installer ----
+      - name: Upload MSI for signing
+        id: unsigned-msi
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: actions/upload-artifact@v4
+        with:
+          name: unsigned-msi
+          path: target/wix/OpenPedal-*-x64.msi
+          if-no-files-found: error
+      - name: Sign MSI (SignPath, manual approval)
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        uses: signpath/github-action-submit-signing-request@v1
+        with:
+          api-token: ${{ secrets.SIGNPATH_API_TOKEN }}
+          organization-id: ${{ vars.SIGNPATH_ORGANIZATION_ID }}
+          project-slug: ${{ vars.SIGNPATH_PROJECT_SLUG }}
+          signing-policy-slug: release-signing
+          artifact-configuration-slug: msi
+          github-artifact-id: ${{ steps.unsigned-msi.outputs.artifact-id }}
+          wait-for-completion: true
+          wait-for-completion-timeout-in-seconds: 86400
+          output-artifact-directory: signed/msi
+      - name: Use the signed MSI
+        if: vars.SIGNPATH_ORGANIZATION_ID != ''
+        shell: pwsh
+        run: |
+          Copy-Item signed/msi/OpenPedal-*-x64.msi target/wix/ -Force
+          $msi = Get-ChildItem target/wix/OpenPedal-*-x64.msi
+          $sig = Get-AuthenticodeSignature $msi.FullName
+          if ($sig.Status -ne 'Valid') { throw "$($msi.Name) is not signed: $($sig.Status)" }
 
       - name: Package
         run: python -I tools/package_release.py

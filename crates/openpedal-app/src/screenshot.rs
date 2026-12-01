@@ -19,6 +19,8 @@ pub const SHOTS: &[(i32, &str, bool)] = &[
     (2, "04-profiles.png", false),
     (3, "05-setup.png", false),
     (4, "06-settings.png", false),
+    (5, "07-games.png", false),
+    (6, "08-practice.png", false),
 ];
 
 /// Encodes an RGBA buffer as PNG.

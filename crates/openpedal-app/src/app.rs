@@ -22,10 +22,10 @@ use openpedal_engine::{
     SessionCommand, SessionState, VirtualOutputCoordinator,
 };
 use openpedal_hid::{HidApiBackend, HidBackend, SimulatedBackend};
-use openpedal_output::{AxisMapping, BackendKind, NullBackend, OutputLayout, VJoyBackend};
+use openpedal_output::{AxisMapping, AxisMix, BackendKind, NullBackend, OutputLayout, VJoyBackend};
 use openpedal_storage::{
-    DeviceCalibrations, HiddenDevicesLedger, Language, Paths, Profile, ProfileStatus, ProfileStore,
-    Settings, Theme, resolve,
+    DeviceCalibrations, GameRule, HiddenDevicesLedger, Language, Paths, Profile, ProfileStatus,
+    ProfileStore, Settings, Theme, exe_key, resolve,
 };
 use openpedal_windows::deps::{DepState, DependencyStatus};
 use openpedal_windows::hidhide::{CliRunner, HidHide, instance_id_from_path};
@@ -37,20 +37,24 @@ use slint::{ComponentHandle, Model, ModelRc, SharedString, VecModel};
 
 use crate::curve_edit;
 use crate::editor::DeviceEditor;
+use crate::games::{self, GameSwitcher, UnitView};
 use crate::options::Options;
 use crate::pedal_setup::{PedalSetup, SetupView};
+use crate::practice::{self, BrakeDrill, Trace};
 use crate::tray::{self, CloseAction, Tray, TrayAction, TrayTexts};
 use crate::viewmodel;
 use crate::wizard::{self, Step};
 use crate::{
-    AppWindow, AxisLive, CalibRow, CalibState, CurvePoint, DeviceCard, EditorState, HubState,
-    OtherDevice, PedalSetupState, PrefsState, ProfileRow, ProfilesState, SetupRow, SetupState,
-    Strings, UpdateState, WizardState,
+    AppWindow, AttemptBar, AxisLive, CalibRow, CalibState, CurvePoint, DeviceCard, EditorState,
+    GameRow, GamesState, HubState, OtherDevice, PedalSetupState, PracticeState, PrefsState,
+    ProfileRow, ProfilesState, SetupRow, SetupState, Strings, UpdateState, WizardState,
 };
 
 const TICK: Duration = Duration::from_millis(16);
 const TOAST_FOR: Duration = Duration::from_secs(4);
 const VJOY_DEVICE: u32 = 1;
+/// How often the running programs are checked for per-game profiles.
+const GAME_POLL: Duration = Duration::from_secs(2);
 
 /// HidHide over the official CLI, for the coordinator.
 struct HidHideAdapter {
@@ -130,6 +134,22 @@ struct State {
     update_available: Option<Manifest>,
     /// Update check or download running on a worker thread.
     update_job: Option<std::sync::mpsc::Receiver<UpdateMsg>>,
+    /// Per-game profile switching (docs/game-profiles.md).
+    games: GameSwitcher,
+    /// Last check of the running programs.
+    games_polled: Option<Instant>,
+    /// Executable names running at the last check.
+    games_running: BTreeSet<String>,
+    /// Profile slugs behind `GamesState.profile-choices` (after "keep").
+    game_profile_slugs: Vec<String>,
+    /// `(exe name, path)` behind `GamesState.running-programs`.
+    running_programs: Vec<(String, String)>,
+    /// Practice page (docs/practice.md): trace, drill and their clock.
+    trace: Trace,
+    drill: BrakeDrill,
+    practice_clock: Instant,
+    /// Unit the trace and drill belong to.
+    practice_unit: Option<String>,
 }
 
 /// Messages from the update worker thread.
@@ -252,7 +272,17 @@ pub fn run(opts: &Options, paths: Paths) -> Result<()> {
         wizard_calibrated: false,
         update_available: None,
         update_job: None,
+        games: GameSwitcher::default(),
+        games_polled: None,
+        games_running: BTreeSet::new(),
+        game_profile_slugs: Vec::new(),
+        running_programs: Vec::new(),
+        trace: Trace::default(),
+        drill: BrakeDrill::default(),
+        practice_clock: Instant::now(),
+        practice_unit: None,
     }));
+    state.borrow_mut().refresh_games_ui();
     state.borrow().refresh_deps_ui();
     if !startup_problems.is_empty() {
         let msg = startup_problems.join("; ");
@@ -1148,6 +1178,7 @@ impl State {
         self.poll_update(ui);
         self.maybe_auto_check();
         self.refresh_wizard(ui);
+        self.poll_games();
     }
 
     /// Applies pending tray menu and icon clicks.
@@ -1325,6 +1356,7 @@ impl State {
                 ui.set_latency_text(viewmodel::latency_ms(t.latency.p99_us).into());
                 ui.set_device_placeholder(t.placeholder);
                 sync_model(&self.editor_axes_model, live_axes(&ui, &t));
+                self.tick_practice(&ui, &t);
                 ui.set_backend_index(i32::from(t.backend != BackendKind::Null));
                 if ui.get_calib_open() && ui.get_calib_step() == 0 {
                     let rows: Vec<CalibRow> = t
@@ -1474,11 +1506,57 @@ impl State {
         }
         self.refresh_profiles();
         self.refresh_editor();
+        self.refresh_mix_ui();
     }
 
-    #[allow(clippy::needless_pass_by_value)]
+    /// Shows the extra axes of the selected device.
+    fn refresh_mix_ui(&self) {
+        let (Some(ui), Some(dev)) = (self.ui(), self.selected_device_id()) else {
+            return;
+        };
+        let mix = self.settings.mix_for(&dev);
+        let st = ui.global::<SetupState>();
+        st.set_mix_combined(mix.combined);
+        st.set_mix_rudder(mix.rudder);
+    }
+
+    /// Changes the extra axes of the selected device and, if its virtual
+    /// output is on, restarts it so they take effect.
+    fn change_mix(&mut self, f: impl FnOnce(&mut openpedal_storage::OutputMix)) {
+        let (Some(dev), Some(path)) = (self.selected_device_id(), self.selected.clone()) else {
+            return;
+        };
+        let before = self.settings.mix_for(&dev);
+        let mut mix = before;
+        f(&mut mix);
+        self.settings.set_mix(&dev, mix);
+        if self.virtual_active.contains(&path) {
+            self.deactivate_virtual(&path);
+            self.activate_virtual(&path, &dev);
+            if !self.virtual_active.contains(&path) {
+                // E.g. the axis is disabled in vJoy (the toast says which):
+                // keep the pedals working with the previous axes.
+                self.settings.set_mix(&dev, before);
+                self.activate_virtual(&path, &dev);
+            }
+            if let Some(ui) = self.ui() {
+                ui.set_backend_index(i32::from(self.virtual_active.contains(&path)));
+            }
+        }
+        self.save_settings();
+        self.refresh_mix_ui();
+    }
+
     fn load_editor(&mut self, def: &DeviceDefinition, slug: Option<String>) {
         let unit = self.selected_unit().unwrap_or_else(|| def.id.clone());
+        self.load_editor_for(&unit, def, slug);
+    }
+
+    /// Loads a profile (or a new unsaved one) into the editor of one
+    /// physical unit and sends it to the unit's sessions.
+    #[allow(clippy::needless_pass_by_value)]
+    fn load_editor_for(&mut self, unit: &str, def: &DeviceDefinition, slug: Option<String>) {
+        let unit = unit.to_owned();
         let calibs =
             DeviceCalibrations::load_for_unit(&self.paths, &def.id, &unit).unwrap_or_default();
         let loaded = match slug.as_ref().map(|s| self.store.load(&def.id, s)) {
@@ -1657,6 +1735,7 @@ impl State {
             t.set_profiles(&names, current);
         }
         self.profile_slugs = list.into_iter().map(|e| e.slug).collect();
+        self.refresh_games_ui();
     }
 
     fn save(&mut self) {
@@ -1837,11 +1916,16 @@ impl State {
             .map(|d| d.axes.iter().map(|a| a.id).collect())
             .unwrap_or_default();
         let layout = OutputLayout { axes };
+        let mix = self.settings.mix_for(device_id);
         let mut backend = VJoyBackend::with_dll(
             VJOY_DEVICE,
             AxisMapping::default(),
             self.deps.vjoy_dll.clone(),
-        );
+        )
+        .with_mix(AxisMix {
+            combined: mix.combined,
+            rudder: mix.rudder,
+        });
         let result = match (instance_id_from_path(path), self.coordinator.as_mut()) {
             // Real device: the coordinator opens the backend, then hides the pedal.
             (Some(id), Some(c)) => c
@@ -1942,6 +2026,299 @@ impl State {
             self.settings.backends.insert(dev, pref);
             self.save_settings();
         }
+    }
+
+    // ---------------- practice (docs/practice.md) ----------------
+
+    /// Feeds the trace and the brake drill with the selected device, and
+    /// redraws the Practice page while it is shown.
+    fn tick_practice(&mut self, ui: &AppWindow, t: &DeviceTelemetry) {
+        let output = |id: AxisId| t.axes.iter().find(|a| a.id == Some(id)).map(|a| a.output);
+        let brake = output(AxisId::Brake);
+        let throttle = output(AxisId::Throttle).unwrap_or(0.0);
+        let p = ui.global::<PracticeState>();
+        p.set_has_brake(brake.is_some());
+        let Some(brake) = brake else { return };
+        if self.practice_unit.as_deref() != Some(t.unit.as_str()) {
+            self.practice_unit = Some(t.unit.clone());
+            self.trace.clear();
+            self.drill.reset();
+            self.refresh_practice_results();
+        }
+        let now = self.practice_clock.elapsed().as_secs_f32();
+        self.trace.push(now, throttle, brake);
+        if self.drill.update(now, brake).is_some() {
+            self.refresh_practice_results();
+        }
+        if ui.get_page() == 6 {
+            let width = 100.0 * p.get_chart_aspect();
+            p.set_throttle_path(self.trace.path(now, false, width).into());
+            p.set_brake_path(self.trace.path(now, true, width).into());
+            p.set_brake(brake);
+            p.set_throttle(throttle);
+            p.set_pressing(self.drill.pressing());
+            p.set_throttle_color(axis_color(AxisId::Throttle));
+            p.set_brake_color(axis_color(AxisId::Brake));
+        }
+    }
+
+    /// Pushes the last press, recent presses and statistics.
+    fn refresh_practice_results(&self) {
+        let Some(ui) = self.ui() else { return };
+        let p = ui.global::<PracticeState>();
+        let seconds = |s: Option<f32>| s.map_or_else(|| "—".to_owned(), |s| format!("{s:.2} s"));
+        let last = self.drill.attempts().last().copied();
+        p.set_has_last(last.is_some());
+        if let Some(a) = last {
+            p.set_last_hit(a.hit);
+            p.set_last_peak(viewmodel::percent(a.peak).into());
+            p.set_last_error(practice::signed_points(a.error).into());
+            p.set_last_time(seconds(a.time_to_band).into());
+        }
+        let bars: Vec<AttemptBar> = self
+            .drill
+            .attempts()
+            .map(|a| AttemptBar {
+                peak: a.peak,
+                hit: a.hit,
+            })
+            .collect();
+        p.set_attempts(ModelRc::new(VecModel::from(bars)));
+        let st = self.drill.stats();
+        p.set_stat_count(i32::try_from(st.count).unwrap_or(i32::MAX));
+        p.set_stat_hits(i32::try_from(st.hits).unwrap_or(i32::MAX));
+        let points = |v: f32| {
+            if st.count == 0 {
+                "—".to_owned()
+            } else {
+                format!("{:.1}", v * 100.0)
+            }
+        };
+        p.set_stat_error(points(st.mean_abs_error).into());
+        p.set_stat_consistency(points(st.consistency).into());
+        p.set_stat_time(seconds(st.mean_time_to_band).into());
+        p.set_target(self.drill.target());
+        p.set_tolerance(self.drill.tolerance());
+    }
+
+    // ---------------- per-game profiles (docs/game-profiles.md) ----------------
+
+    /// Connected units as the game switcher sees them (one per unit).
+    fn unit_views(&self) -> Vec<UnitView> {
+        let mut seen = BTreeSet::new();
+        let mut out = Vec::new();
+        for t in self.engine.telemetry() {
+            if t.placeholder || !seen.insert(t.unit.clone()) {
+                continue;
+            }
+            let (current, dirty) = match self.editors.get(&t.unit) {
+                Some(ed) => (ed.slug().map(ToOwned::to_owned), ed.is_dirty()),
+                // No editor yet: the session runs the device's default.
+                None => (self.store.default_for(&t.device_id).ok().flatten(), false),
+            };
+            out.push(UnitView {
+                unit: t.unit,
+                device: t.device_id,
+                current,
+                dirty,
+            });
+        }
+        out
+    }
+
+    /// Checks the running programs every [`GAME_POLL`] and switches
+    /// profiles when a configured game starts or stops.
+    fn poll_games(&mut self) {
+        if self.games_polled.is_some_and(|t| t.elapsed() < GAME_POLL) {
+            return;
+        }
+        self.games_polled = Some(Instant::now());
+        let running = if self.settings.games.is_empty() {
+            BTreeSet::new()
+        } else {
+            match openpedal_windows::processes::running_exe_names() {
+                Ok(r) => r,
+                Err(e) => {
+                    tracing::warn!(error = %e, "cannot list running programs");
+                    return;
+                }
+            }
+        };
+        let before = self.games.active_game().map(ToOwned::to_owned);
+        let units = self.unit_views();
+        let actions = self.games.poll(
+            &self.settings.games,
+            self.settings.auto_switch,
+            &running,
+            &units,
+        );
+        let mut message: Option<(String, bool)> = None;
+        for action in actions {
+            if let Some(m) = self.run_game_action(action) {
+                message = Some(m);
+            }
+        }
+        let changed = before.as_deref() != self.games.active_game()
+            || self.settings.games.iter().any(|g| {
+                let k = exe_key(&g.exe);
+                running.contains(&k) != self.games_running.contains(&k)
+            });
+        self.games_running = running;
+        if changed {
+            self.refresh_games_ui();
+        }
+        if let Some((msg, error)) = message {
+            self.toast(&msg, error);
+        }
+    }
+
+    /// Makes one profile change; returns the message to show.
+    fn run_game_action(&mut self, action: games::Action) -> Option<(String, bool)> {
+        match action {
+            games::Action::Apply {
+                unit,
+                device,
+                slug,
+                game,
+            } => {
+                let profile = self.load_unit_profile(&unit, &device, Some(slug))?;
+                tracing::info!(%game, %unit, %profile, "game profile applied");
+                let ui = self.ui()?;
+                let msg = ui
+                    .global::<Strings>()
+                    .invoke_game_applied(game.into(), profile.into());
+                Some((msg.to_string(), false))
+            }
+            games::Action::Restore { unit, device, slug } => {
+                let slug = slug.or_else(|| self.store.default_for(&device).ok().flatten());
+                let profile = self.load_unit_profile(&unit, &device, slug)?;
+                tracing::info!(%unit, %profile, "profile restored after the game");
+                let ui = self.ui()?;
+                let msg = ui.global::<Strings>().invoke_game_restored(profile.into());
+                Some((msg.to_string(), false))
+            }
+            games::Action::Blocked { game, .. } => {
+                let ui = self.ui()?;
+                let msg = ui.global::<Strings>().invoke_game_blocked(game.into());
+                Some((msg.to_string(), true))
+            }
+        }
+    }
+
+    /// Loads a profile on a unit (selected or not) and refreshes the
+    /// views. Returns the name of the profile now in use.
+    fn load_unit_profile(
+        &mut self,
+        unit: &str,
+        device: &str,
+        slug: Option<String>,
+    ) -> Option<String> {
+        let def = self.registry.get(device).cloned()?;
+        self.load_editor_for(unit, &def, slug);
+        self.refresh_profiles();
+        self.refresh_editor();
+        self.editors.get(unit).map(|e| e.profile().name.clone())
+    }
+
+    /// Pushes the game list, profile choices and status to the Games page.
+    fn refresh_games_ui(&mut self) {
+        let Some(ui) = self.ui() else { return };
+        let g = ui.global::<GamesState>();
+        let strings = ui.global::<Strings>();
+        let dev = self.selected_device_id();
+        let list = dev
+            .as_ref()
+            .and_then(|d| self.store.list(d).ok())
+            .unwrap_or_default();
+        let mut choices: Vec<SharedString> = vec![strings.get_keep_current()];
+        choices.extend(list.iter().map(|e| SharedString::from(e.name.as_str())));
+        self.game_profile_slugs = list.into_iter().map(|e| e.slug).collect();
+        let active = self.games.active_game();
+        let first_running = self
+            .settings
+            .games
+            .iter()
+            .position(|r| self.games_running.contains(&exe_key(&r.exe)));
+        let rows: Vec<GameRow> = self
+            .settings
+            .games
+            .iter()
+            .enumerate()
+            .map(|(i, r)| {
+                let profile_index = dev
+                    .as_ref()
+                    .and_then(|d| r.profiles.get(d))
+                    .and_then(|slug| self.game_profile_slugs.iter().position(|s| s == slug))
+                    .and_then(|p| i32::try_from(p + 1).ok())
+                    .unwrap_or(0);
+                GameRow {
+                    name: r.name.clone().into(),
+                    exe: r.exe.clone().into(),
+                    profile_index,
+                    running: self.games_running.contains(&exe_key(&r.exe)),
+                    active: active.is_some() && first_running == Some(i),
+                }
+            })
+            .collect();
+        g.set_profile_choices(ModelRc::new(VecModel::from(choices)));
+        g.set_games(ModelRc::new(VecModel::from(rows)));
+        let (status, on) = match active {
+            Some(name) => (strings.invoke_game_running(name.into()), true),
+            None if !self.settings.auto_switch => (strings.get_games_off(), false),
+            None => (strings.get_games_idle(), false),
+        };
+        g.set_status(status);
+        g.set_status_active(on);
+        g.set_auto_switch(self.settings.auto_switch);
+    }
+
+    /// Lists the running programs for the "Add a game" picker.
+    fn refresh_running_programs(&mut self) {
+        self.running_programs = openpedal_windows::processes::running_programs()
+            .inspect_err(|e| tracing::warn!(error = %e, "cannot list running programs"))
+            .unwrap_or_default();
+        if let Some(ui) = self.ui() {
+            let names: Vec<SharedString> = self
+                .running_programs
+                .iter()
+                .map(|(name, path)| {
+                    // The file name as written on disk ("AC2-Win64-Shipping.exe").
+                    let shown = std::path::Path::new(path)
+                        .file_name()
+                        .map_or_else(|| name.clone(), |f| f.to_string_lossy().into_owned());
+                    SharedString::from(shown)
+                })
+                .collect();
+            ui.global::<GamesState>()
+                .set_running_programs(ModelRc::new(VecModel::from(names)));
+        }
+    }
+
+    /// Adds a game by executable path or name.
+    fn add_game(&mut self, path: &str) {
+        let rule = GameRule::for_exe(path);
+        if rule.exe.is_empty() {
+            return;
+        }
+        if let Some(i) = self.settings.game_index(&rule.exe) {
+            let msg = self.ui().map_or_else(String::new, |ui| {
+                ui.global::<Strings>()
+                    .invoke_game_exists(self.settings.games[i].name.as_str().into())
+                    .to_string()
+            });
+            self.toast(&msg, false);
+            return;
+        }
+        self.settings.games.push(rule);
+        self.games_changed();
+    }
+
+    /// Saves the game list and re-evaluates it at once.
+    fn games_changed(&mut self) {
+        self.save_settings();
+        self.games_polled = None;
+        self.poll_games();
+        self.refresh_games_ui();
     }
 
     fn save_settings(&mut self) {
@@ -2298,6 +2675,9 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         };
         match s.store.rename(&dev, &slug, &name) {
             Ok(new_slug) => {
+                if s.settings.rename_game_profile(&dev, &slug, &new_slug) {
+                    s.save_settings();
+                }
                 let editing_it = s.editor().and_then(DeviceEditor::slug) == Some(slug.as_str());
                 if editing_it && let Some(def) = s.registry.get(&dev).cloned() {
                     s.load_editor(&def, Some(new_slug));
@@ -2344,6 +2724,8 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
         }
         if let Err(e) = s.store.delete(&dev, &slug) {
             s.toast(&e.to_string(), true);
+        } else if s.settings.forget_game_profile(&dev, &slug) {
+            s.save_settings();
         }
         if s.editor().and_then(DeviceEditor::slug) == Some(slug.as_str())
             && let Some(def) = s.registry.get(&dev).cloned()
@@ -2414,6 +2796,86 @@ fn wire_callbacks(ui: &AppWindow, state: &Rc<RefCell<State>>) {
             }
             s.refresh_profiles();
         }
+    });
+
+    // extra virtual axes
+    on!(SetupState, on_set_mix_combined, |s, on| {
+        s.change_mix(|m| m.combined = on);
+    });
+    on!(SetupState, on_set_mix_rudder, |s, on| {
+        s.change_mix(|m| m.rudder = on);
+    });
+
+    // practice
+    on!(PracticeState, on_set_target, |s, v| {
+        let tol = s.drill.tolerance();
+        s.drill.set_target(v, tol);
+        s.refresh_practice_results();
+    });
+    on!(PracticeState, on_set_tolerance, |s, v| {
+        let target = s.drill.target();
+        s.drill.set_target(target, v);
+        s.refresh_practice_results();
+    });
+    on!(PracticeState, on_reset, |s| {
+        s.drill.reset();
+        s.refresh_practice_results();
+    });
+
+    // per-game profiles
+    on!(GamesState, on_set_auto_switch, |s, on| {
+        s.settings.auto_switch = on;
+        s.games_changed();
+    });
+    on!(GamesState, on_refresh_running, |s| {
+        s.refresh_running_programs();
+    });
+    on!(GamesState, on_add_running, |s, i| {
+        let path = usize::try_from(i)
+            .ok()
+            .and_then(|i| s.running_programs.get(i))
+            .map(|(_, p)| p.clone());
+        if let Some(path) = path {
+            s.add_game(&path);
+        }
+    });
+    on!(GamesState, on_add_browse, |s| {
+        if let Some(path) = rfd::FileDialog::new()
+            .add_filter("Program", &["exe"])
+            .pick_file()
+        {
+            s.add_game(&path.to_string_lossy());
+        }
+    });
+    on!(GamesState, on_remove_game, |s, i| {
+        if let Some(i) = usize::try_from(i)
+            .ok()
+            .filter(|&i| i < s.settings.games.len())
+        {
+            s.settings.games.remove(i);
+            s.games_changed();
+        }
+    });
+    on!(GamesState, on_set_game_profile, |s, i, p| {
+        let Some(dev) = s.selected_device_id() else {
+            return;
+        };
+        let Some(i) = usize::try_from(i)
+            .ok()
+            .filter(|&i| i < s.settings.games.len())
+        else {
+            return;
+        };
+        let slug = usize::try_from(p)
+            .ok()
+            .and_then(|p| p.checked_sub(1))
+            .and_then(|p| s.game_profile_slugs.get(p).cloned());
+        let profiles = &mut s.settings.games[i].profiles;
+        match slug {
+            Some(slug) => profiles.insert(dev, slug),
+            None => profiles.remove(&dev),
+        };
+        s.games_changed();
     });
 
     // setup

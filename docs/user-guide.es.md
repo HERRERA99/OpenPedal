@@ -91,6 +91,46 @@ En **Perfiles** puedes crear, renombrar, duplicar, eliminar, importar y
 exportar (`.toml`). Uno por juego de pedales es el predeterminado. El menú
 del icono de la bandeja también cambia de perfil.
 
+## Juegos: perfiles que cambian solos
+
+En la página **Juegos**, añade los juegos a los que juegas: abre el juego y
+elígelo entre los programas abiertos, o busca su `.exe`. Después elige el
+perfil de cada juego. Mientras el juego está abierto, OpenPedal usa ese
+perfil; al cerrarlo vuelve el perfil que tenías.
+
+- Si hay varios juegos de la lista abiertos, manda el primero.
+- Un perfil que elijas a mano durante la partida se respeta.
+- Los cambios sin guardar del editor de pedales nunca se pierden: guárdalos
+  o deshazlos y se aplicará el perfil del juego.
+- **Cambiar automáticamente** desactiva la función sin borrar la lista.
+
+Algunos juegos se abren con un lanzador: añade el programa que está abierto
+mientras conduces (Assetto Corsa Competizione es `AC2-Win64-Shipping.exe`).
+Detalles: [game-profiles.md](game-profiles.md).
+
+## Ejes adicionales: pedales combinados y timón
+
+Para los juegos que los necesitan, **Instalación y drivers → Ejes
+adicionales** añade dos ejes opcionales al dispositivo virtual de los
+pedales seleccionados:
+
+- **Acelerador y freno combinados** (vJoy X), para juegos antiguos: en
+  reposo queda en el centro, el acelerador lo sube y el freno lo baja.
+- **Timón** (vJoy Rx), para simuladores de vuelo: el embrague gira a la
+  izquierda y el acelerador a la derecha.
+
+Los ejes normales de los pedales siguen funcionando. Detalles:
+[combined-axes.md](combined-axes.md).
+
+## Práctica: control del freno
+
+La página **Práctica** dibuja los últimos 6 segundos de acelerador y freno,
+y propone un ejercicio: elige un objetivo de frenada (por ejemplo 70 %) y
+una tolerancia, y pisa y suelta el freno una y otra vez. Cada frenada
+muestra su pico, cuánto se alejó del objetivo y cuánto tardó en llegar; el
+resumen de la sesión indica cuántas frenadas acertaron y lo constante que
+eres (la dispersión de los picos). Detalles: [practice.md](practice.md).
+
 ## Bandeja del sistema
 
 Con la salida virtual activa, cerrar la ventana deja OpenPedal en el área de

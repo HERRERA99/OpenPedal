@@ -89,6 +89,45 @@ Create, rename, duplicate, delete, import and export (`.toml`) on the
 **Profiles** page. One profile per pedal set is the default. The tray icon
 menu also switches profiles.
 
+## Games: profiles that switch on their own
+
+On the **Games** page, add the games you play: start a game and pick it
+from the running programs, or browse for its `.exe`. Then choose the
+profile each game should use. While the game runs, OpenPedal switches to
+that profile; when it closes, your previous profile comes back.
+
+- If several listed games run, the first one in the list wins.
+- A profile you pick by hand during the game is kept.
+- Unsaved changes in the pedal editor are never discarded: save or revert
+  them and the game's profile is applied.
+- **Switch automatically** turns the feature off without deleting the list.
+
+Some games run through a launcher: add the program that runs while you
+drive (Assetto Corsa Competizione is `AC2-Win64-Shipping.exe`). Details:
+[game-profiles.md](game-profiles.md).
+
+## Extra axes: combined pedals and rudder
+
+For games that need them, **Setup & drivers → Extra axes** adds two
+optional axes to the virtual device of the selected pedal set:
+
+- **Combined throttle and brake** (vJoy X), for older games: centre at
+  rest, the throttle moves it up and the brake down.
+- **Rudder** (vJoy Rx), for flight simulators: the clutch steers left and
+  the throttle right.
+
+The normal pedal axes keep working. Details:
+[combined-axes.md](combined-axes.md).
+
+## Practice: brake control
+
+The **Practice** page draws the last 6 seconds of throttle and brake, and
+runs a drill: pick a brake target (for example 70 %) and a tolerance, then
+press the brake and release, again and again. Each press shows its peak,
+how far it was from the target and how long it took to get there; the
+session totals show how many presses were on target and how consistent you
+are (the spread of your peaks). Details: [practice.md](practice.md).
+
 ## Tray
 
 With the virtual output on, closing the window keeps OpenPedal in the

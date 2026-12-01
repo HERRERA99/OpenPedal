@@ -3,31 +3,12 @@
 import { ScrollView } from "std-widgets.slint";
 import { Theme } from "../tokens/theme.slint";
 import { Icons } from "../tokens/icons.slint";
-import { Card, Panel, Muted, Caption, Overline, Divider, Icon } from "../components/basics.slint";
+import { Card, Panel, Muted, Caption, Overline, Divider, Icon, ValueLabel } from "../components/basics.slint";
 import { Button, Toggle, Slider, SegmentedControl, Chip, Select } from "../components/controls.slint";
 import { Banner, EmptyState } from "../components/feedback.slint";
 import { PageHeader } from "../components/layout.slint";
 import { PedalMeter, CurveEditor, AxisTabs } from "../components/pedals.slint";
 import { EditorState, CalibState } from "../state.slint";
-
-// Label + value line above a slider.
-component ValueLabel inherits HorizontalLayout {
-    in property <string> label;
-    in property <string> value;
-    Text {
-        text: root.label;
-        color: Theme.text;
-        font-size: Theme.font-small;
-        horizontal-stretch: 1;
-    }
-    Text {
-        text: root.value;
-        color: Theme.text-2;
-        font-size: Theme.font-small;
-        font-weight: 600;
-        horizontal-alignment: right;
-    }
-}
 
 export component EditorPage inherits Rectangle {
     property <color> axis-color: EditorState.editor-axes.length > EditorState.selected-axis
