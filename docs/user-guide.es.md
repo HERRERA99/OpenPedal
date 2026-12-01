@@ -180,5 +180,7 @@ o *Comprobar ahora*. Cuando hay versión nueva aparece un aviso con
 - **Una actualización no se instaló:** mira
   `%LOCALAPPDATA%\OpenPedal\logs\update-helper.log` y `update-msi.log`, o
   descarga el MSI desde la página de versiones.
-- **Informar de un problema:** Ajustes → *Guardar diagnóstico* y adjunta ese
-  archivo en un issue.
+- **Informar de un problema:** Ajustes → *Guardar diagnóstico* guarda un ZIP
+  con un informe, tus ajustes, los registros recientes y las definiciones de
+  pedales que hayas creado. Revísalo y adjúntalo en un issue. OpenPedal nunca
+  lo envía por su cuenta.

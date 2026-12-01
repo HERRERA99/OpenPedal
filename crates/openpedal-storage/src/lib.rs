@@ -10,6 +10,7 @@
 //!   override precedence.
 //! * [`Settings`] – application settings.
 //! * [`share`] – profile share codes.
+//! * [`zip`] – the minimal ZIP writer of the diagnostics archive.
 //! * [`HiddenDevicesLedger`] – recovery record for devices hidden via
 //!   HidHide.
 
@@ -22,6 +23,7 @@ mod paths;
 mod profile;
 mod settings;
 pub mod share;
+pub mod zip;
 
 pub use calibration::{DeviceCalibrations, resolve};
 pub use error::StorageError;

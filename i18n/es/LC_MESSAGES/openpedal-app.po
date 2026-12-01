@@ -620,8 +620,8 @@ msgid "Save diagnostics"
 msgstr "Guardar diagnóstico"
 
 msgctxt "SettingsPage"
-msgid "A text report to attach to a bug report."
-msgstr "Un informe de texto para adjuntar a un aviso de error."
+msgid "A ZIP with the report, settings, recent logs and your pedal definitions, to attach to a bug report. Look through it first: it is never sent anywhere by OpenPedal."
+msgstr "Un ZIP con el informe, los ajustes, los registros recientes y tus definiciones de pedales, para adjuntarlo a un informe de error. Revísalo antes: OpenPedal nunca lo envía a ningún sitio."
 
 msgctxt "SettingsPage"
 msgid "Save"

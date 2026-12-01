@@ -18,9 +18,12 @@ program in portable mode).
 | Driver installation | Only when you press **Install** for vJoy or HidHide | The official GitHub release of that driver | Same as above |
 | Links | When you click a link (release page, repository, licenses) | Your web browser opens it | Whatever your browser sends |
 
-The diagnostics report (**Settings → Save diagnostics**) is written to a
-file you choose. OpenPedal never sends it anywhere; you decide whether to
-attach it to a bug report.
+The diagnostics archive (**Settings → Save diagnostics**) is a ZIP written
+where you choose. It holds a report (versions, drivers, connected devices
+and their HID paths, which can include a USB serial number), your
+`settings.toml` (including the names of the games you added), the last log
+files and the pedal definitions you created. OpenPedal never sends it
+anywhere; look through it and decide whether to attach it to a bug report.
 
 ## Local information it reads
 

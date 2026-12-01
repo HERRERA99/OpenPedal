@@ -7,6 +7,7 @@
 
 mod app;
 mod curve_edit;
+mod diagnostics;
 mod editor;
 mod games;
 mod options;

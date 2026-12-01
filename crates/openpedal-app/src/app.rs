@@ -2541,8 +2541,46 @@ impl State {
                 o.display_name()
             );
         }
-        let path = self.paths.logs_dir().join("diagnostics.txt");
-        match openpedal_storage::atomic::write_atomic(&path, d.as_bytes()) {
+        let _ = writeln!(
+            d,
+            "virtual output: {:?}  paused: {:?}",
+            self.virtual_active, self.paused
+        );
+        let _ = writeln!(
+            d,
+            "definitions: {}",
+            self.registry
+                .definitions()
+                .iter()
+                .map(|def| def.id.as_str())
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
+        // The archive goes where the user chooses (PRIVACY.md).
+        let Some(path) = rfd::FileDialog::new()
+            .add_filter("ZIP", &["zip"])
+            .set_file_name(format!(
+                "openpedal-diagnostics-{}.zip",
+                env!("CARGO_PKG_VERSION")
+            ))
+            .save_file()
+        else {
+            return;
+        };
+        let mut parts = Vec::new();
+        if let Ok(settings) = std::fs::read(self.paths.settings_file()) {
+            parts.push(crate::diagnostics::Part {
+                name: "settings.toml".into(),
+                data: settings,
+            });
+        }
+        parts.extend(crate::diagnostics::collect_definitions(
+            &self.paths.user_devices_dir(),
+        ));
+        parts.extend(crate::diagnostics::collect_logs(&self.paths.logs_dir()));
+        let written = crate::diagnostics::build(&d, &parts, std::time::SystemTime::now())
+            .and_then(|zip| openpedal_storage::atomic::write_atomic(&path, &zip));
+        match written {
             Ok(()) => {
                 let msg = self.ui().map_or_else(String::new, |ui| {
                     ui.global::<Strings>()

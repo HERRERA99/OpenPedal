@@ -19,6 +19,8 @@ time.workspace = true
 # Share codes (share.rs); both are already in the tree through Slint/png.
 miniz_oxide = "0.8"
 base64 = "0.23"
+# Diagnostics archive (zip.rs); already in the tree through png/flate2.
+crc32fast = "1.5"
 
 [dev-dependencies]
 tempfile.workspace = true

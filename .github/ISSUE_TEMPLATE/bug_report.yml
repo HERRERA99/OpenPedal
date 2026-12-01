@@ -31,7 +31,7 @@ body:
     id: diagnostics
     attributes:
       label: Diagnostics
-      description: Settings → Save diagnostics, then attach the file (drag it here).
+      description: Settings → Save diagnostics, then attach the ZIP (drag it here). It has a report, your settings, recent logs and your own pedal definitions; look through it first.
   - type: markdown
     attributes:
       value: "**Security problems:** please do not report them here. See SECURITY.md."

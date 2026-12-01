@@ -174,5 +174,7 @@ checks it, installs it and restarts. *Skip this version* hides the notice.
 - **An update did not install:** see
   `%LOCALAPPDATA%\OpenPedal\logs\update-helper.log` and `update-msi.log`, or
   download the MSI from the releases page.
-- **Reporting a problem:** Settings → *Save diagnostics*, then open an issue
-  and attach that file.
+- **Reporting a problem:** Settings → *Save diagnostics* saves a ZIP with a
+  report, your settings, the recent logs and any pedal definitions you
+  created. Look through it, then open an issue and attach it. OpenPedal
+  never sends it anywhere by itself.

@@ -21,6 +21,9 @@ All notable changes to this project are documented here. The format follows
 - **Community gallery** on the website: reviewed profiles from
   `community/profiles/`, with Copy code and Download
   (`docs/profile-sharing.md`).
+- **Diagnostics as a ZIP.** Settings → Save diagnostics now asks where to
+  save a ZIP with the report, the settings, the last four log files (2 MB
+  each at most) and the pedal definitions you created.
 - **Per-game profiles.** A new **Games** page lists your games and the
   profile each pedal set uses in them. When a game starts, OpenPedal
   switches to its profile; when it closes, the previous profile comes back.
