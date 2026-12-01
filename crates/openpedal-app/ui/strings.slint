@@ -73,5 +73,9 @@ export global Strings {
     pure public function hotkey-taken(keys: string) -> string { return @tr("These shortcuts are used by another program or are not valid: {}", keys); }
     pure public function hotkey-profile(name: string) -> string { return @tr("Profile: {}", name); }
     out property <string> hotkey-unsaved: @tr("The profile has unsaved changes: save or revert them before switching with a shortcut.");
+    out property <string> busy-activating: @tr("Turning on the virtual output…");
+    out property <string> busy-releasing: @tr("Giving the pedals back to games…");
+    out property <string> busy-unhiding: @tr("Unhiding the pedals…");
+    out property <string> virtual-on: @tr("Virtual output on: games now read the tuned pedals");
     pure public function setup-failed(error: string) -> string { return @tr("The pedal setup could not start: {}", error); }
 }

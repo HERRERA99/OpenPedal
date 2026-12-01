@@ -5,6 +5,25 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+### Fixed
+- **The app seemed to hang after some clicks.** Turning the virtual output
+  on or off (output mode, tray pause, extra axes, Unhide all, a pedal set
+  plugged in) ran HidHide and vJoy on the UI thread for about half a
+  second, so the window could not repaint. That work now runs in the
+  background, in order: a pill at the top right says what is happening and
+  the output switch shows a spinner and cannot be clicked twice. UI actions
+  slower than 100 ms are now logged (they appear in the diagnostics ZIP).
+
+### Changed
+- **Website** brought up to date: tiles for per-game profiles, brake
+  practice, the new filters and sensor check, profile sharing, in-game
+  shortcuts and the extra axes; Games and Practice screenshots; two new
+  FAQs; a neutral "latest version" pill; structured data for search
+  engines. On phones the screenshot tabs are one row that scrolls.
+- Screenshots in `docs/images` regenerated in English from the current app
+  (`--screenshot` now leaves this machine's running programs out of the
+  Games page).
+
 ### Added
 - **New smoothing filters.** *One Euro* (smooth at rest, almost no lag on
   fast presses; the time between reports is measured so it works with

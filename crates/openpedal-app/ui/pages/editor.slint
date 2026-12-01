@@ -5,7 +5,7 @@ import { Theme } from "../tokens/theme.slint";
 import { Icons } from "../tokens/icons.slint";
 import { Card, Panel, Muted, Caption, Overline, Divider, Icon, ValueLabel } from "../components/basics.slint";
 import { Button, Toggle, Slider, SegmentedControl, Chip, Select } from "../components/controls.slint";
-import { Banner, EmptyState } from "../components/feedback.slint";
+import { Banner, EmptyState, Spinner } from "../components/feedback.slint";
 import { PageHeader } from "../components/layout.slint";
 import { PedalMeter, CurveEditor, AxisTabs } from "../components/pedals.slint";
 import { EditorState, CalibState } from "../state.slint";
@@ -38,9 +38,12 @@ export component EditorPage inherits Rectangle {
                         current-index <=> EditorState.profile-index;
                         selected(i) => { EditorState.select-profile(i); }
                     }
+                    if EditorState.backend-busy: Spinner { }
                     SegmentedControl {
                         model: [@tr("Monitor only"), @tr("Virtual device")];
                         label: @tr("Output mode");
+                        // No second click while the output is being turned on.
+                        enabled: !EditorState.backend-busy;
                         current-index <=> EditorState.backend-index;
                         selected(i) => { EditorState.set-backend(i); }
                     }

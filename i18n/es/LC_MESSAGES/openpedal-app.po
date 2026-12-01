@@ -1254,3 +1254,19 @@ msgstr "Perfil: {}"
 msgctxt "Strings"
 msgid "The profile has unsaved changes: save or revert them before switching with a shortcut."
 msgstr "El perfil tiene cambios sin guardar: guárdalos o deshazlos antes de cambiar con un atajo."
+
+msgctxt "Strings"
+msgid "Turning on the virtual output…"
+msgstr "Activando la salida virtual…"
+
+msgctxt "Strings"
+msgid "Giving the pedals back to games…"
+msgstr "Devolviendo los pedales a los juegos…"
+
+msgctxt "Strings"
+msgid "Unhiding the pedals…"
+msgstr "Mostrando los pedales…"
+
+msgctxt "Strings"
+msgid "Virtual output on: games now read the tuned pedals"
+msgstr "Salida virtual activada: los juegos ya leen los pedales ajustados"
