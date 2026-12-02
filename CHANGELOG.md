@@ -5,6 +5,10 @@ All notable changes to this project are documented here. The format follows
 
 ## [Unreleased]
 
+## [0.5.0] – 2026-12-02
+
+Per-game profiles, a practice page, new filters and profile sharing.
+
 ### Fixed
 - **The app seemed to hang after some clicks.** Turning the virtual output
   on or off (output mode, tray pause, extra axes, Unhide all, a pedal set

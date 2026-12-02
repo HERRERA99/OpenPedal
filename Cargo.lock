@@ -3501,7 +3501,7 @@ checksum = "384b8ab6d37215f3c5301a95a4accb5d64aa607f1fcb26a11b5303878451b4fe"
 
 [[package]]
 name = "openpedal-app"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "arboard",
@@ -3527,7 +3527,7 @@ dependencies = [
 
 [[package]]
 name = "openpedal-cli"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -3547,7 +3547,7 @@ dependencies = [
 
 [[package]]
 name = "openpedal-core"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "proptest",
  "serde",
@@ -3557,7 +3557,7 @@ dependencies = [
 
 [[package]]
 name = "openpedal-devices"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "openpedal-core",
  "proptest",
@@ -3568,7 +3568,7 @@ dependencies = [
 
 [[package]]
 name = "openpedal-engine"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "crossbeam-channel",
  "openpedal-core",
@@ -3583,7 +3583,7 @@ dependencies = [
 
 [[package]]
 name = "openpedal-hid"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "crossbeam-channel",
  "hidapi",
@@ -3596,7 +3596,7 @@ dependencies = [
 
 [[package]]
 name = "openpedal-output"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "libloading 0.9.1",
  "openpedal-core",
@@ -3605,7 +3605,7 @@ dependencies = [
 
 [[package]]
 name = "openpedal-storage"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "base64",
  "crc32fast",
@@ -3622,7 +3622,7 @@ dependencies = [
 
 [[package]]
 name = "openpedal-windows"
-version = "0.4.0"
+version = "0.5.0"
 dependencies = [
  "ed25519-dalek",
  "serde",
